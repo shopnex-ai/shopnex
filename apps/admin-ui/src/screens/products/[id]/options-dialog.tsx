@@ -104,7 +104,8 @@ function OptionsForm({ product, onDone }: { product: Product; onDone: () => void
   const existing = new Map(product.variants.map((v) => [keyOf(v.options), v]))
   const template = product.variants[0]
   const kept = rows.filter((r) => existing.has(keyOf(r))).length
-  const removed = product.variants.length - kept
+  // The hidden default variant of a product without options isn't a real variant: its price carries over, no warning
+  const removed = product.options.length === 0 ? 0 : product.variants.length - kept
   const added = rows.length - kept
 
   const onSave = async () => {
@@ -239,8 +240,9 @@ function OptionsForm({ product, onDone }: { product: Product; onDone: () => void
           )}
           {!problem && !tooMany && removed > 0 && (
             <p className="mt-1 text-destructive">
-              {removed} existing {removed === 1 ? 'variant' : 'variants'} will be deleted with its price and stock, as
-              its combination no longer exists.
+              {removed === 1
+                ? '1 existing variant will be deleted with its price and stock, as its combination no longer exists.'
+                : `${removed} existing variants will be deleted with their price and stock, as their combinations no longer exist.`}
             </p>
           )}
         </div>
