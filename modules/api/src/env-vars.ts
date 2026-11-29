@@ -134,7 +134,7 @@ export const ENV_VARS: EnvVar[] = [
   {
     name: 'MARKETPLACE_URL',
     required: false,
-    default: 'https://apps.shopnex.com',
+    default: 'https://apps.shopnex.ai',
     description: 'App Marketplace instances connect to.',
   },
   {

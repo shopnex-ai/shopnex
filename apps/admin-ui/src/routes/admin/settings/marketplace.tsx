@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/page-header'
 import { getMarketplaceInstanceUrl } from '@/screens/apps/functions'
 import { MarketplaceCard } from '@/screens/settings/marketplace-card'
 
-const DEFAULT_MARKETPLACE_URL = import.meta.env.MARKETPLACE_URL ?? 'https://apps.shopnex.com'
+const DEFAULT_MARKETPLACE_URL = import.meta.env.MARKETPLACE_URL ?? 'https://apps.shopnex.ai'
 
 export const Route = createFileRoute('/admin/settings/marketplace')({
   loader: () => getMarketplaceInstanceUrl(),
