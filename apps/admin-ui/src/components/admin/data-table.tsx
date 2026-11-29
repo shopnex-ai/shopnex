@@ -45,6 +45,8 @@ type DataTableProps<TData extends RowData> = {
   empty?: ReactNode
   /** When there are no rows at all: shown in place of the table, as a panel. Leave out while a search or filter is on. */
   blank?: ReactNode
+  /** Whole row runs this (e.g. opens a dialog); the first cell is also a real button (keyboard). Not with `rowLink`. */
+  onRowClick?: (row: TData) => void
   /** Extra actions for the selected rows, next to "N selected" */
   selectionActions?: (ids: string[], clearSelection: () => void) => ReactNode
   /** "Delete selected" for the selected rows: `entity` is the singular name, `invalidate` the list's query key */
@@ -71,6 +73,7 @@ export function DataTable<TData extends RowData>({
   data,
   getRowId,
   rowLink,
+  onRowClick,
   isPending,
   error,
   empty = 'Nothing here yet.',
@@ -107,13 +110,18 @@ export function DataTable<TData extends RowData>({
   }, [loading])
   const selectedIds = table.getSelectedRowIds()
 
-  const onRowClick = (link: ToOptions) => (e: MouseEvent) => {
-    // Let links/buttons inside the row, and text selection, behave normally
+  // A click on the row itself: links, buttons and inputs inside it, and text selection, behave normally
+  const whenPlainClick = (run: (e: MouseEvent) => void) => (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('a, button, input, [role="button"]')) return
     if (window.getSelection()?.toString()) return
+    run(e)
+  }
+  const openLink = (link: ToOptions) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey) window.open(router.buildLocation(link).href, '_blank')
     else navigate(link)
   }
+  const clickRow = (row: TData) =>
+    rowLink ? whenPlainClick(openLink(rowLink(row))) : onRowClick ? whenPlainClick(() => onRowClick(row)) : undefined
 
   // The count is known: an empty list shows its empty state at once, a list with rows shows skeleton rows to match
   if (loading && blank && known === 0)
@@ -214,8 +222,8 @@ export function DataTable<TData extends RowData>({
               rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  onClick={rowLink ? onRowClick(rowLink(row.original)) : undefined}
-                  className={rowLink ? 'cursor-pointer' : undefined}
+                  onClick={clickRow(row.original)}
+                  className={rowLink || onRowClick ? 'cursor-pointer' : undefined}
                 >
                   <TableCell
                     className="w-10 min-w-10 cursor-pointer"
@@ -240,6 +248,14 @@ export function DataTable<TData extends RowData>({
                         <Link {...rowLink(row.original)} className="font-medium hover:underline">
                           <table.FlexRender cell={cell} />
                         </Link>
+                      ) : i === 0 && onRowClick ? (
+                        <button
+                          type="button"
+                          onClick={() => onRowClick(row.original)}
+                          className="cursor-pointer text-left font-medium hover:underline"
+                        >
+                          <table.FlexRender cell={cell} />
+                        </button>
                       ) : (
                         <table.FlexRender cell={cell} />
                       )}
