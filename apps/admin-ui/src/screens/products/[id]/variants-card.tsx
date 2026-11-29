@@ -35,6 +35,35 @@ const isDefaultOnly = (p: Product) => p.options.length === 0
 export function VariantsCard({ product, currency }: { product: Product; currency: string }) {
   const [editing, setEditing] = useState<Variant | null>(null)
   const [editingOptions, setEditingOptions] = useState(false)
+  const queryClient = useQueryClient()
+  const setVariants = useMutation(orpc.admin.products.setVariants.mutationOptions())
+  const productKey = orpc.admin.products.get.queryKey({ input: { id: product.id } })
+
+  // Variants are replaced as a whole: send the ones that stay. Option values no remaining variant uses go too,
+  // so deleting every "Blue" also removes Blue from the option. Called once per 100 rows, each from the latest state.
+  const deleteVariants = async (ids: string[]) => {
+    const current = queryClient.getQueryData<Product>(productKey) ?? product
+    const keep = current.variants.filter((v) => !ids.includes(v.id))
+    if (keep.length === 0) {
+      throw new Error('A product needs at least one variant. To sell it without variants, remove its options instead.')
+    }
+    const saved = await setVariants.mutateAsync({
+      id: product.id,
+      options: current.options.map((o) => ({
+        name: o.name,
+        values: o.values.filter((value) => keep.some((v) => v.options[o.name] === value)),
+      })),
+      variants: keep.map((v) => ({
+        options: v.options,
+        priceCents: v.priceCents,
+        compareAtPriceCents: v.compareAtPriceCents,
+        sku: v.sku,
+        inventoryQuantity: v.inventoryQuantity,
+        imageUrl: v.imageUrl,
+      })),
+    })
+    queryClient.setQueryData(productKey, saved)
+  }
   const money = (cents: number | null) => (cents == null ? '—' : formatMoney(cents, currency))
 
   const col = columnHelper<Variant>()
@@ -46,11 +75,7 @@ export function VariantsCard({ product, currency }: { product: Product; currency
             header: 'Variant',
             cell: (c) => (
               <span className="flex items-center gap-2">
-                <VariantThumb
-                  url={c.row.original.imageUrl}
-                  label={c.row.original.title}
-                  onClick={() => setEditing(c.row.original)}
-                />
+                <VariantThumb url={c.row.original.imageUrl} />
                 {c.getValue()}
               </span>
             ),
@@ -76,16 +101,6 @@ export function VariantsCard({ product, currency }: { product: Product; currency
       },
       meta: { className: 'text-right tabular-nums' },
     }),
-    col.display({
-      id: 'edit',
-      header: () => <span className="sr-only">Edit</span>,
-      cell: ({ row }) => (
-        <Button variant="ghost" size="sm" onClick={() => setEditing(row.original)}>
-          Edit
-        </Button>
-      ),
-      meta: { className: 'w-0 text-right' },
-    }),
   ]
 
   return (
@@ -107,7 +122,19 @@ export function VariantsCard({ product, currency }: { product: Product; currency
         </CardAction>
       </CardHeader>
       <CardContent>
-        <DataTable columns={columns} data={product.variants} getRowId={(v) => v.id} empty="No variants." />
+        <DataTable
+          columns={columns}
+          data={product.variants}
+          getRowId={(v) => v.id}
+          onRowClick={setEditing}
+          // A product without options has one variant, which can't be deleted
+          bulkDelete={
+            isDefaultOnly(product)
+              ? undefined
+              : { entity: 'variant', remove: deleteVariants, invalidate: orpc.admin.products.key() }
+          }
+          empty="No variants."
+        />
       </CardContent>
       <OptionsDialog product={product} open={editingOptions} onOpenChange={setEditingOptions} />
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
@@ -337,29 +364,16 @@ function VariantImagePicker({
 }
 
 // The variant's image in the table. Without one it is an empty dashed slot (the storefront falls back to the product's
-// first image); clicking opens the variant, where the image is picked.
-function VariantThumb({ url, label, onClick }: { url: string | null; label: string; onClick?: () => void }) {
-  const look = cn(
-    'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border text-muted-foreground',
-    !url && 'border-dashed bg-muted/30',
-  )
-  const content = url ? (
-    <img src={url} alt="" className="size-full object-cover" />
-  ) : (
-    <ImagePlusIcon className="size-4" />
-  )
-  if (!onClick) return <span className={look}>{content}</span>
+// first image); the row opens the variant, where the image is picked.
+function VariantThumb({ url }: { url: string | null }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={url ? `Change image of ${label}` : `Add image to ${label}`}
+    <span
       className={cn(
-        look,
-        'hover:border-foreground/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+        'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border text-muted-foreground',
+        !url && 'border-dashed bg-muted/30',
       )}
     >
-      {content}
-    </button>
+      {url ? <img src={url} alt="" className="size-full object-cover" /> : <ImagePlusIcon className="size-4" />}
+    </span>
   )
 }
