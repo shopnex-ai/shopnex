@@ -1,4 +1,5 @@
-import { ShoppingCartIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { PlusIcon, ShoppingCartIcon } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
@@ -97,6 +98,9 @@ export function OrderList() {
           <div className="flex items-center gap-2">
             <ImportOrdersDialog />
             <ExportOrdersDialog />
+            <Button render={<Link to="/admin/orders/new" />}>
+              <PlusIcon /> Create order
+            </Button>
           </div>
         }
       />

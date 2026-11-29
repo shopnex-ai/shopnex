@@ -115,6 +115,24 @@ describe('the routes', () => {
     assert.deepEqual([listed.items.map((o) => o.id), listed.total], [[created.id], 1])
   })
 
+  test('create keeps the note and phone a staff member typed, and refuses empty or oversized ones', async () => {
+    const p = await fx.product({ priceCents: 1000 })
+    const line = { variantId: p.variants[0]!.id, quantity: 1 }
+    const created = await run<Order & { note: string | null; phone: string | null }>(orders.create, {
+      email: 'a@example.test',
+      note: '  Phone order, pay on pickup  ',
+      phone: '+880 1700 000000',
+      items: [line],
+    })
+    assert.deepEqual([created.note, created.phone], ['Phone order, pay on pickup', '+880 1700 000000'])
+    for (const bad of [
+      { email: 'a@example.test', items: [line], note: '   ' },
+      { email: 'a@example.test', items: [line], note: 'x'.repeat(5001) },
+      { email: 'a@example.test', items: [line], phone: '' },
+    ])
+      await assert.rejects(run(orders.create, bad), invalid, JSON.stringify(bad))
+  })
+
   test('mark as paid and fulfill change the order and answer it', async () => {
     const o = await fx.place()
     assert.equal((await run<Order>(orders.markAsPaid, { id: o.id })).financialStatus, 'paid')
