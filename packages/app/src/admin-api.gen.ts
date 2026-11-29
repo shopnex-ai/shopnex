@@ -4248,6 +4248,8 @@ export interface operations {
                     /** Format: email */
                     email?: string;
                     name?: string;
+                    phone?: string;
+                    note?: string;
                     items: ({
                         /** Format: uuid */
                         variantId: string;
