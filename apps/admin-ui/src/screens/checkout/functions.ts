@@ -191,6 +191,8 @@ export const payNow = publicFn({ method: 'POST' })
     }
   })
 
+const GIFT_CARD_MISS = "This gift card code isn't valid"
+
 export type CodeState = { error?: string; giftCard?: { code: string; balanceCents: number } }
 
 /**
@@ -221,7 +223,8 @@ export const applyCode = publicFn({ method: 'POST' })
         { currency, ip: clientIp(getRequest().headers), throttle: true },
         db,
       )
-      if (!found.card) return { error: found.error }
+      // A miss says "gift card" because that is the only place the code could still be; here it could be either kind
+      if (!found.card) return { error: found.error === GIFT_CARD_MISS ? "This code isn't valid" : found.error }
       return { giftCard: { code, balanceCents: found.card.balanceCents } }
     } catch (error) {
       if (error instanceof CartError) return { error: error.message }
