@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon, TruckIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { shippingRateInput } from '@shopnex/cart/contract'
+import { AddSampleButton } from '@/components/admin/add-sample-button'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
+import { EmptyState } from '@/components/admin/empty-state'
 import { DialogDeleteButton } from '@/components/admin/dialog-delete-button'
 import { CheckboxField, FormError, MoneyField, TextField, setServerError, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +22,7 @@ import {
 import { Field, FieldGroup } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
 import { orpc, type Outputs } from '@/lib/orpc'
+import { sampleShippingRate } from './samples'
 
 type Rate = Outputs['admin']['shippingRates']['list'][number]
 
@@ -72,16 +75,44 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
           isPending={isPending}
           error={error}
           empty="No shipping rates — checkout charges no shipping."
+          blank={
+            <EmptyState
+              icon={TruckIcon}
+              title="Add a shipping rate"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <RateDialog currency={currency} size="default" />
+                  <AddSample />
+                </div>
+              }
+            >
+              Without a rate, orders ship free. Add the rates buyers choose from at checkout, or try it with a sample.
+            </EmptyState>
+          }
         />
       </CardContent>
     </Card>
   )
 }
 
+// For an empty list: one rate to try checkout with
+function AddSample() {
+  const add = useMutation(orpc.admin.shippingRates.create.mutationOptions())
+  return (
+    <AddSampleButton
+      icon={TruckIcon}
+      label="Add sample rate"
+      added="Sample shipping rate added"
+      invalidate={orpc.admin.shippingRates.key()}
+      onAdd={() => add.mutateAsync(sampleShippingRate)}
+    />
+  )
+}
+
 const empty = { name: '', priceCents: 0, freeAboveCents: null, active: true }
 
 // Create when `rate` is omitted, otherwise edit (or delete) it
-function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
+function RateDialog({ rate, currency, size = 'sm' }: { rate?: Rate; currency: string; size?: 'sm' | 'default' }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const toValues = () =>
@@ -125,7 +156,7 @@ function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={rate ? 'ghost' : 'outline'} size="sm" />}>
+      <DialogTrigger render={<Button variant={rate ? 'ghost' : 'outline'} size={size} />}>
         {rate ? (
           'Edit'
         ) : (
