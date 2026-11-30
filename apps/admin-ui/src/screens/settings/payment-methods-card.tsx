@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { PlusIcon } from 'lucide-react'
+import { CreditCardIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { paymentMethodInput } from '@shopnex/payments/contract'
+import { AddSampleButton } from '@/components/admin/add-sample-button'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
+import { EmptyState } from '@/components/admin/empty-state'
 import { DialogDeleteButton } from '@/components/admin/dialog-delete-button'
 import { CheckboxField, FormError, TextField, TextareaField, setServerError, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +23,7 @@ import {
 import { Field, FieldGroup } from '@/components/ui/field'
 import { orpc, type Outputs } from '@/lib/orpc'
 import { AppIcon, InstallButton } from '../apps/installed-apps-card'
+import { samplePaymentMethod } from './samples'
 
 type Method = Outputs['admin']['paymentMethods']['list'][number]
 
@@ -89,16 +92,45 @@ export function PaymentMethodsCard() {
           isPending={isPending}
           error={error}
           empty="No payment methods — buyers can't check out yet."
+          blank={
+            <EmptyState
+              icon={CreditCardIcon}
+              title="Add a way to get paid"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <MethodDialog size="default" />
+                  <AddSample />
+                </div>
+              }
+            >
+              Buyers can't check out until there's at least one payment method. Add your own, or try checkout with a
+              sample.
+            </EmptyState>
+          }
         />
       </CardContent>
     </Card>
   )
 }
 
+// For an empty list: one manual method to try checkout with
+function AddSample() {
+  const add = useMutation(orpc.admin.paymentMethods.create.mutationOptions())
+  return (
+    <AddSampleButton
+      icon={CreditCardIcon}
+      label="Add sample payment method"
+      added="Sample payment method added"
+      invalidate={orpc.admin.paymentMethods.key()}
+      onAdd={() => add.mutateAsync(samplePaymentMethod)}
+    />
+  )
+}
+
 const empty = { name: '', additionalDetails: null, instructions: null, active: true }
 
 // Create when `method` is omitted, otherwise edit (or delete) it
-function MethodDialog({ method }: { method?: Method }) {
+function MethodDialog({ method, size = 'sm' }: { method?: Method; size?: 'sm' | 'default' }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   // Uninstalling the app removes it; deleting it here would just be configured again
@@ -149,7 +181,7 @@ function MethodDialog({ method }: { method?: Method }) {
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={method ? 'ghost' : 'outline'} size="sm" />}>
+      <DialogTrigger render={<Button variant={method ? 'ghost' : 'outline'} size={size} />}>
         {method ? (
           'Edit'
         ) : (
