@@ -101,7 +101,10 @@ const openapiHandler = new OpenAPIHandler(router, { interceptors: [onError(logEr
 export const app = new Hono().basePath(BASE)
 
 // --- transport concerns (Hono) ---
-app.use(logger())
+// Not the health check: Docker calls it every few seconds, and those lines would push the ready banner out of the startup
+// logs within a minute
+const requestLogger = logger()
+app.use((c, next) => (c.req.path === `${BASE}/v1/health` ? next() : requestLogger(c, next)))
 
 // --- uploaded files on the local disk (other storage providers serve their own URLs) ---
 // Before secureHeaders, whose same-origin resource policy would keep storefronts on other origins from
