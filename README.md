@@ -27,14 +27,17 @@ Open http://localhost:3000, follow the setup wizard, and your storefront is on h
 
 - The bundled apps (Stripe, CJ, Shippo, Reviews) start by default. Pick some with `--with stripe,cj`, or start the shop alone with `--no-apps`.
 - Everything lives in the `my-shop` folder (`.env`, embedded database in `.pglite/`). Delete it to start over.
-- It's a trial setup. For production, set `DATABASE_URL` to PostgreSQL or use Docker below.
+- **Production: the only thing to change is the database.** Set `DATABASE_URL` in `.env` to PostgreSQL
+  (`postgres://user:password@host:5432/shopnex`) and start again; migrations run on start. To keep your data, run
+  `npx shopnex migrate-db`. The default embedded database (`.pglite/`) is for trying it out.
+- The folder also gets a ready `docker-compose.yml` (ShopNex, the apps and PostgreSQL). See below to run it in Docker.
 
-### Run it for real (Docker)
+### Production (Docker)
 
-Requires [Docker](https://docs.docker.com/get-docker/).
+Requires [Docker](https://docs.docker.com/get-docker/). The `my-shop` folder from `npx create-shopnex` already has the compose file:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/shopnex-ai/shopnex/main/deploy/docker-compose.yml
+cd my-shop
 docker compose up
 ```
 
