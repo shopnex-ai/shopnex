@@ -191,17 +191,29 @@ export const payNow = publicFn({ method: 'POST' })
     }
   })
 
-export type GiftCardState = { error?: string; code?: string; balanceCents?: number }
+export type CodeState = { error?: string; giftCard?: { code: string; balanceCents: number } }
 
-/** A gift card code the buyer entered: whether it can be used, and what it holds. Spends nothing; placing the order does. */
-export const checkGiftCard = publicFn({ method: 'POST' })
+/**
+ * The one code box: a discount code is applied to the cart, anything else is looked up as a gift card (which spends
+ * nothing here; placing the order does).
+ */
+export const applyCode = publicFn({ method: 'POST' })
   .validator((input: { token: string; code: string }) => input)
-  .handler(async ({ data }): Promise<GiftCardState> => {
+  .handler(async ({ data }): Promise<CodeState> => {
     const code = data.code.trim()
-    if (!code) return { error: 'Enter a gift card code' }
+    if (!code) return { error: 'Enter a discount or gift card code' }
     const cart = await cartService.findByToken(null, data.token, db)
     if (!cart) return { error: 'This cart has expired.' }
     try {
+      const discount = await discountService.findByCode(cart.shopId, code, db)
+      if (discount) {
+        const view = await cartService.setDiscountCode(cart.shopId, data.token, code, db)
+        if (view.discountCode?.applicable) return {}
+        await cartService.setDiscountCode(cart.shopId, data.token, null, db)
+        return {
+          error: discountService.unavailableReason(discount) ?? `Your order doesn't qualify for "${discount.code}" yet`,
+        }
+      }
       const { currency } = await cartService.view(cart, db)
       const found = await giftCardService.lookup(
         cart.shopId,
@@ -210,36 +222,11 @@ export const checkGiftCard = publicFn({ method: 'POST' })
         db,
       )
       if (!found.card) return { error: found.error }
-      return { code, balanceCents: found.card.balanceCents }
-    } catch (error) {
-      return { error: unexpected('check this gift card', error) }
-    }
-  })
-
-export type DiscountCodeState = { error?: string }
-export const applyDiscountCode = publicFn({ method: 'POST' })
-  .validator((input: { token: string; code: string }) => input)
-  .handler(async ({ data }): Promise<DiscountCodeState> => {
-    const code = data.code.trim()
-    if (!code) return { error: 'Enter a discount code' }
-    const cart = await cartService.findByToken(null, data.token, db)
-    if (!cart) return { error: 'This cart has expired.' }
-    try {
-      const view = await cartService.setDiscountCode(cart.shopId, data.token, code, db)
-      if (!view.discountCode?.applicable) {
-        await cartService.setDiscountCode(cart.shopId, data.token, null, db)
-        const discount = await discountService.findByCode(cart.shopId, code, db)
-        return {
-          error: !discount
-            ? 'Enter a valid discount code'
-            : (discountService.unavailableReason(discount) ?? `Your order doesn't qualify for "${discount.code}" yet`),
-        }
-      }
+      return { giftCard: { code, balanceCents: found.card.balanceCents } }
     } catch (error) {
       if (error instanceof CartError) return { error: error.message }
       return { error: unexpected('apply this code', error) }
     }
-    return {}
   })
 
 export const removeDiscountCode = publicFn({ method: 'POST' })
