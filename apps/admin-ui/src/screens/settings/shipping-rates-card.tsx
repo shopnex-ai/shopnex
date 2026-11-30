@@ -29,6 +29,7 @@ type Rate = Outputs['admin']['shippingRates']['list'][number]
 export function ShippingRatesCard({ currency }: { currency: string }) {
   const { data, error, isPending } = useQuery(orpc.admin.shippingRates.list.queryOptions())
   const money = (cents: number) => formatMoney(cents, currency)
+  const [editing, setEditing] = useState<Rate | null>(null)
 
   const col = columnHelper<Rate>()
   const columns = [
@@ -49,11 +50,6 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
           : `${money(r.priceCents)}${r.freeAboveCents != null ? ` · free from ${money(r.freeAboveCents)}` : ''}`,
       meta: { className: 'tabular-nums' },
     }),
-    col.display({
-      id: 'actions',
-      cell: ({ row: { original: r } }) => <RateDialog rate={r} currency={currency} />,
-      meta: { className: 'text-right' },
-    }),
   ]
 
   return (
@@ -72,6 +68,8 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
           columns={columns}
           data={data}
           getRowId={(r) => r.id}
+          selectable={false}
+          onRowClick={setEditing}
           isPending={isPending}
           error={error}
           empty="No shipping rates — checkout charges no shipping."
@@ -90,6 +88,7 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
             </EmptyState>
           }
         />
+        {editing && <RateDialog key={editing.id} rate={editing} currency={currency} onClose={() => setEditing(null)} />}
       </CardContent>
     </Card>
   )
@@ -112,9 +111,22 @@ function AddSample() {
 const empty = { name: '', priceCents: 0, freeAboveCents: null, active: true }
 
 // Create when `rate` is omitted, otherwise edit (or delete) it
-function RateDialog({ rate, currency, size = 'sm' }: { rate?: Rate; currency: string; size?: 'sm' | 'default' }) {
+function RateDialog({
+  rate,
+  currency,
+  size = 'sm',
+  onClose,
+}: {
+  rate?: Rate
+  currency: string
+  size?: 'sm' | 'default'
+  onClose?: () => void
+}) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  // Editing: the list opens it from a row and closes it. Creating: it has its own button
+  const editing = Boolean(rate)
+  const close = () => (editing ? onClose?.() : setOpen(false))
   const toValues = () =>
     rate
       ? { name: rate.name, priceCents: rate.priceCents, freeAboveCents: rate.freeAboveCents, active: rate.active }
@@ -131,7 +143,7 @@ function RateDialog({ rate, currency, size = 'sm' }: { rate?: Rate; currency: st
       else await create.mutateAsync(values)
       await refresh()
       toast.success(rate ? 'Rate saved' : 'Rate added')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -142,7 +154,7 @@ function RateDialog({ rate, currency, size = 'sm' }: { rate?: Rate; currency: st
       await remove.mutateAsync({ id: rate!.id })
       await refresh()
       toast.success('Rate deleted')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -150,22 +162,22 @@ function RateDialog({ rate, currency, size = 'sm' }: { rate?: Rate; currency: st
 
   return (
     <Dialog
-      open={open}
+      open={editing || open}
       onOpenChange={(next) => {
+        if (editing) {
+          if (!next) onClose?.()
+          return
+        }
         setOpen(next)
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={rate ? 'ghost' : 'outline'} size={size} />}>
-        {rate ? (
-          'Edit'
-        ) : (
-          <>
-            <PlusIcon />
-            Add rate
-          </>
-        )}
-      </DialogTrigger>
+      {!rate && (
+        <DialogTrigger render={<Button variant="outline" size={size} />}>
+          <PlusIcon />
+          Add rate
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{rate ? 'Edit shipping rate' : 'Add shipping rate'}</DialogTitle>
