@@ -1,16 +1,17 @@
 // Settings → Email: off by default, or any SMTP server. Every popular provider offers SMTP; presets only
 // prefill the form with each one's host, port and username.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { BanIcon, CheckIcon, MailIcon, ServerIcon, XIcon } from 'lucide-react'
+import { siBrevo, siGmail, siMailgun, siResend } from 'simple-icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { smtpInput } from '@shopnex/email/contract'
 import { FormError, IntegerField, TextField, setServerError, useZodForm } from '@/components/admin/form'
+import { ProviderPicker, type ProviderIcon } from '@/components/admin/provider-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
 
@@ -110,7 +111,25 @@ const presets: Record<Preset, PresetInfo> = {
   },
 }
 
-const presetOptions = Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label }))
+const icons: Record<Preset, ProviderIcon> = {
+  resend: siResend,
+  postmark: MailIcon,
+  sendgrid: MailIcon,
+  mailgun: siMailgun,
+  ses: MailIcon,
+  brevo: siBrevo,
+  gmail: siGmail,
+  other: ServerIcon,
+}
+
+const providerOptions: { value: 'off' | Preset; label: string; icon: ProviderIcon }[] = [
+  { value: 'off', label: 'Off', icon: BanIcon },
+  ...Object.entries(presets).map(([value, p]) => ({
+    value: value as Preset,
+    label: p.label,
+    icon: icons[value as Preset],
+  })),
+]
 
 const blank: SmtpValues = {
   preset: 'resend',
@@ -215,23 +234,7 @@ function EmailForm({ settings }: { settings: Settings }) {
   const providerSelect = (
     <Field>
       <FieldLabel>Send email</FieldLabel>
-      <Select
-        items={[{ value: 'off', label: 'Off' }, ...presetOptions]}
-        value={choice}
-        onValueChange={(v) => choose(v as 'off' | Preset)}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="off">Off</SelectItem>
-          {presetOptions.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ProviderPicker options={providerOptions} value={choice} onChange={choose} />
       <FieldDescription>
         {enabled ? preset.help : 'Nothing is sent; messages only show up in the server log.'}
       </FieldDescription>

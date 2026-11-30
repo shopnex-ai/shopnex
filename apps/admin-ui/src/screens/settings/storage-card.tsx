@@ -1,16 +1,17 @@
 // Settings → Storage: where uploaded images go. The server's disk by default, or any S3-compatible bucket;
 // presets only prefill the form with each provider's endpoint and URL formats.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { CheckIcon, CloudIcon, HardDriveIcon, ServerIcon, XIcon } from 'lucide-react'
+import { siBackblaze, siCloudflare, siDigitalocean, siMinio } from 'simple-icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { s3Input } from '@shopnex/files/contract'
 import { CheckboxField, FormError, TextField, setServerError, useZodForm } from '@/components/admin/form'
+import { ProviderPicker, type ProviderIcon } from '@/components/admin/provider-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
 
@@ -102,7 +103,23 @@ const presets: Record<Preset, PresetInfo> = {
   },
 }
 
-const presetOptions = Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label }))
+const icons: Record<Preset, ProviderIcon> = {
+  aws: CloudIcon,
+  r2: siCloudflare,
+  spaces: siDigitalocean,
+  b2: siBackblaze,
+  minio: siMinio,
+  other: ServerIcon,
+}
+
+const providerOptions: { value: 'local' | Preset; label: string; icon: ProviderIcon }[] = [
+  { value: 'local', label: 'This server’s disk', icon: HardDriveIcon },
+  ...Object.entries(presets).map(([value, p]) => ({
+    value: value as Preset,
+    label: p.label,
+    icon: icons[value as Preset],
+  })),
+]
 
 const fill = (template: string, values: { region: string; bucket: string }) =>
   template.replace('{region}', values.region).replace('{bucket}', values.bucket)
@@ -207,29 +224,21 @@ function StorageForm({ settings }: { settings: Settings }) {
     }
   }
 
-  const providerSelect = (
+  const chosen = provider === 'local' ? 'local' : form.watch('preset')
+  const choose = (value: 'local' | Preset) => {
+    if (value === 'local') return setProvider('local')
+    setProvider('s3')
+    if (value !== form.getValues('preset')) applyPreset(value)
+  }
+
+  const providerPicker = (
     <Field>
       <FieldLabel>Store files on</FieldLabel>
-      <Select
-        items={[
-          { value: 'local', label: 'This server’s disk' },
-          { value: 's3', label: 'S3-compatible bucket' },
-        ]}
-        value={provider}
-        onValueChange={(value) => setProvider(value as Settings['provider'])}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="local">This server’s disk</SelectItem>
-          <SelectItem value="s3">S3-compatible bucket</SelectItem>
-        </SelectContent>
-      </Select>
+      <ProviderPicker options={providerOptions} value={chosen} onChange={choose} />
       <FieldDescription>
         {provider === 'local'
           ? 'Simple, and fine for one server. Back up the files folder along with the database.'
-          : 'AWS S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, MinIO and other S3-compatible services. Images load straight from the bucket or its CDN.'}
+          : `${preset.help} Images load straight from the bucket or its CDN.`}
       </FieldDescription>
     </Field>
   )
@@ -237,7 +246,7 @@ function StorageForm({ settings }: { settings: Settings }) {
   if (provider === 'local') {
     return (
       <FieldGroup>
-        {providerSelect}
+        {providerPicker}
         {settings.provider !== 'local' && (
           <Field orientation="horizontal" className="justify-end">
             <Button type="button" variant="ghost" onClick={() => setProvider(settings.provider)}>
@@ -258,27 +267,7 @@ function StorageForm({ settings }: { settings: Settings }) {
   return (
     <form onSubmit={onSubmit} noValidate>
       <FieldGroup>
-        {providerSelect}
-        <Field>
-          <FieldLabel>Provider</FieldLabel>
-          <Select
-            items={presetOptions}
-            value={form.watch('preset')}
-            onValueChange={(value) => applyPreset(value as Preset)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {presetOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldDescription>{preset.help}</FieldDescription>
-        </Field>
+        {providerPicker}
         <TextField control={form.control} name="bucket" label="Bucket" autoComplete="off" />
         <TextField
           control={form.control}
