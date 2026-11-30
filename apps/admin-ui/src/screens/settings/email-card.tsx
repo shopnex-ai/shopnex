@@ -22,6 +22,7 @@ type Preset = SmtpValues['preset']
 
 type PresetInfo = {
   label: string
+  icon: ProviderIcon
   host: string
   port: number
   /** Fixed by the provider (e.g. "apikey"); empty when it's the merchant's own login */
@@ -36,6 +37,7 @@ type PresetInfo = {
 const presets: Record<Preset, PresetInfo> = {
   resend: {
     label: 'Resend',
+    icon: siResend,
     host: 'smtp.resend.com',
     port: 465,
     username: 'resend',
@@ -45,6 +47,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   postmark: {
     label: 'Postmark',
+    icon: MailIcon,
     host: 'smtp.postmarkapp.com',
     port: 587,
     username: '',
@@ -54,6 +57,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   sendgrid: {
     label: 'SendGrid',
+    icon: MailIcon,
     host: 'smtp.sendgrid.net',
     port: 587,
     username: 'apikey',
@@ -63,6 +67,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   mailgun: {
     label: 'Mailgun',
+    icon: siMailgun,
     host: 'smtp.mailgun.org',
     port: 587,
     username: '',
@@ -73,6 +78,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   ses: {
     label: 'Amazon SES',
+    icon: MailIcon,
     host: 'email-smtp.us-east-1.amazonaws.com',
     port: 587,
     username: '',
@@ -83,6 +89,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   brevo: {
     label: 'Brevo',
+    icon: siBrevo,
     host: 'smtp-relay.brevo.com',
     port: 587,
     username: '',
@@ -92,6 +99,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   gmail: {
     label: 'Gmail / Google Workspace',
+    icon: siGmail,
     host: 'smtp.gmail.com',
     port: 465,
     username: '',
@@ -101,6 +109,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   other: {
     label: 'Other SMTP server',
+    icon: ServerIcon,
     host: '',
     port: 587,
     username: '',
@@ -111,23 +120,12 @@ const presets: Record<Preset, PresetInfo> = {
   },
 }
 
-const icons: Record<Preset, ProviderIcon> = {
-  resend: siResend,
-  postmark: MailIcon,
-  sendgrid: MailIcon,
-  mailgun: siMailgun,
-  ses: MailIcon,
-  brevo: siBrevo,
-  gmail: siGmail,
-  other: ServerIcon,
-}
-
 const providerOptions: { value: 'off' | Preset; label: string; icon: ProviderIcon }[] = [
   { value: 'off', label: 'Off', icon: BanIcon },
   ...Object.entries(presets).map(([value, p]) => ({
     value: value as Preset,
     label: p.label,
-    icon: icons[value as Preset],
+    icon: p.icon,
   })),
 ]
 

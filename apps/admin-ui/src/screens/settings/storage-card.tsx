@@ -31,6 +31,9 @@ type PresetInfo = {
   publicUrlPlaceholder: string
   forcePathStyle: boolean
   publicAcl: boolean
+  /** Fields the provider decides: shown, but not editable. The endpoint is locked when it has a template. */
+  locked: ('region' | 'forcePathStyle' | 'publicAcl')[]
+  icon: ProviderIcon
   help: string
 }
 
@@ -44,6 +47,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-bucket.s3.us-east-1.amazonaws.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: CloudIcon,
     help: 'Allow public reads with a bucket policy, or put CloudFront in front and use its URL as the public URL.',
   },
   r2: {
@@ -55,6 +60,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://pub-xxxx.r2.dev or https://files.yourshop.com',
     forcePathStyle: true,
     publicAcl: false,
+    locked: ['region', 'forcePathStyle', 'publicAcl'],
+    icon: siCloudflare,
     help: 'Create an R2 API token with Object Read & Write. Turn on public access (r2.dev or a custom domain) and use that address as the public URL.',
   },
   spaces: {
@@ -66,6 +73,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-space.nyc3.digitaloceanspaces.com (or its CDN URL)',
     forcePathStyle: false,
     publicAcl: true,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siDigitalocean,
     help: 'Create a Spaces access key. With the CDN on, use the CDN endpoint as the public URL.',
   },
   b2: {
@@ -77,6 +86,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-bucket.s3.us-west-004.backblazeb2.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siBackblaze,
     help: 'Make the bucket Public, and create an application key for it. The region is in the bucket’s endpoint.',
   },
   minio: {
@@ -88,6 +99,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://minio.example.com/my-bucket',
     forcePathStyle: true,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siMinio,
     help: 'Allow anonymous downloads on the bucket (mc anonymous set download). The public URL is usually {endpoint}/{bucket}.',
   },
   other: {
@@ -99,26 +112,15 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://files.example.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: [],
+    icon: ServerIcon,
     help: 'Any service with an S3-compatible API: Wasabi, Hetzner, Scaleway, Supabase Storage, Google Cloud Storage (HMAC keys)…',
   },
 }
 
-const icons: Record<Preset, ProviderIcon> = {
-  aws: CloudIcon,
-  r2: siCloudflare,
-  spaces: siDigitalocean,
-  b2: siBackblaze,
-  minio: siMinio,
-  other: ServerIcon,
-}
-
 const providerOptions: { value: 'local' | Preset; label: string; icon: ProviderIcon }[] = [
   { value: 'local', label: 'This server’s disk', icon: HardDriveIcon },
-  ...Object.entries(presets).map(([value, p]) => ({
-    value: value as Preset,
-    label: p.label,
-    icon: icons[value as Preset],
-  })),
+  ...Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label, icon: p.icon })),
 ]
 
 const fill = (template: string, values: { region: string; bucket: string }) =>
@@ -177,6 +179,13 @@ function StorageForm({ settings }: { settings: Settings }) {
   const test = useMutation(orpc.admin.storage.test.mutationOptions())
 
   const preset = presets[form.watch('preset')]
+  const locked = (field: PresetInfo['locked'][number]) => preset.locked.includes(field)
+  // A templated endpoint follows the region and is locked, unless the saved one was changed by hand
+  const endpointOf = (region: string) => (preset.endpoint ? fill(preset.endpoint, { region, bucket: '' }) : null)
+  const endpointLocked = form.watch('endpoint') === endpointOf(form.watch('region'))
+  const changeRegion = (region: string) => {
+    if (endpointLocked) form.setValue('endpoint', endpointOf(region) ?? '', { shouldDirty: true })
+  }
   const hasSecret = Boolean(settings.s3?.hasSecret)
 
   const saved = (next: Settings, message: string) => {
@@ -274,10 +283,18 @@ function StorageForm({ settings }: { settings: Settings }) {
           name="endpoint"
           label="Endpoint"
           type="url"
+          disabled={endpointLocked}
           placeholder={preset.endpointPlaceholder}
           autoComplete="off"
         />
-        <TextField control={form.control} name="region" label="Region" autoComplete="off" />
+        <TextField
+          control={form.control}
+          name="region"
+          label="Region"
+          autoComplete="off"
+          disabled={locked('region')}
+          onValueChange={changeRegion}
+        />
         <TextField control={form.control} name="accessKeyId" label="Access key ID" autoComplete="off" />
         <TextField
           control={form.control}
@@ -301,12 +318,14 @@ function StorageForm({ settings }: { settings: Settings }) {
           control={form.control}
           name="forcePathStyle"
           label="Use path-style URLs ({endpoint}/{bucket})"
+          disabled={locked('forcePathStyle')}
           description="Needed by MinIO and most self-hosted services."
         />
         <CheckboxField
           control={form.control}
           name="publicAcl"
           label="Mark each uploaded file as public (public-read ACL)"
+          disabled={locked('publicAcl')}
           description="For services that make files public one by one, like Spaces. Leave off when the bucket itself is public."
         />
 
