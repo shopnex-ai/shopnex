@@ -15,7 +15,9 @@
 
 ## Quick start
 
-Requires [Node](https://nodejs.org) 22.22+. No Docker, no clone, no database to install.
+### Try it on your machine (no Docker, no clone)
+
+Requires [Node](https://nodejs.org) 22.22+.
 
 ```sh
 npx create-shopnex@latest my-shop
@@ -23,9 +25,22 @@ npx create-shopnex@latest my-shop
 
 Open http://localhost:3000, follow the setup wizard, and your storefront is on http://localhost:4321.
 
-- Add optional apps: `--with stripe,cj,shippo`.
+- The bundled apps (Stripe, CJ, Shippo, Reviews) start by default. Pick some with `--with stripe,cj`, or start the shop alone with `--no-apps`.
 - Everything lives in the `my-shop` folder (`.env`, embedded database in `.pglite/`). Delete it to start over.
-- It's a trial setup. For production, set `DATABASE_URL` to PostgreSQL or see the [self-hosting guide](apps/docs/content/docs/self-hosting/install.mdx).
+- It's a trial setup. For production, set `DATABASE_URL` to PostgreSQL or use Docker below.
+
+### Run it for real (Docker)
+
+Requires [Docker](https://docs.docker.com/get-docker/).
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/shopnex-ai/shopnex/main/deploy/docker-compose.yml
+docker compose up
+```
+
+Open http://localhost:3000 once the logs settle and follow the setup wizard. Add `-d` to keep it running in the background. Anyone who reaches a fresh install can claim it, so finish setup right after deploying.
+
+No `.env` needed. For a public server, set `DOMAIN` for HTTPS and pin `SHOPNEX_VERSION` to a release tag; see the [self-hosting guide](apps/docs/content/docs/self-hosting/install.mdx).
 
 <p align="center">
   <img src="docs/images/storefront.webp" alt="ShopNex storefront home page with a hero banner and a Shop now button" width="900">
@@ -34,7 +49,7 @@ Open http://localhost:3000, follow the setup wizard, and your storefront is on h
 ## What you get
 
 - **Admin**: products, collections, orders, discounts, shipping, taxes, staff and settings in the browser
-- **Storefront**: a bundled Astro storefront with Liquid themes, or bring your own through the typed REST Storefront API
+- **Storefront**: a bundled Astro storefront with 5 Liquid themes, or bring your own through the typed REST Storefront API
 - **Hosted checkout**: shipping rates, payment methods, discount codes, order confirmation
 - **Extensible**: scoped API tokens, signed webhooks, embedded apps and an app marketplace. No third-party code in the core
 - **Multi-tenant**: one shop by default, many with `TENANCY_MODE`
