@@ -78,6 +78,8 @@ type TextFieldProps<T extends FieldValues> = BaseFieldProps<T> & {
   nullable?: boolean
   /** A "?" inside the field that explains it on hover or focus */
   hint?: string
+  /** Called with the new text just before the form's value changes (so the old one is still readable) */
+  onValueChange?: (value: string) => void
 } & Omit<ComponentProps<'input'>, 'name' | 'value' | 'defaultValue' | 'onChange' | 'onBlur'>
 
 export function TextField<T extends FieldValues>({
@@ -88,6 +90,7 @@ export function TextField<T extends FieldValues>({
   nullable,
   required,
   hint,
+  onValueChange,
   ...inputProps
 }: TextFieldProps<T>) {
   const id = useId()
@@ -102,7 +105,10 @@ export function TextField<T extends FieldValues>({
       name={field.name}
       value={field.value ?? ''}
       onBlur={field.onBlur}
-      onChange={(e) => field.onChange(nullable && e.target.value === '' ? null : e.target.value)}
+      onChange={(e) => {
+        onValueChange?.(e.target.value)
+        field.onChange(nullable && e.target.value === '' ? null : e.target.value)
+      }}
       aria-invalid={fieldState.invalid || undefined}
     />
   )
@@ -349,7 +355,13 @@ function toLocalInput(d: Date) {
 }
 
 /** boolean as a checkbox, label beside it */
-export function CheckboxField<T extends FieldValues>({ control, name, label, description }: BaseFieldProps<T>) {
+export function CheckboxField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  description,
+  disabled,
+}: BaseFieldProps<T> & { disabled?: boolean }) {
   const id = useId()
   const { field, fieldState } = useController({ control, name })
   return (
@@ -361,6 +373,7 @@ export function CheckboxField<T extends FieldValues>({ control, name, label, des
           type="checkbox"
           name={field.name}
           checked={Boolean(field.value)}
+          disabled={disabled}
           onBlur={field.onBlur}
           onChange={(e) => field.onChange(e.target.checked)}
           className="size-4 accent-brand"

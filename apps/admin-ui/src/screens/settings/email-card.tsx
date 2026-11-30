@@ -1,16 +1,17 @@
 // Settings → Email: off by default, or any SMTP server. Every popular provider offers SMTP; presets only
 // prefill the form with each one's host, port and username.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { BanIcon, CheckIcon, MailIcon, ServerIcon, XIcon } from 'lucide-react'
+import { siBrevo, siGmail, siMailgun, siResend } from 'simple-icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { smtpInput } from '@shopnex/email/contract'
 import { FormError, IntegerField, TextField, setServerError, useZodForm } from '@/components/admin/form'
+import { ProviderPicker, type ProviderIcon } from '@/components/admin/provider-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
 
@@ -21,6 +22,7 @@ type Preset = SmtpValues['preset']
 
 type PresetInfo = {
   label: string
+  icon: ProviderIcon
   host: string
   port: number
   /** Fixed by the provider (e.g. "apikey"); empty when it's the merchant's own login */
@@ -35,6 +37,7 @@ type PresetInfo = {
 const presets: Record<Preset, PresetInfo> = {
   resend: {
     label: 'Resend',
+    icon: siResend,
     host: 'smtp.resend.com',
     port: 465,
     username: 'resend',
@@ -44,6 +47,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   postmark: {
     label: 'Postmark',
+    icon: MailIcon,
     host: 'smtp.postmarkapp.com',
     port: 587,
     username: '',
@@ -53,6 +57,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   sendgrid: {
     label: 'SendGrid',
+    icon: MailIcon,
     host: 'smtp.sendgrid.net',
     port: 587,
     username: 'apikey',
@@ -62,6 +67,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   mailgun: {
     label: 'Mailgun',
+    icon: siMailgun,
     host: 'smtp.mailgun.org',
     port: 587,
     username: '',
@@ -72,6 +78,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   ses: {
     label: 'Amazon SES',
+    icon: MailIcon,
     host: 'email-smtp.us-east-1.amazonaws.com',
     port: 587,
     username: '',
@@ -82,6 +89,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   brevo: {
     label: 'Brevo',
+    icon: siBrevo,
     host: 'smtp-relay.brevo.com',
     port: 587,
     username: '',
@@ -91,6 +99,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   gmail: {
     label: 'Gmail / Google Workspace',
+    icon: siGmail,
     host: 'smtp.gmail.com',
     port: 465,
     username: '',
@@ -100,6 +109,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   other: {
     label: 'Other SMTP server',
+    icon: ServerIcon,
     host: '',
     port: 587,
     username: '',
@@ -110,7 +120,14 @@ const presets: Record<Preset, PresetInfo> = {
   },
 }
 
-const presetOptions = Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label }))
+const providerOptions: { value: 'off' | Preset; label: string; icon: ProviderIcon }[] = [
+  { value: 'off', label: 'Off', icon: BanIcon },
+  ...Object.entries(presets).map(([value, p]) => ({
+    value: value as Preset,
+    label: p.label,
+    icon: p.icon,
+  })),
+]
 
 const blank: SmtpValues = {
   preset: 'resend',
@@ -215,23 +232,7 @@ function EmailForm({ settings }: { settings: Settings }) {
   const providerSelect = (
     <Field>
       <FieldLabel>Send email</FieldLabel>
-      <Select
-        items={[{ value: 'off', label: 'Off' }, ...presetOptions]}
-        value={choice}
-        onValueChange={(v) => choose(v as 'off' | Preset)}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="off">Off</SelectItem>
-          {presetOptions.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ProviderPicker options={providerOptions} value={choice} onChange={choose} />
       <FieldDescription>
         {enabled ? preset.help : 'Nothing is sent; messages only show up in the server log.'}
       </FieldDescription>
