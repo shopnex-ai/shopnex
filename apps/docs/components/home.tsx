@@ -59,7 +59,8 @@ function Card({ href, className = '', children }: { href: string; className?: st
 function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   return (
     <figure className="m-0 overflow-hidden rounded-2xl border border-fd-border bg-fd-card">
-      <img src={src} alt={alt} loading="lazy" className="block w-full" />
+      {/* One shape for every shot (the admin crop is 1500x680), cropped from the bottom, so the cards are the same height */}
+      <img src={src} alt={alt} loading="lazy" className="block aspect-[1500/680] w-full object-cover object-top" />
       <figcaption className="border-t border-fd-border px-5 py-3 text-sm text-fd-muted-foreground">
         {caption}
       </figcaption>
@@ -124,7 +125,7 @@ export function Home() {
           <span className={eyebrow}>What you get</span>
           <h2 className="m-0 text-3xl font-semibold tracking-tight">An admin and a storefront out of the box</h2>
         </div>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Shot
             src={admin.src}
             alt="ShopNex admin dashboard with sales analytics"
