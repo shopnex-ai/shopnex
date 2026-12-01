@@ -13,7 +13,13 @@
     "shopnex",
     "ecommerce",
     "create-shopnex",
-    "storefront"
+    "storefront",
+    "shopify-alternative",
+    "self-hosted",
+    "open-source",
+    "dropshipping",
+    "headless",
+    "liquid"
   ],
   "publishConfig": {
     "access": "public"

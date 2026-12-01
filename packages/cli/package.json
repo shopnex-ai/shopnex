@@ -12,7 +12,13 @@
   "keywords": [
     "shopnex",
     "ecommerce",
-    "cli"
+    "cli",
+    "shopify-alternative",
+    "self-hosted",
+    "open-source",
+    "postgresql",
+    "pglite",
+    "migration"
   ],
   "publishConfig": {
     "access": "public"
