@@ -1,8 +1,8 @@
 // The docs home page (content/docs/index.mdx renders <Home />): a hero, learning paths and a tour of the product.
 import { ArrowRight, ArrowUpRight, Blocks, Rocket, Server, Store, type LucideIcon } from 'lucide-react'
 import { CopyCommand } from './copy-command'
-// The product screenshots live in the repo's docs/images (the README uses them too)
-import adminDashboard from '../../../docs/images/dashboard.png'
+// The product screenshots live in the repo's docs/images. The admin is a plain crop of the README hero, without its headline
+import admin from '../../../docs/images/admin.png'
 import storefront from '../../../docs/images/storefront.webp'
 
 const DEMO_URL = 'https://demo.shopnex.ai/admin/login?demo=true'
@@ -59,7 +59,8 @@ function Card({ href, className = '', children }: { href: string; className?: st
 function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   return (
     <figure className="m-0 overflow-hidden rounded-2xl border border-fd-border bg-fd-card">
-      <img src={src} alt={alt} loading="lazy" className="block w-full" />
+      {/* One shape for every shot (the admin crop is 1500x680), cropped from the bottom, so the cards are the same height */}
+      <img src={src} alt={alt} loading="lazy" className="block aspect-[1500/680] w-full object-cover object-top" />
       <figcaption className="border-t border-fd-border px-5 py-3 text-sm text-fd-muted-foreground">
         {caption}
       </figcaption>
@@ -126,7 +127,7 @@ export function Home() {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Shot
-            src={adminDashboard.src}
+            src={admin.src}
             alt="ShopNex admin dashboard with sales analytics"
             caption="Admin: products, orders, shipping, payments, staff and settings, all in the browser."
           />
