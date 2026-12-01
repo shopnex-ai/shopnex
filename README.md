@@ -13,6 +13,12 @@
   <a href="https://discord.gg/xQ8xKV6MdF"><img src="https://img.shields.io/badge/Discord-join%20chat-5865F2?logo=discord&logoColor=white" alt="Join the ShopNex Discord"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/shopnex-ai/shopnex-screenshots/blob/main/readme/a1-zero-to-first-order.mp4"><img src="https://raw.githubusercontent.com/shopnex-ai/shopnex-screenshots/main/readme/a1-zero-to-first-order.gif" alt="From zero to a first order in 28 seconds: create the owner account, name the shop and add sample products, check out as a customer on the storefront, then see the order in the admin." width="900"></a>
+  <br>
+  <sub>Zero to first order in 28 seconds. <a href="https://github.com/shopnex-ai/shopnex-screenshots/blob/main/readme/a1-zero-to-first-order.mp4">Watch it in full quality</a>.</sub>
+</p>
+
 ## Quick start
 
 ### Try it on your machine (no Docker, no clone)
