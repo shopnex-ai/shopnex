@@ -1,6 +1,7 @@
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page'
 import { notFound } from 'next/navigation'
 import { PageFeedback } from '@/components/page-feedback'
+import { social } from '@/lib/og'
 import { source } from '@/lib/source'
 import { getMDXComponents } from '@/mdx-components'
 
@@ -41,6 +42,16 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const page = source.getPage(slug)
   if (!page) notFound()
   // The docs home is also the sidebar's "Introduction": give search results a title that says what the site is
-  if (!slug?.length) return { title: { absolute: HOME_TITLE }, description: page.data.description }
-  return { title: page.data.title, description: page.data.description }
+  if (!slug?.length) {
+    return {
+      title: { absolute: HOME_TITLE },
+      description: page.data.description,
+      ...social(HOME_TITLE, page.data.description),
+    }
+  }
+  return {
+    title: page.data.title,
+    description: page.data.description,
+    ...social(`${page.data.title} | ShopNex Docs`, page.data.description),
+  }
 }
