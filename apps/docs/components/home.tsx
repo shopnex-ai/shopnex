@@ -1,8 +1,8 @@
 // The docs home page (content/docs/index.mdx renders <Home />): a hero, learning paths and a tour of the product.
 import { ArrowRight, ArrowUpRight, Blocks, Rocket, Server, Store, type LucideIcon } from 'lucide-react'
 import { CopyCommand } from './copy-command'
-// The product screenshots live in the repo's docs/images (the README uses them too)
-import adminDashboard from '../../../docs/images/dashboard.png'
+// The product screenshots live in the repo's docs/images. The admin is a plain crop of the README hero, without its headline
+import admin from '../../../docs/images/admin.png'
 import storefront from '../../../docs/images/storefront.webp'
 
 const DEMO_URL = 'https://demo.shopnex.ai/admin/login?demo=true'
@@ -124,9 +124,9 @@ export function Home() {
           <span className={eyebrow}>What you get</span>
           <h2 className="m-0 text-3xl font-semibold tracking-tight">An admin and a storefront out of the box</h2>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <Shot
-            src={adminDashboard.src}
+            src={admin.src}
             alt="ShopNex admin dashboard with sales analytics"
             caption="Admin: products, orders, shipping, payments, staff and settings, all in the browser."
           />
