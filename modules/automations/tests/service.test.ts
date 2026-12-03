@@ -65,7 +65,7 @@ describe('an automation of another shop', () => {
   test('does not count towards the limit of another shop', async () => {
     await db
       .insert(automations)
-      .values(Array.from({ length: MAX_AUTOMATIONS_PER_SHOP }, (_, i) => ({ shopId: OTHER, name: `A${i}`, ...input })))
+      .values(Array.from({ length: MAX_AUTOMATIONS_PER_SHOP }, (_, i) => ({ ...input, shopId: OTHER, name: `A${i}` })))
     assert.equal((await service.create(SHOP, input, db)).shopId, SHOP)
     await assert.rejects(service.create(OTHER, input, db), /automations/)
   })
