@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -43,6 +43,8 @@ import type { z } from 'zod'
 
 type Automation = Outputs['admin']['automations']['list'][number]
 type Run = Outputs['admin']['automations']['runs']['items'][number]
+// A field of the event an automation starts from (what the API says the event carries)
+type EventField = Outputs['admin']['automations']['fields'][number]
 type Values = z.input<typeof automationInput>
 type Output = z.output<typeof automationInput>
 type AutomationForm = UseFormReturn<Values, unknown, Output>
@@ -63,6 +65,18 @@ const STEP_LABELS: Record<Step['type'], string> = {
   send_email: 'Send an email',
   http_request: 'Send a request to a URL',
 }
+// Which comparisons make sense for a field: a name is never "more than" something, and a date is only there or not
+const OPERATORS_BY_TYPE: Record<EventField['type'], (typeof CONDITION_OPERATORS)[number][]> = {
+  number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'exists'],
+  string: ['eq', 'neq', 'contains', 'exists'],
+  boolean: ['eq'],
+  date: ['exists'],
+  enum: ['eq', 'neq'],
+}
+const boolOptions = [
+  { value: 'true', label: 'Yes' },
+  { value: 'false', label: 'No' },
+]
 const triggerOptions = AUTOMATION_TRIGGERS.map((t) => ({ value: t, label: t }))
 const operatorOptions = CONDITION_OPERATORS.map((o) => ({ value: o, label: OPERATOR_LABELS[o] }))
 const stepOptions = (Object.keys(STEP_LABELS) as Step['type'][]).map((t) => ({ value: t, label: STEP_LABELS[t] }))
@@ -195,6 +209,13 @@ function AutomationDialog({ automation }: { automation?: Automation }) {
   }
 
   const trigger = useWatch({ control: form.control, name: 'trigger' })
+  // What the chosen event carries: the conditions pick from it, and an email step suggests the address in it
+  const eventFields = useQuery({
+    ...orpc.admin.automations.fields.queryOptions({ input: { trigger } }),
+    enabled: open,
+    placeholderData: keepPreviousData,
+  })
+  const fields = eventFields.data ?? []
 
   return (
     <Dialog
@@ -237,8 +258,8 @@ function AutomationDialog({ automation }: { automation?: Automation }) {
               options={triggerOptions}
               description={WEBHOOK_TOPIC_DESCRIPTIONS[trigger as keyof typeof WEBHOOK_TOPIC_DESCRIPTIONS]}
             />
-            <ConditionsEditor form={form} />
-            <StepsEditor form={form} />
+            <ConditionsEditor form={form} fields={fields} ready={eventFields.isSuccess} />
+            <StepsEditor form={form} fields={fields} />
             <CheckboxField
               control={form.control}
               name="active"
@@ -259,20 +280,27 @@ function AutomationDialog({ automation }: { automation?: Automation }) {
   )
 }
 
-function ConditionsEditor({ form }: { form: AutomationForm }) {
+function ConditionsEditor({
+  form,
+  fields: eventFields,
+  ready,
+}: {
+  form: AutomationForm
+  fields: EventField[]
+  ready: boolean
+}) {
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'conditions' })
-  const control = form.control
   return (
     <div className="space-y-3">
       <div>
         <div className="text-sm font-medium">Only if</div>
         <FieldDescription>
-          Every condition must hold. A field is a path into the event, such as <code>totalCents</code>,{' '}
-          <code>email</code> or <code>customer.name</code>. Money is in cents.
+          Every condition must hold. Pick a field of the event: the choices are what this event carries. Amounts are in
+          cents.
         </FieldDescription>
       </div>
       {fields.map((f, i) => (
-        <ConditionRow key={f.id} index={i} control={control} onRemove={() => remove(i)} />
+        <ConditionRow key={f.id} index={i} form={form} fields={eventFields} ready={ready} onRemove={() => remove(i)} />
       ))}
       <Button
         type="button"
@@ -290,39 +318,100 @@ function ConditionsEditor({ form }: { form: AutomationForm }) {
 
 function ConditionRow({
   index,
-  control,
+  form,
+  fields,
+  ready,
   onRemove,
 }: {
   index: number
-  control: AutomationControl
+  form: AutomationForm
+  fields: EventField[]
+  ready: boolean
   onRemove: () => void
 }) {
+  const control = form.control
+  const path = useWatch({ control, name: `conditions.${index}.path` })
   const op = useWatch({ control, name: `conditions.${index}.op` })
+  const field = fields.find((f) => f.path === path)
+
+  // Choosing another field starts from a comparison and a value that make sense for it; one that already does is left alone
+  useEffect(() => {
+    if (!field) return
+    const allowed = OPERATORS_BY_TYPE[field.type]
+    const current = form.getValues(`conditions.${index}`)
+    if (!allowed.includes(current.op)) {
+      form.setValue(`conditions.${index}.op`, allowed[0]!)
+      form.setValue(`conditions.${index}.value`, '')
+      return
+    }
+    const value = String(current.value ?? '')
+    const fits =
+      field.type === 'enum'
+        ? value === '' || field.values?.includes(value)
+        : field.type !== 'boolean' || value === '' || value === 'true' || value === 'false'
+    if (!fits) form.setValue(`conditions.${index}.value`, '')
+  }, [field, form, index])
+
+  // A path from before the event was changed stays in the list, so the row still shows what it holds
+  const pathOptions = [...fields.map((f) => ({ value: f.path, label: f.path }))]
+  if (path && !field) pathOptions.unshift({ value: path, label: path })
+  const ops = field ? OPERATORS_BY_TYPE[field.type] : CONDITION_OPERATORS
+  const valueName = `conditions.${index}.value` as const
+
   return (
-    <div className="grid grid-cols-[1fr_9rem_1fr_auto] items-start gap-2">
-      <TextField control={control} name={`conditions.${index}.path`} label="Field" placeholder="totalCents" />
-      <SelectField control={control} name={`conditions.${index}.op`} label="Is" options={operatorOptions} />
-      {op === 'exists' ? (
-        <span />
-      ) : (
-        <TextField control={control} name={`conditions.${index}.value`} label="Value" placeholder="10000" />
+    <div className="space-y-1">
+      <div className="grid grid-cols-[1fr_9rem_1fr_auto] items-start gap-2">
+        <SelectField control={control} name={`conditions.${index}.path`} label="Field" options={pathOptions} />
+        <SelectField
+          control={control}
+          name={`conditions.${index}.op`}
+          label="Is"
+          options={operatorOptions.filter((o) => ops.includes(o.value))}
+        />
+        {op === 'exists' ? (
+          <span />
+        ) : field?.type === 'enum' ? (
+          <SelectField
+            control={control}
+            name={valueName}
+            label="Value"
+            options={(field.values ?? []).map((v) => ({ value: v, label: v }))}
+          />
+        ) : field?.type === 'boolean' ? (
+          <SelectField control={control} name={valueName} label="Value" options={boolOptions} />
+        ) : (
+          <TextField
+            control={control}
+            name={valueName}
+            label="Value"
+            type={field?.type === 'number' ? 'number' : undefined}
+            placeholder={field?.type === 'number' ? '10000' : ''}
+            description={field?.path.endsWith('Cents') ? 'In cents: 10000 is 100.00' : undefined}
+          />
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Remove condition"
+          className="mt-6"
+          onClick={onRemove}
+        >
+          <Trash2Icon />
+        </Button>
+      </div>
+      {ready && path && !field && (
+        <p className="text-xs text-destructive">
+          This event has no field “{path}”. Pick another, or the condition never matches.
+        </p>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Remove condition"
-        className="mt-6"
-        onClick={onRemove}
-      >
-        <Trash2Icon />
-      </Button>
     </div>
   )
 }
 
-function StepsEditor({ form }: { form: AutomationForm }) {
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'steps' })
+function StepsEditor({ form, fields }: { form: AutomationForm; fields: EventField[] }) {
+  const { fields: steps, append, remove } = useFieldArray({ control: form.control, name: 'steps' })
+  const eventFields = fields
   const control = form.control
   return (
     <div className="space-y-3">
@@ -333,17 +422,24 @@ function StepsEditor({ form }: { form: AutomationForm }) {
           again a few times, then the run stops.
         </FieldDescription>
       </div>
-      {fields.map((f, i) => (
+      {steps.map((f, i) => (
         <div key={f.id} className="space-y-3">
           {i > 0 && <ArrowDownIcon className="mx-auto size-4 text-muted-foreground" aria-hidden />}
-          <StepCard index={i} form={form} control={control} onRemove={() => remove(i)} canRemove={fields.length > 1} />
+          <StepCard
+            index={i}
+            form={form}
+            fields={eventFields}
+            control={control}
+            onRemove={() => remove(i)}
+            canRemove={steps.length > 1}
+          />
         </div>
       ))}
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={fields.length >= MAX_STEPS}
+        disabled={steps.length >= MAX_STEPS}
         onClick={() => append(newStep('send_email'))}
       >
         <PlusIcon />
@@ -356,12 +452,14 @@ function StepsEditor({ form }: { form: AutomationForm }) {
 function StepCard({
   index,
   form,
+  fields,
   control,
   onRemove,
   canRemove,
 }: {
   index: number
   form: AutomationForm
+  fields: EventField[]
   control: AutomationControl
   onRemove: () => void
   canRemove: boolean
@@ -393,7 +491,7 @@ function StepCard({
       </div>
       <StepTypeWatcher form={form} index={index} type={type} />
       {type === 'wait' && <IntegerField control={control} name={name('minutes')} label="Minutes" min={1} />}
-      {type === 'send_email' && <EmailStepFields control={control} index={index} />}
+      {type === 'send_email' && <EmailStepFields form={form} control={control} index={index} fields={fields} />}
       {type === 'http_request' && (
         <TextField
           control={control}
@@ -413,9 +511,21 @@ function StepCard({
 }
 
 // An email step picks one of the shop's own emails (written under Settings → Notifications) and says who gets it
-function EmailStepFields({ control, index }: { control: AutomationControl; index: number }) {
+function EmailStepFields({
+  form,
+  control,
+  index,
+  fields,
+}: {
+  form: AutomationForm
+  control: AutomationControl
+  index: number
+  fields: EventField[]
+}) {
   const { data, error } = useQuery(orpc.admin.emailTemplates.list.queryOptions())
   const options = (data ?? []).map((t) => ({ value: t.id, label: t.name }))
+  // Where the event has an address, offer it: nobody remembers the name of the field
+  const addresses = fields.filter((f) => f.type === 'string' && /email/i.test(f.path))
   return (
     <>
       {data && data.length === 0 ? (
@@ -450,6 +560,23 @@ function EmailStepFields({ control, index }: { control: AutomationControl; index
         placeholder="{{ email }}"
         description="An address, or a field of the event like {{ email }}. People who opted out are skipped."
       />
+      {addresses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          This event has:
+          {addresses.map((f) => (
+            <button
+              key={f.path}
+              type="button"
+              className="rounded border px-1.5 py-0.5 font-mono hover:bg-muted"
+              onClick={() =>
+                form.setValue(`steps.${index}.to` as never, `{{ ${f.path} }}` as never, { shouldDirty: true })
+              }
+            >
+              {`{{ ${f.path} }}`}
+            </button>
+          ))}
+        </div>
+      )}
     </>
   )
 }

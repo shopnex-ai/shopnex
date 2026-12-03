@@ -1,4 +1,5 @@
 import { os } from '@orpc/server'
+import { automationFields } from './automation-fields'
 import { pub, type Context } from './orpc'
 import { aiModule } from '@shopnex/ai/module'
 import { cartModule } from '@shopnex/cart/module'
@@ -75,7 +76,7 @@ export const router = {
     aiApp: tagged('Admin · AI apps').router(aiModule.router.aiApp),
     emailTemplates: tagged('Admin · Email templates').router(emailModule.router.templates),
     webhooks: tagged('Admin · Webhooks').router(webhooksModule.router),
-    automations: tagged('Admin · Automations').router(automationsModule.router),
+    automations: tagged('Admin · Automations').router({ ...automationsModule.router, ...automationFields }),
     apiTokens: tagged('Admin · API tokens').router(tenancyModule.router.apiTokens),
     apps: tagged('Admin · Apps').router(appsModule.router.apps),
     storefrontScriptsApp: tagged('Admin · Storefront apps').router(appsModule.router.storefrontScriptsApp),

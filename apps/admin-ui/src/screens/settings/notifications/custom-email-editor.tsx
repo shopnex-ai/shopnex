@@ -19,16 +19,9 @@ type Template = Outputs['admin']['emailTemplates']['get']
 
 const BACK = { to: '/admin/settings/notifications', label: 'Notifications' } as const
 
-// What an email can use. `event` is what happened: for an order event, the order as the admin API returns it
+// What an email can use besides the event. `event` is what happened; its fields come from the API (below)
 const VARIABLES: [string, string][] = [
   ['shop.name, shop.url, shop.logo_url, shop.currency', 'Your shop'],
-  ['event.email, event.customer.name', 'Order events: who ordered'],
-  ['event.id, event.currency, event.note', 'Order events: the order'],
-  [
-    'event.subtotalCents, event.shippingCents, event.taxCents, event.discountCents, event.totalCents',
-    'Amounts: use | money',
-  ],
-  ['event.items', 'Order events: each has title, variantTitle, quantity, unitPriceCents, imageUrl'],
   ['unsubscribe_url', 'Keep a link to it: people who opt out are not emailed again'],
 ]
 
@@ -63,6 +56,8 @@ function Editor({ template }: { template: Template }) {
   const test = useMutation(orpc.admin.emailTemplates.test.mutationOptions())
 
   const source = useDebounced({ subject, body }, 400)
+  // The fields of an order event, which is what the preview uses: the same list the automation's conditions pick from
+  const eventFields = useQuery(orpc.admin.automations.fields.queryOptions({ input: { trigger: 'order.created' } }))
   const preview = useQuery({
     ...orpc.admin.emailTemplates.preview.queryOptions({ input: source }),
     placeholderData: keepPreviousData,
@@ -184,6 +179,21 @@ function Editor({ template }: { template: Template }) {
                 </div>
               ))}
             </dl>
+            {eventFields.data && (
+              <div className="mt-3">
+                <div className="text-muted-foreground">
+                  <code>event</code> is what happened. For an order it has (amounts are in cents, use{' '}
+                  <code>| money</code>):
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {eventFields.data.map((f) => (
+                    <code key={f.path} className="rounded border px-1.5 py-0.5 text-xs" title={f.type}>
+                      event.{f.path}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
             <p className="mt-2 text-muted-foreground">
               Output is HTML-escaped. Filters: <code>money</code>, <code>pluralize</code>, <code>newline_to_br</code>,
               and Liquid’s standard ones like <code>date</code> and <code>default</code>.
