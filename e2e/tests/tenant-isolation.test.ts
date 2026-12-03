@@ -777,6 +777,16 @@ const PENDING: Record<string, string[]> = {
     'PATCH /admin/custom-fields/{id}',
     'PATCH /admin/orders/{id}',
   ],
+  'admin, staff session: automations and custom emails (owner or admin only, so no token can attack them; another shop’s id is pinned in modules/automations/tests/service.test.ts and modules/email/tests/custom-templates.test.ts)':
+    [
+      'DELETE /admin/automations/{id}',
+      'DELETE /admin/email-templates/{id}',
+      'GET /admin/automations/{automationId}/runs',
+      'GET /admin/automations/{id}',
+      'GET /admin/email-templates/{id}',
+      'PATCH /admin/automations/{id}',
+      'PATCH /admin/email-templates/{id}',
+    ],
   'admin, API token or staff session: webhooks': [
     'DELETE /admin/webhooks/{id}',
     'GET /admin/webhooks/{endpointId}/deliveries',
