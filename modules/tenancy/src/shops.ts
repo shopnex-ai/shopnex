@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, eq, ilike, isNotNull, or } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, isNotNull, or, sql } from 'drizzle-orm'
 import { db, type Conn } from '@shopnex/db'
 import { DEFAULT_SHOP_ID, ROOT_DOMAIN, isMultiTenant } from './config'
 import { isSubdomainSlug, subdomainUrl } from './subdomains'
@@ -147,20 +147,36 @@ const SWITCHER_LIMIT = 100
 
 // The shops the admin's shop switcher offers: the user's own, or every shop for a super admin.
 // `search` narrows them to a name or slug containing it, so a shop past the first 100 by name can still be found.
+// A super admin also sees each shop's owner email and can search by it: many shops keep the default name, and the owner
+// is how they tell them apart. Members get no email (null).
 // Empty in single mode (there is one shop, nothing to switch).
 export async function listSwitchableShops(userId: string, superAdmin: boolean, search?: string) {
   if (!isMultiTenant) return []
-  const columns = { id: shops.id, name: shops.name }
   const term = search?.trim()
+  if (superAdmin) {
+    const ownerEmail = sql<
+      string | null
+    >`(select u.email from shop_members sm inner join "user" u on u.id = sm.user_id where sm.shop_id = shops.id and sm.role = 'owner' order by sm.created_at limit 1)`
+    const pattern = term ? likePattern(term) : undefined
+    const matches = pattern
+      ? or(ilike(shops.name, pattern), ilike(shops.slug, pattern), sql`${ownerEmail} ilike ${pattern}`)
+      : undefined
+    return db
+      .select({ id: shops.id, name: shops.name, ownerEmail })
+      .from(shops)
+      .where(matches)
+      .orderBy(asc(shops.name), asc(shops.createdAt))
+      .limit(SWITCHER_LIMIT)
+  }
   const matches = term ? or(ilike(shops.name, likePattern(term)), ilike(shops.slug, likePattern(term))) : undefined
-  if (superAdmin) return db.select(columns).from(shops).where(matches).orderBy(asc(shops.name)).limit(SWITCHER_LIMIT)
-  return db
-    .select(columns)
+  const rows = await db
+    .select({ id: shops.id, name: shops.name })
     .from(shops)
     .innerJoin(shopMembers, eq(shopMembers.organizationId, shops.id))
     .where(and(eq(shopMembers.userId, userId), matches))
     .orderBy(asc(shops.name))
     .limit(SWITCHER_LIMIT)
+  return rows.map((r) => ({ ...r, ownerEmail: null as string | null }))
 }
 
 // Whether the user may act in the shop: a member, or a super admin (who acts in shops they aren't members of). False when the

@@ -182,4 +182,22 @@ describe('domains under the root', () => {
     )
     assert.ok(await tenancy.domainService.addDomain(s.id, 'shops.example.org'))
   })
+  test("a super admin sees each shop's owner email and can search by it; a member gets none", async () => {
+    const admin = await fx.user()
+    const owner = await fx.user()
+    const tag = `zo${Math.random().toString(36).slice(2, 8)}`
+    // Two shops with the default name: the owner is the only way to tell them apart
+    const [mine, other] = [await fx.shop({ name: `My Shop ${tag}` }), await fx.shop({ name: `My Shop ${tag}` })]
+    await fx.member(mine.id, owner.id, 'owner')
+    const found = await tenancy.listSwitchableShops(admin.id, true, owner.email)
+    assert.deepEqual(
+      found.map((s) => [s.id, s.ownerEmail]),
+      [[mine.id, owner.email]],
+    )
+    assert.ok((await tenancy.listSwitchableShops(admin.id, true, tag)).some((s) => s.id === other.id))
+    assert.deepEqual(
+      (await tenancy.listSwitchableShops(owner.id, false)).map((s) => s.ownerEmail),
+      [null],
+    )
+  })
 })
