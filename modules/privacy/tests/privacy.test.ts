@@ -22,6 +22,7 @@ const { privacyService, PrivacyError } = await import('../src')
 const { session } = await import('@shopnex/auth/schema')
 const { shopMembers } = await import('@shopnex/tenancy/schema')
 const { webhookDeliveries, webhookEndpoints } = await import('@shopnex/webhooks/schema')
+const { automationRuns, automations } = await import('@shopnex/automations/schema')
 
 const SHOP = 'default'
 const OTHER = 'privacy-other-shop'
@@ -48,6 +49,7 @@ async function cleanup() {
   await db.delete(emailSuppressions).where(inArray(emailSuppressions.shopId, [SHOP, OTHER]))
   await db.delete(giftCards).where(inArray(giftCards.shopId, [SHOP, OTHER]))
   await db.delete(webhookEndpoints).where(inArray(webhookEndpoints.shopId, [SHOP, OTHER]))
+  await db.delete(automations).where(inArray(automations.shopId, [SHOP, OTHER]))
   if (made.carts.length) await db.delete(carts).where(inArray(carts.id, made.carts))
   if (made.orders.length) await db.delete(orders).where(inArray(orders.id, made.orders))
   if (made.customers.length) await db.delete(customers).where(inArray(customers.id, made.customers))
@@ -421,6 +423,30 @@ describe('erase', () => {
     assert.deepEqual(
       left.map((d) => d.body),
       ['{"email":"someone@example.test"}'],
+    )
+  })
+
+  test('automation runs started by an event that mentions the email are deleted, others stay', async () => {
+    const c = await customer({ email: 'ada@example.test' })
+    const [automation] = await db
+      .insert(automations)
+      .values({
+        shopId: SHOP,
+        name: 'Thank you',
+        active: true,
+        trigger: 'order.created',
+        steps: [{ type: 'wait', minutes: 60 }],
+      })
+      .returning()
+    const run = (event: unknown, shopId = SHOP) => ({ shopId, automationId: automation!.id, event })
+    await db
+      .insert(automationRuns)
+      .values([run({ customer: { email: 'Ada@example.test' } }), run({ customer: { email: 'someone@example.test' } })])
+    await privacyService.erase(SHOP, c.id, db)
+    const left = await db.select().from(automationRuns).where(eq(automationRuns.automationId, automation!.id))
+    assert.deepEqual(
+      left.map((r) => r.event),
+      [{ customer: { email: 'someone@example.test' } }],
     )
   })
 

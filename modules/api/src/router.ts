@@ -4,6 +4,7 @@ import { aiModule } from '@shopnex/ai/module'
 import { cartModule } from '@shopnex/cart/module'
 import { catalogModule } from '@shopnex/catalog/module'
 import { appsModule } from '@shopnex/apps/module'
+import { automationsModule } from '@shopnex/automations/module'
 import { customFieldsModule } from '@shopnex/custom-fields/module'
 import { customersModule } from '@shopnex/customers/module'
 import { ordersModule } from '@shopnex/orders/module'
@@ -72,7 +73,9 @@ export const router = {
     ai: tagged('Admin · AI').router(aiModule.router.ai),
     aiSettings: tagged('Admin · AI').router(aiModule.router.aiSettings),
     aiApp: tagged('Admin · AI apps').router(aiModule.router.aiApp),
+    emailTemplates: tagged('Admin · Email templates').router(emailModule.router.templates),
     webhooks: tagged('Admin · Webhooks').router(webhooksModule.router),
+    automations: tagged('Admin · Automations').router(automationsModule.router),
     apiTokens: tagged('Admin · API tokens').router(tenancyModule.router.apiTokens),
     apps: tagged('Admin · Apps').router(appsModule.router.apps),
     storefrontScriptsApp: tagged('Admin · Storefront apps').router(appsModule.router.storefrontScriptsApp),

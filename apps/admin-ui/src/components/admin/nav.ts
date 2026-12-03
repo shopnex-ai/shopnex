@@ -28,6 +28,7 @@ import {
   UserCogIcon,
   UsersIcon,
   WebhookIcon,
+  WorkflowIcon,
   type LucideIcon,
   ListPlusIcon,
 } from 'lucide-react'
@@ -83,6 +84,7 @@ export const nav: { label: string; items: NavItem[] }[] = [
       },
       { href: '/admin/translations', label: 'Translations', icon: LanguagesIcon, needsLanguage: true },
       { href: '/admin/apps', label: 'Apps', icon: BlocksIcon, exact: true },
+      { href: '/admin/automations', label: 'Automations', icon: WorkflowIcon },
     ],
   },
   {

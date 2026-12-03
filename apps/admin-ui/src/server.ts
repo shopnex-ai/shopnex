@@ -25,18 +25,33 @@ function startBackgroundServices() {
     const [
       { startDeliveryWorker },
       { startPaymentsWorker },
-      { startEmailWorker },
+      { startAutomationsWorker },
+      { startEmailWorker, customTemplateService },
+      { assertPublicHost },
       { isMultiTenant },
       { appService, instanceSignature, marketplaceService, serverUrl },
     ] = await Promise.all([
       import('@shopnex/webhooks/worker'),
       import('@shopnex/payments/worker'),
+      import('@shopnex/automations/worker'),
       import('@shopnex/email'),
+      import('@shopnex/webhooks/network'),
       import('@shopnex/tenancy'),
       import('@shopnex/apps'),
     ])
     startDeliveryWorker({ allowPrivateNetworks: !isMultiTenant, instanceSignature, resolveUrl: serverUrl }, db)
     startPaymentsWorker(db)
+    startAutomationsWorker(
+      {
+        sendTemplate: customTemplateService.sendTemplate,
+        // Same rule as webhook endpoints: a merchant-typed URL may not reach the platform's own network in multi-tenant mode
+        assertUrl: async (url) => {
+          if (isMultiTenant) await assertPublicHost(url)
+        },
+        fetch,
+      },
+      db,
+    )
     startEmailWorker(db)
     marketplaceService.startMarketplaceSync()
     appService.registerBundledApps()
