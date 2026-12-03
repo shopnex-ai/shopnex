@@ -65,12 +65,14 @@ export async function readBrand(origin: string, fetcher: Fetcher): Promise<Brand
   }
   const meta = await jsonOf('/meta.json')
   const wp = meta?.name ? null : await jsonOf('/wp-json')
-  const name: string = decode(
-    String(
-      meta?.name ??
-        (wp?.name || undefined) ??
-        attr(/property=["']og:site_name["'][^>]+content=["']([^"']+)/i) ??
-        new URL(origin).hostname,
+  const name: string = nameFromAddress(
+    decode(
+      String(
+        meta?.name ??
+          (wp?.name || undefined) ??
+          attr(/property=["']og:site_name["'][^>]+content=["']([^"']+)/i) ??
+          new URL(origin).hostname,
+      ),
     ),
   ).slice(0, 100)
 
@@ -221,6 +223,22 @@ const HOME_WITHOUT_STOCK_CTA = {
       { id: 'cta', type: 'call_to_action', disabled: true, settings: {} },
     ],
   },
+}
+
+/**
+ * A store with no name of its own reports its address instead (alinda-decor.myshopify.com, www.signaturelux.com.au): turn that
+ * into a name to read ("Alinda Decor", "Signaturelux"). A real name passes through untouched.
+ */
+export function nameFromAddress(name: string): string {
+  const v = name.trim()
+  if (/\s/.test(v) || !/^(https?:\/\/)?[^/]+\.[a-z]{2,}(\/.*)?$/i.test(v)) return v
+  const host = v
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/^www\./i, '')
+  const label = host.split('.')[0]!
+  const words = label.split(/[-_]+/).filter(Boolean)
+  return words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ') || v
 }
 
 /**
