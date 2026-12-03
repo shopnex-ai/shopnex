@@ -847,9 +847,6 @@ importers:
       '@shopnex/db':
         specifier: workspace:*
         version: link:../db
-      '@shopnex/email':
-        specifier: workspace:*
-        version: link:../email
       '@shopnex/kit':
         specifier: workspace:*
         version: link:../kit
