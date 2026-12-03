@@ -248,7 +248,10 @@ function ShopIdentity({ shop }: { shop: SidebarShop }) {
               {shops.map((s) => (
                 <DropdownMenuItem key={s.id} onClick={() => s.id !== shop.id && void onSwitch(s.id)}>
                   <StoreIcon />
-                  <span className="truncate">{s.name}</span>
+                  <span className="grid min-w-0 leading-tight">
+                    <span className="truncate">{s.name}</span>
+                    {s.ownerEmail && <span className="truncate text-xs text-muted-foreground">{s.ownerEmail}</span>}
+                  </span>
                   {s.id === shop.id && <CheckIcon className="ml-auto" />}
                 </DropdownMenuItem>
               ))}
