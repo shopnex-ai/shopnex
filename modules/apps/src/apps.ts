@@ -736,6 +736,14 @@ const BUNDLED_APPS = [
     scopes: ['read_orders', 'write_payment_sessions'] as ApiScope[],
   },
   {
+    clientId: 'app_cashfree',
+    urlEnv: 'CASHFREE_APP_URL',
+    internalUrl: 'http://cashfree:5200',
+    name: 'Cashfree',
+    description: 'Accept cards, UPI, netbanking and wallets with Cashfree Checkout.',
+    scopes: ['read_orders', 'write_payment_sessions'] as ApiScope[],
+  },
+  {
     clientId: 'app_cj_dropshipping',
     urlEnv: 'CJ_DROPSHIPPING_APP_URL',
     internalUrl: 'http://cj-dropshipping:4700',

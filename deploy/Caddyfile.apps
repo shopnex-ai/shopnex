@@ -4,6 +4,11 @@ stripe.{$DOMAIN} {
 	reverse_proxy stripe:4600
 }
 
+# Profiled: answers 502 until COMPOSE_PROFILES=cashfree starts the service, the same way cj and shippo behave
+cashfree.{$DOMAIN} {
+	reverse_proxy cashfree:5200
+}
+
 cj.{$DOMAIN} {
 	reverse_proxy cj-dropshipping:4700
 }

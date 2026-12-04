@@ -78,6 +78,22 @@ services:
       SHOPNEX_INTERNAL_URL: http://shopnex:3000
       STRIPE_APP_KEY: '${STRIPE_APP_KEY:?Set STRIPE_APP_KEY in .env, the private key of the Stripe app (see the top of this file)}'
 
+  cashfree:
+    # Profiled, not default: an existing install that upgrades has no CASHFREE_APP_KEY, and an unconditional service
+    # would fail to start. Enable it with COMPOSE_PROFILES=cashfree, or --profile cashfree.
+    profiles: [cashfree]
+    image: ghcr.io/shopnex-ai/shopnex-cashfree:${SHOPNEX_VERSION:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    ports:
+      - '5200:5200'
+    environment:
+      # The image pins PORT=4600 for the Stripe build; this app listens where its own URL says
+      PORT: '5200'
+      CASHFREE_APP_URL: ${CASHFREE_APP_URL:-${DOMAIN:+https://cashfree.}${DOMAIN:-http://localhost:5200}}
+      SHOPNEX_INTERNAL_URL: http://shopnex:3000
+      CASHFREE_APP_KEY: '${CASHFREE_APP_KEY:?Set CASHFREE_APP_KEY in .env, the private key of the Cashfree app (see the top of this file)}'
+
   cj-dropshipping:
     profiles: [cj]
     image: ghcr.io/shopnex-ai/shopnex-cj-dropshipping:${SHOPNEX_VERSION:-latest}

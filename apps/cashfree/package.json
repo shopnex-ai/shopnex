@@ -1,0 +1,22 @@
+{
+  "name": "@shopnex/cashfree",
+  "private": true,
+  "type": "module",
+  "description": "Bundled payments app: cards, UPI, netbanking and wallets with Cashfree Checkout (ShopNex payment sessions), built on @shopnex/app",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/server.tsx",
+    "start": "tsx --env-file-if-exists=../../.env src/server.tsx",
+    "typecheck": "tsc",
+    "test": "tsx --test \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@shopnex/app": "workspace:*",
+    "@shopnex/marketplace-sdk": "workspace:*",
+    "hono": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "^4.23.15"
+  }
+}

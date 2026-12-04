@@ -59,6 +59,21 @@ services:
       SHOPNEX_INTERNAL_URL: http://admin:3000
       STRIPE_APP_KEY: '${STRIPE_APP_KEY:?Set STRIPE_APP_KEY in .env, the private key of the Stripe app (see the top of this file)}'
 
+  cashfree:
+    profiles: [cashfree]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.app
+      args: { APP: cashfree }
+    ports:
+      - '5200:5200'
+    environment:
+      # Dockerfile.app pins PORT=4600 for the Stripe build; this app listens where its URL says
+      PORT: '5200'
+      CASHFREE_APP_URL: '${CASHFREE_APP_URL:-http://localhost:5200}'
+      SHOPNEX_INTERNAL_URL: http://admin:3000
+      CASHFREE_APP_KEY: '${CASHFREE_APP_KEY:?Set CASHFREE_APP_KEY in .env, the private key of the Cashfree app (see the top of this file)}'
+
   cj-dropshipping:
     profiles: [cj]
     build:

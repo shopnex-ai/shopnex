@@ -33,7 +33,8 @@ export type PaymentSessionRequest = {
   /** Shown to the buyer as "#1001" */
   orderNumber: number
   amount: Money
-  customer: { email: string; name: string | null }
+  /** `phone` is the order's contact phone when the buyer gave one: Cashfree requires it to create an order */
+  customer: { email: string; name: string | null; phone?: string | null }
   /** Send the buyer back here after paying (or giving up): it shows the order and its payment status */
   returnUrl: string
   /** ShopNex stops waiting then (rejects the session and cancels the unpaid order); end the provider's session by it */

@@ -68,6 +68,20 @@ describe('starting a payment', () => {
     )
   })
 
+  test('an order with a phone sends it, and one without sends the same body as before', async () => {
+    const { method } = await fx.paymentsApp()
+    const withPhone = await fx.order({ phone: '+919876543210' })
+    await sessions.startPayment(SHOP, withPhone.id, { returnUrl, paymentMethodId: method.id })
+    assert.equal(
+      (received.at(-1)!.body as { customer: { phone?: string } }).customer.phone,
+      '+919876543210',
+    )
+
+    const without = await fx.order()
+    await sessions.startPayment(SHOP, without.id, { returnUrl, paymentMethodId: method.id })
+    assert.equal('phone' in (received.at(-1)!.body as { customer: object }).customer, false)
+  })
+
   test('a second call, or the buyer back from the provider, gets the same session and no second request', async () => {
     const { method } = await fx.paymentsApp()
     const o = await fx.order()
