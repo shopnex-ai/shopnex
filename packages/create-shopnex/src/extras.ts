@@ -17,6 +17,7 @@ export type Extra = {
 
 export const extras: Extra[] = [
   { name: 'stripe', label: 'Stripe', dir: 'stripe', port: 4600, urlEnv: 'STRIPE_APP_URL', keyEnv: 'STRIPE_APP_KEY' },
+  { name: 'cashfree', label: 'Cashfree', dir: 'cashfree', port: 5200, urlEnv: 'CASHFREE_APP_URL', keyEnv: 'CASHFREE_APP_KEY' },
   {
     name: 'cj',
     label: 'CJ Dropshipping',

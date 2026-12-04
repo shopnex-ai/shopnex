@@ -1,0 +1,78 @@
+---
+title: Cashfree
+description: Take card, UPI, netbanking and wallet payments with the bundled Cashfree app.
+---
+
+Cashfree is a bundled payments app. It offers **Cashfree** at checkout, through Cashfree Checkout: cards, UPI,
+netbanking and wallets, depending on what your Cashfree account has enabled. ShopNex never calls Cashfree itself: the
+app starts the payment, receives Cashfree's webhooks and tells ShopNex when an order is paid.
+
+## Turn it on
+
+The app runs as its own process next to ShopNex, on port `5200`.
+
+- Set `CASHFREE_APP_URL` to the app's public origin (for example `https://cashfree.example.com`). The default is
+  `http://localhost:5200`.
+- Route that domain to port `5200` of the `cashfree` service.
+- Under Docker the service is **profiled**, so an existing install keeps working after an upgrade. Turn it on with
+  `COMPOSE_PROFILES=cashfree` (or `--profile cashfree`), and set `CASHFREE_APP_KEY` to the app's private key.
+- To skip it in local development, leave `CASHFREE_APP_URL` unset.
+
+Install it from **Admin → Apps** or **Settings → Payments**. "Cashfree" is listed right away as _Setup needed_ until you
+connect Cashfree.
+
+## Connect Cashfree
+
+1. In the Cashfree Dashboard open **Developers → API Keys** and copy the **Client ID** and **Secret Key** for the
+   environment you want.
+2. Paste them into **Connect Cashfree**, choose Sandbox or Production, and save. The app asks Cashfree whether the keys
+   work before it takes payments. The secret is stored encrypted in your shop and is never shown again.
+
+A sandbox key pair (`TEST…`) takes payments with Cashfree's test cards and moves no real money.
+
+## Webhook
+
+There is nothing to configure in the Cashfree Dashboard. Every order the app creates tells Cashfree where to report,
+so payment and refund events arrive at this app on their own. The app's settings page shows the address it uses.
+
+Cashfree must be able to reach that address over **https**. On a local install, point a tunnel at the app and set
+`CASHFREE_APP_URL` to the tunnel's address.
+
+If you add a webhook in the Cashfree Dashboard as well, it sends harmless duplicates that are ignored: an event is only
+acted on when it names a ShopNex session belonging to the shop in the URL.
+
+## How a payment works
+
+1. The buyer picks **Cashfree** and ShopNex asks the app to start a payment session, with the amount and currency it
+   has already worked out.
+2. The app creates a Cashfree order and sends the buyer to its own pay page, which opens Cashfree Checkout. Cashfree has
+   no plain hosted checkout URL, so this page is how the app hands over.
+3. When the payment finishes, Cashfree redirects the buyer back to ShopNex and, separately, calls the app's webhook.
+   The webhook is what marks the order paid; the browser redirect only shows the buyer where they are.
+4. The app checks the amount and currency Cashfree reports against what ShopNex asked for. If they disagree, the order
+   is **not** marked paid: this app is not allowed to decide that a shortfall is a sale, and the mismatch is logged for
+   someone to look at.
+
+A payment that fails can be retried on the same page. A payment Cashfree reports as still pending is held, not
+fulfilled, until it is final.
+
+## Refunds
+
+Refunds are made from the order in the admin, with the same **Refund** button as any other payment method. The app
+refunds through Cashfree and the order shows the refund only when Cashfree confirms it.
+
+Two Cashfree behaviours are worth knowing:
+
+- **A refund can be less than the order.** If an offer paid for part of an order, Cashfree only ever collected the
+  rest. The app refuses a refund larger than what Cashfree actually took, and the message says how much was collected,
+  how much has already been refunded and the most that can be refunded now.
+- **A refund is not instant.** Cashfree often accepts a refund as _pending_ and settles it hours or days later, and
+  some refund statuses (_on hold_, _rejected_) never produce a webhook. The app therefore re-checks a pending refund a
+  few times, and ShopNex shows the refund as failed if it is never confirmed.
+
+## What this app does not do
+
+- It does not save cards or take pre-authorised payments.
+- It does not handle Cashfree Payouts, Secure ID or Subscriptions: this is the Payment Gateway only.
+- It needs JavaScript in the buyer's browser, because Cashfree Checkout is a script. If the script cannot load, the pay
+  page says so and offers a link back to the order rather than pretending the payment failed.

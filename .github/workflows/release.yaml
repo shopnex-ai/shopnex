@@ -59,6 +59,22 @@ jobs:
               runner: ubuntu-24.04-arm,
             }
           - {
+              image: cashfree,
+              suffix: -cashfree,
+              file: deploy/Dockerfile.app,
+              app: cashfree,
+              arch: amd64,
+              runner: ubuntu-latest,
+            }
+          - {
+              image: cashfree,
+              suffix: -cashfree,
+              file: deploy/Dockerfile.app,
+              app: cashfree,
+              arch: arm64,
+              runner: ubuntu-24.04-arm,
+            }
+          - {
               image: cj-dropshipping,
               suffix: -cj-dropshipping,
               file: deploy/Dockerfile.app,
@@ -158,6 +174,7 @@ jobs:
         include:
           - { image: shopnex, suffix: '' }
           - { image: stripe, suffix: -stripe }
+          - { image: cashfree, suffix: -cashfree }
           - { image: cj-dropshipping, suffix: -cj-dropshipping }
           - { image: shippo, suffix: -shippo }
           - { image: reviews, suffix: -reviews }

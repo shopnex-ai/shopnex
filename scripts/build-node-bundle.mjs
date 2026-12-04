@@ -106,7 +106,7 @@ cpSync(join(root, 'templates/storefront/themes'), join(stage, 'storefront/themes
 cpSync(join(root, 'templates/storefront/built'), join(stage, 'storefront/built'), { recursive: true })
 
 // Optional apps (create-shopnex --with): each one is a single file, bundled the way its Docker image is
-for (const app of ['stripe', 'cj-dropshipping', 'shippo', 'reviews']) {
+for (const app of ['stripe', 'cashfree', 'cj-dropshipping', 'shippo', 'reviews']) {
   const bundled = spawnSync(process.execPath, [join(root, 'scripts/bundle-app.mjs'), join(root, 'apps', app)], {
     stdio: 'inherit',
   })

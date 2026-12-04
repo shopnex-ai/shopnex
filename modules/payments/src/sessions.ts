@@ -180,7 +180,12 @@ export async function startPayment(
       orderId,
       orderNumber: order.orderNumber,
       amount: { cents: session.amountCents, currency: session.currency },
-      customer: { email: order.email, name: customer?.name ?? null },
+      customer: {
+        email: order.email,
+        name: customer?.name ?? null,
+        // Cashfree needs a phone; only sent when the order has one, so every other app sees the same request
+        ...(order.phone ? { phone: order.phone } : {}),
+      },
       returnUrl: opts.returnUrl,
       expiresAt: session.expiresAt.toISOString(),
     }

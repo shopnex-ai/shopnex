@@ -125,7 +125,7 @@ test('every bundled app starts by default; --with narrows it and --no-apps turns
   assert.deepEqual(selectExtras(parse(['--no-apps'])), [])
   assert.deepEqual(
     extras.map((e) => e.name),
-    ['stripe', 'cj', 'shippo', 'reviews'],
+    ['stripe', 'cashfree', 'cj', 'shippo', 'reviews'],
   )
   assert.throws(() => parse(['--no-apps', '--with', 'stripe']), UsageError)
 })

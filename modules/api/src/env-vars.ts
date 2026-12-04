@@ -144,6 +144,12 @@ export const ENV_VARS: EnvVar[] = [
       'Public URL of the bundled Stripe app, e.g. `https://stripe.example.com`. Under Docker set it on the `stripe` service (the app announces it to ShopNex); defaults to `https://stripe.<DOMAIN>` when `DOMAIN` is set in the deploy compose file, else `http://localhost:4600`. Without Docker, set it on ShopNex too.',
   },
   {
+    name: 'CASHFREE_APP_URL',
+    required: false,
+    description:
+      'Public URL of the bundled Cashfree app, e.g. `https://cashfree.example.com`. Under Docker set it on the `cashfree` service (the app announces it to ShopNex); defaults to `https://cashfree.<DOMAIN>` when `DOMAIN` is set in the deploy compose file, else `http://localhost:5200`. Cashfree calls this app for every payment and refund event, so it must be reachable from the internet over https. The Cashfree keys themselves are entered in the admin, not here.',
+  },
+  {
     name: 'CJ_DROPSHIPPING_APP_URL',
     required: false,
     description:
