@@ -32,6 +32,7 @@
     "@shopnex/core": "workspace:*",
     "@shopnex/custom-fields": "workspace:*",
     "@shopnex/customers": "workspace:*",
+    "@shopnex/db": "workspace:*",
     "@shopnex/email": "workspace:*",
     "@shopnex/files": "workspace:*",
     "@shopnex/kit": "workspace:*",
@@ -56,7 +57,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@shopnex/db": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "^4.23.15"
   }

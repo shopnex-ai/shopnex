@@ -673,6 +673,9 @@ importers:
       '@shopnex/customers':
         specifier: workspace:*
         version: link:../customers
+      '@shopnex/db':
+        specifier: workspace:*
+        version: link:../db
       '@shopnex/email':
         specifier: workspace:*
         version: link:../email
@@ -740,9 +743,6 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@shopnex/db':
-        specifier: workspace:*
-        version: link:../db
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5
