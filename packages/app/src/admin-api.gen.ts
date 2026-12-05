@@ -10110,25 +10110,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10136,7 +10136,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10146,25 +10146,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10173,25 +10173,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10345,25 +10345,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10371,7 +10371,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10381,25 +10381,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10408,25 +10408,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10476,25 +10476,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10502,7 +10502,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10512,25 +10512,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10539,25 +10539,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10607,25 +10607,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10633,7 +10633,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10643,25 +10643,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10670,25 +10670,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10844,25 +10844,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10870,7 +10870,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            id?: string;
+                            id: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10880,25 +10880,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10907,25 +10907,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                id?: string;
+                                id: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */

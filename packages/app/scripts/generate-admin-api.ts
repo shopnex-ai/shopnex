@@ -15,15 +15,25 @@ const spec = await new OpenAPIGenerator({ schemaConverters: [new ZodToJsonSchema
 
 // A default that is made when the schema is read (a step's id is a new uuid) would show as the one that happened to be made now,
 // and change on every run. Dropped, so the file only changes when the API does.
-const dropGeneratedIds = (node: unknown): void => {
-  if (Array.isArray(node)) return node.forEach(dropGeneratedIds)
+const dropGeneratedIds = (node: unknown, response: boolean): void => {
+  if (Array.isArray(node)) return node.forEach((item) => dropGeneratedIds(item, response))
   if (!node || typeof node !== 'object') return
-  const object = node as Record<string, unknown>
-  const id = object.id as Record<string, unknown> | undefined
-  if (typeof id?.default === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id.default)) delete id.default
-  Object.values(object).forEach(dropGeneratedIds)
+  const schema = node as { properties?: Record<string, { default?: unknown }>; required?: string[] }
+  const id = schema.properties?.id
+  if (typeof id?.default === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id.default)) {
+    delete id.default
+    // A response always has the id; a request may leave it out (the server makes one)
+    if (response) schema.required = [...new Set([...(schema.required ?? []), 'id'])]
+  }
+  Object.values(node).forEach((child) => dropGeneratedIds(child, response))
 }
-dropGeneratedIds(spec)
+for (const item of Object.values(spec.paths ?? {})) {
+  for (const operation of Object.values(item ?? {})) {
+    const { requestBody, responses } = (operation ?? {}) as { requestBody?: unknown; responses?: unknown }
+    dropGeneratedIds(requestBody, false)
+    dropGeneratedIds(responses, true)
+  }
+}
 
 // The client's base URL is {instance}/api/v1/admin, so its paths start after /admin
 const paths = Object.fromEntries(
