@@ -435,7 +435,7 @@ describe('erase', () => {
         name: 'Thank you',
         active: true,
         trigger: 'order.created',
-        steps: [{ type: 'wait', minutes: 60 }],
+        steps: [{ id: 'wait-1', type: 'wait', minutes: 60 }],
       })
       .returning()
     const run = (event: unknown, shopId = SHOP) => ({ shopId, automationId: automation!.id, event })
