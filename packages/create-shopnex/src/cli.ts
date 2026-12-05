@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as p from '@clack/prompts'
 import { parse } from './args'
 import { pickApp } from './apps'
@@ -120,6 +121,11 @@ async function run(argv: string[]) {
     ? 'ShopNex edge (the latest build from main, checked on every run)'
     : `ShopNex ${pkg.version} ${isInstalled(pkg.version) ? '(downloaded)' : '(downloaded on the first run)'}`
   const app = await pickApp(options.app, { interactive })
+  // The build's own version, not this CLI's: an edge CLI can be older than the edge build it downloads
+  const manifest = join(root, 'manifest.json')
+  const version = existsSync(manifest)
+    ? (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version
+    : undefined
   const plan = app.plan({
     root,
     shopDir,
@@ -130,6 +136,7 @@ async function run(argv: string[]) {
     storefrontPort: options.storefrontPort,
     secret: shopEnv.secret,
     appKeys: loadAppKeys(shopDir, extras, { write: !options.dryRun }),
+    version,
   })
 
   p.note(describe({ shopDir, database: shopEnv.databaseUrl, plan, source, extras, from: options.from }), app.label)

@@ -19,6 +19,13 @@ export type Plan = {
   processes: ProcessPlan[]
 }
 
+/** What the admin shows as its version: a release as its tag (v1.2.3), an edge build as edge-<sha> */
+export function appVersion(version: string): string {
+  const edge = /^0\.0\.0-edge\.(.+)$/.exec(version)
+  if (edge) return `edge-${edge[1]}`
+  return /^\d+\.\d+\.\d+$/.test(version) ? `v${version}` : version
+}
+
 /**
  * The two processes to start from the packaged build (see bundle.ts): the bundled admin and the built storefront, in
  * production mode and on this machine only (HOST=127.0.0.1: a fresh install lets whoever reaches it create the owner).
@@ -34,8 +41,10 @@ export function planFromBundle(input: {
   extras: Extra[]
   /** The private key of each optional app, by name (see app-keys.ts) */
   appKeys?: Record<string, string>
+  /** The version the bundle was built as (its manifest.json); unknown on a dry run, before anything is downloaded */
+  version?: string
 }): Plan {
-  const { root, shopDir, databaseUrl, port, storefrontPort, secret, env, extras, appKeys = {} } = input
+  const { root, shopDir, databaseUrl, port, storefrontPort, secret, env, extras, appKeys = {}, version } = input
   const extraUrl = (extra: Extra) => `http://localhost:${extra.port}`
   const appUrl = `http://localhost:${port}`
   return {
@@ -58,6 +67,9 @@ export function planFromBundle(input: {
           // PostgreSQL from the shop's .env is migrated at start, like the embedded database
           SHOPNEX_AUTO_MIGRATE: 'true',
           SHOPNEX_SECRET: secret,
+          // Shown in the account menu. A trial install is updated by running create-shopnex again, so it never asks
+          // GitHub for a newer release (the badge would offer steps that do not apply here)
+          ...(version && { APP_VERSION: appVersion(version), SHOPNEX_UPDATE_CHECK: 'false' }),
           BETTER_AUTH_URL: appUrl,
           APP_URL: appUrl,
           // Where the admin finds the storefront (Themes, the theme editor) until a Storefront URL is saved in Settings
