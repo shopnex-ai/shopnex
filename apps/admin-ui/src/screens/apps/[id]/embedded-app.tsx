@@ -128,8 +128,8 @@ export function EmbeddedApp({ installationId, src, name, iconUrl }: Props) {
       <PageHeader
         back={{ to: '/admin/apps', label: 'Apps' }}
         title={
-          <span className="inline-flex items-center gap-2">
-            <AppIcon url={iconUrl} className="size-5 rounded" />
+          <span className="flex items-center gap-2">
+            <AppIcon url={iconUrl} className="size-5 rounded border-0" />
             {name}
           </span>
         }

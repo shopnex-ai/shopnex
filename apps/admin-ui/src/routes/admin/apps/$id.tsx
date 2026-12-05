@@ -4,6 +4,7 @@ import { managerAccess } from '@/lib/admin-access'
 import { PreviewLoader } from '@/screens/online-store/themes/preview-loader'
 import { EmbeddedApp } from '@/screens/apps/[id]/embedded-app'
 import { getEmbeddedApp } from '@/screens/apps/functions'
+import { Workspace } from '@/components/admin/workspace'
 import { NotFound } from '@/components/not-found'
 
 export const Route = createFileRoute('/admin/apps/$id')({
@@ -15,10 +16,13 @@ export const Route = createFileRoute('/admin/apps/$id')({
     return getEmbeddedApp({ data: { id: params.id } })
   },
   pendingMs: 0,
+  // Same box as the embedded app's loader, so the logo does not move when the page takes over
   pendingComponent: () => (
-    <div className="relative h-[calc(100svh-8rem)] w-full">
-      <PreviewLoader />
-    </div>
+    <Workspace>
+      <div className="relative flex-1">
+        <PreviewLoader />
+      </div>
+    </Workspace>
   ),
   component: EmbeddedAppPage,
 })
