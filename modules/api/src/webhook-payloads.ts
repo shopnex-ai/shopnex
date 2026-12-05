@@ -1,5 +1,5 @@
 // What each webhook topic carries in `data`: the resource as the admin API returns it. The docs build reads this (see reference.ts) to list the
-// fields, so those pages cannot drift from the code. Not used at runtime.
+// fields, so those pages cannot drift from the code. Automations read it at runtime too (automation-fields.ts) to offer the fields of an event.
 import { z } from 'zod'
 import { customerOutput } from '@shopnex/customers/contract'
 import { productOutput } from '@shopnex/catalog/contract'

@@ -379,6 +379,20 @@
       "when": 1795859679425,
       "tag": "0053_theme_documents_to_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796298752813,
+      "tag": "0054_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796299563806,
+      "tag": "0055_custom_email_templates",
+      "breakpoints": true
     }
   ]
 }
