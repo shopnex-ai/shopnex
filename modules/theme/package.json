@@ -24,7 +24,7 @@
     "@shopnex/storefront-sdk": "workspace:*",
     "drizzle-orm": "catalog:",
     "drizzle-zod": "^0.8.3",
-    "liquidjs": "10.30.1",
+    "liquidjs": "10.31.0",
     "zod": "catalog:"
   },
   "devDependencies": {
