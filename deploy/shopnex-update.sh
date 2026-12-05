@@ -55,17 +55,26 @@ up() {
 }
 
 run_update() {
+  # The app can write this folder, so the request is whatever it made: a link could point at any file this container
+  # can read (the .env, with the secrets), so only a plain file is read
+  VERSION=""
+  if [ -L "$REQUEST" ]; then
+    rm -rf "$REQUEST"
+    fail checking "Refused: the request is not a plain file."
+  fi
   # Read, then delete right away so a failure below can never leave the request to be handled again. Only characters a
   # release tag can contain survive, which also keeps the status JSON well-formed
-  VERSION="$(head -c 32 "$REQUEST" 2>/dev/null | tr -cd 'v0-9.')"
-  rm -f "$REQUEST"
+  requested="$(head -c 32 "$REQUEST" 2>/dev/null | tr -cd 'v0-9.')"
+  rm -rf "$REQUEST"
   cd "$DIR" || exit 1
   mkdir -p "$BACKUPS"
   chmod 700 "$BACKUPS"
 
   # ── check the request ──────────────────────────────────────────────────────
   status running checking "Checking the request"
-  printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail checking "Refused: the requested version is not a release tag."
+  # Nothing the app wrote reaches the status (which it can read) until it is known to be a release tag
+  printf '%s' "$requested" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail checking "Refused: the requested version is not a release tag."
+  VERSION="$requested"
   CURRENT="$(env_get SHOPNEX_VERSION)"
   [ "$VERSION" != "$CURRENT" ] || fail checking "Already on $VERSION."
   # A stack pinned to latest, a commit or an edge build is not a release: any release is a way forward from it
@@ -131,12 +140,13 @@ run_update() {
 
 mkdir -p "$STATUS_DIR"
 if [ "${1:-}" = "--once" ]; then
-  [ -f "$REQUEST" ] && (run_update)
+  { [ -f "$REQUEST" ] || [ -L "$REQUEST" ]; } && (run_update)
   exit 0
 fi
 while :; do
   heartbeat
   # A subshell, so that a failed update (`exit` in fail) ends that update and not this loop
-  [ ! -f "$REQUEST" ] || (run_update)
+  # A link counts too, so that it is refused and removed instead of lying there
+  { [ ! -f "$REQUEST" ] && [ ! -L "$REQUEST" ]; } || (run_update)
   sleep 2
 done

@@ -25,7 +25,7 @@ When a newer release exists, a super admin sees **Update available** in the side
 
 Your shop is unavailable for a minute or two. The backup is not restored by itself: it is there if a release changed data in a way you need to undo.
 
-The updater holds the Docker socket, which is why it is off by default. The ShopNex container never gets it: it can only write the release number it wants, which the updater checks again, and read the progress. Keep changes of your own in `docker-compose.override.yml`, because each update replaces `docker-compose.yml`. The button shows only while the updater is running.
+The updater holds the Docker socket, which is why it is off by default. The ShopNex container never gets it: it can only write the release number it wants, which the updater checks again, and read the progress. Like the install script, it trusts what shopnex-ai/shopnex publishes: it runs the `docker-compose.yml` of the release tag it moves to, with access to Docker. Keep changes of your own in `docker-compose.override.yml`, because each update replaces `docker-compose.yml`. The button shows only while the updater is running.
 
 ## Docker
 

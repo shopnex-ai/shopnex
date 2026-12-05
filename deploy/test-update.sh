@@ -70,9 +70,17 @@ untouched() { env_has 'SHOPNEX_VERSION=v1.0.0' && compose_is old && not called '
 
 echo "refuses what is not a newer, published release"
 setup bad-version v1.0.0; request 'v1.2'
-expect "a version that is not a release tag" status_has '"state":"failed","version":"v1.2","step":"checking"'
+expect "a version that is not a release tag" status_has '"state":"failed","version":"","step":"checking"'
 expect "and changes nothing" untouched
 expect "and the request is gone" no_request
+setup link v1.0.0; printf 'SHOPNEX_VERSION=v1.0.0\nSHOPNEX_SECRET=keep-me\n' > "$root/secret"
+ln -s "$root/secret" "$UPDATER_REQUEST_DIR/pending"; sh "$here/shopnex-update.sh" --once 2>/dev/null
+expect "a link to a file of the updater" status_has 'not a plain file'
+expect "and leaks nothing of that file into the status" not status_has '1.0.0'
+link_gone_file_kept() { [ ! -L "$UPDATER_REQUEST_DIR/pending" ] && [ -s "$root/secret" ]; }
+expect "and removes the link, not the file" link_gone_file_kept
+setup dir v1.0.0; mkdir "$UPDATER_REQUEST_DIR/pending"; sh "$here/shopnex-update.sh" --once 2>/dev/null
+expect "a request that is a folder is cleared instead of tried again" no_request
 setup older v1.0.0; request v0.9.0
 expect "an older release" status_has 'older than the running v1.0.0'
 expect "and changes nothing" untouched
