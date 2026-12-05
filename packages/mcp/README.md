@@ -68,5 +68,8 @@ SHOPNEX_URL=http://localhost:3000 SHOPNEX_TOKEN=sk_… pnpm --filter @shopnex/mc
 pnpm e2e                               # packs the package and starts it from the config above (needs the app running)
 ```
 
-To publish: bump `version`, then `pnpm --filter @shopnex/mcp publish` (the build runs first; the tarball is
-`dist/bin.js`, this README and `package.json`, with no runtime dependencies: everything is bundled). The release workflow does not publish to npm.
+A release publishes it: `pnpm bump` sets this package's `version` with the others, and the `npm` job in the `Release`
+workflow runs `npm publish --provenance` (the build runs first; the tarball is `dist/bin.js`, this README and
+`package.json`, with no runtime dependencies: everything is bundled). The package's Trusted Publisher on npmjs.com must
+name this repository and `release.yaml`; the very first version has to be published by hand (`npm publish --access public`
+from `packages/mcp`) because npm can only attach a Trusted Publisher to a package that exists.
