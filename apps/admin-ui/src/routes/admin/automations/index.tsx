@@ -3,7 +3,7 @@ import { Page } from '@/components/admin/page'
 import { PageHeader } from '@/components/admin/page-header'
 import { AutomationsCard } from '@/screens/automations/automations-card'
 
-export const Route = createFileRoute('/admin/automations')({ component: AutomationsPage })
+export const Route = createFileRoute('/admin/automations/')({ component: AutomationsPage })
 function AutomationsPage() {
   return (
     <Page>
