@@ -7,6 +7,7 @@ export const privacyModule = defineModule({
   name: 'privacy',
   dependsOn: [
     'auth',
+    'automations',
     'cart',
     'core',
     'custom-fields',

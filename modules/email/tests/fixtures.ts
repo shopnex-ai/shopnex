@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { shops, user as userTable } from '@shopnex/core/schema'
 import {
   abandonedCartSettings,
+  emailCustomTemplates,
   emailDeliveries,
   emailSettings,
   emailSuppressions,
@@ -228,6 +229,7 @@ export async function cleanup() {
   await db.delete(emailDeliveries).where(inArray(emailDeliveries.shopId, shopIds))
   await db.delete(emailSettings).where(inArray(emailSettings.shopId, shopIds))
   await db.delete(emailTemplates).where(inArray(emailTemplates.shopId, shopIds))
+  await db.delete(emailCustomTemplates).where(inArray(emailCustomTemplates.shopId, shopIds))
   await db.delete(abandonedCartSettings).where(inArray(abandonedCartSettings.shopId, shopIds))
   await db.delete(emailSuppressions).where(inArray(emailSuppressions.shopId, shopIds))
   if (made.carts.length) await db.delete(carts).where(inArray(carts.id, made.carts))

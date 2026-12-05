@@ -25,18 +25,37 @@ function startBackgroundServices() {
     const [
       { startDeliveryWorker },
       { startPaymentsWorker },
-      { startEmailWorker },
+      { startAutomationsWorker },
+      { setField },
+      { startEmailWorker, customTemplateService },
+      { assertPublicHost, publicFetch },
       { isMultiTenant },
       { appService, instanceSignature, marketplaceService, serverUrl },
     ] = await Promise.all([
       import('@shopnex/webhooks/worker'),
       import('@shopnex/payments/worker'),
+      import('@shopnex/automations/worker'),
+      import('@shopnex/api/automation-actions'),
       import('@shopnex/email'),
+      import('@shopnex/webhooks/network'),
       import('@shopnex/tenancy'),
       import('@shopnex/apps'),
     ])
     startDeliveryWorker({ allowPrivateNetworks: !isMultiTenant, instanceSignature, resolveUrl: serverUrl }, db)
     startPaymentsWorker(db)
+    startAutomationsWorker(
+      {
+        sendTemplate: customTemplateService.sendTemplate,
+        setField,
+        // Same rule as webhook endpoints: a merchant-typed URL may not reach the platform's own network in multi-tenant mode
+        assertUrl: async (url) => {
+          if (isMultiTenant) await assertPublicHost(url)
+        },
+        // ... and the request connects to the address that was checked, so a DNS answer that changes cannot reach inside
+        fetch: isMultiTenant ? publicFetch : fetch,
+      },
+      db,
+    )
     startEmailWorker(db)
     marketplaceService.startMarketplaceSync()
     appService.registerBundledApps()

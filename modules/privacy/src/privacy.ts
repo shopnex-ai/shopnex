@@ -8,6 +8,7 @@ import { all, type Conn } from '@shopnex/db'
 import { session } from '@shopnex/auth/schema'
 import { webhookDeliveries } from '@shopnex/webhooks/schema'
 import { emit } from '@shopnex/webhooks'
+import { automationRuns } from '@shopnex/automations/schema'
 import { shopMembers } from '@shopnex/tenancy/schema'
 import { user as userTable } from '@shopnex/core/schema'
 import { emailDeliveries, emailSuppressions } from '@shopnex/email/schema'
@@ -295,6 +296,11 @@ export async function erase(shopId: string, customerId: string, conn: Conn) {
       .delete(webhookDeliveries)
       .where(and(eq(webhookDeliveries.shopId, shopId), sql`strpos(lower(${webhookDeliveries.body}), ${email}) > 0`))
       .returning({ id: webhookDeliveries.id })
+
+    // Automation runs started by events about this person: each keeps the event it started from
+    await tx
+      .delete(automationRuns)
+      .where(and(eq(automationRuns.shopId, shopId), sql`strpos(lower(${automationRuns.event}::text), ${email}) > 0`))
 
     // A sign-in code they asked for and never used (hashed, gone after ten minutes anyway); their sessions go with the
     // customer row

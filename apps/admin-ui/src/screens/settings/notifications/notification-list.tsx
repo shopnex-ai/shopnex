@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
+import { CustomEmailsCard } from './custom-emails-card'
 import { orpc, type Outputs } from '@/lib/orpc'
 
 type Item = Outputs['admin']['notifications']['list'][number]
@@ -58,6 +59,7 @@ export function NotificationList() {
           </CardContent>
         </Card>
       ))}
+      <CustomEmailsCard />
       <RecentEmails />
     </>
   )
