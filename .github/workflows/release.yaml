@@ -346,6 +346,8 @@ jobs:
             dir: packages/create-shopnex
           - package: shopnex
             dir: packages/cli
+          - package: '@shopnex/mcp'
+            dir: packages/mcp
     permissions:
       contents: read
       id-token: write # npm provenance
