@@ -134,8 +134,8 @@ run_update() {
 
   rm -f "$DIR/docker-compose.yml.prev" "$DIR/.env.prev"
   status done done "Updated to $VERSION"
-  # Last, because this replaces the container running this script
-  compose up -d --no-deps updater >/dev/null 2>&1 || true
+  # This container is not recreated: its `.` mount is the project folder as this container sees it, which is not a path
+  # on the host. It keeps running until the next `docker compose up -d` on the host replaces it with the new image.
 }
 
 mkdir -p "$STATUS_DIR"

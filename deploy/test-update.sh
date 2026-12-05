@@ -101,7 +101,7 @@ expect "keeps the secret" env_has 'SHOPNEX_SECRET=keep-me'
 expect "uses the new Compose file" compose_is new
 expect "backs up the database first" sh -c 'ls "$SHOPNEX_DIR"/backups/shopnex-*-before-v1.1.0.sql.gz >/dev/null 2>&1'
 expect "restarts everything but the updater" called 'up -d --remove-orphans db shopnex stripe$'
-expect "then replaces the updater" called 'up -d --no-deps updater'
+expect "and leaves the updater running" not called 'updater$'
 expect "leaves no leftovers" sh -c '[ ! -f "$SHOPNEX_DIR/.env.prev" ] && [ ! -f "$SHOPNEX_DIR/docker-compose.yml.prev" ]'
 setup from-commit abc1234; request v1.1.0
 expect "moves from a commit or edge build to a release" status_has '"state":"done"'
