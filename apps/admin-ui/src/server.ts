@@ -26,6 +26,7 @@ function startBackgroundServices() {
       { startDeliveryWorker },
       { startPaymentsWorker },
       { startAutomationsWorker },
+      { setField },
       { startEmailWorker, customTemplateService },
       { assertPublicHost },
       { isMultiTenant },
@@ -34,6 +35,7 @@ function startBackgroundServices() {
       import('@shopnex/webhooks/worker'),
       import('@shopnex/payments/worker'),
       import('@shopnex/automations/worker'),
+      import('@shopnex/api/automation-actions'),
       import('@shopnex/email'),
       import('@shopnex/webhooks/network'),
       import('@shopnex/tenancy'),
@@ -44,6 +46,7 @@ function startBackgroundServices() {
     startAutomationsWorker(
       {
         sendTemplate: customTemplateService.sendTemplate,
+        setField,
         // Same rule as webhook endpoints: a merchant-typed URL may not reach the platform's own network in multi-tenant mode
         assertUrl: async (url) => {
           if (isMultiTenant) await assertPublicHost(url)

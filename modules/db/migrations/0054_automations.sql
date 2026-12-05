@@ -4,7 +4,7 @@ CREATE TABLE "automation_runs" (
 	"automation_id" uuid NOT NULL,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"event" jsonb NOT NULL,
-	"step_index" integer DEFAULT 0 NOT NULL,
+	"step_id" text,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	"next_run_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_error" text,

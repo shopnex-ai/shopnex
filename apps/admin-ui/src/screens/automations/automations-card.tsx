@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useWatch, type Control, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { automationInput } from '@shopnex/automations/contract'
@@ -10,6 +10,7 @@ import {
   CONDITION_OPERATORS,
   MAX_CONDITIONS,
   MAX_STEPS,
+  allSteps,
   type Step,
 } from '@shopnex/automations/steps'
 import { WEBHOOK_TOPIC_DESCRIPTIONS } from '@shopnex/webhooks/schema'
@@ -60,10 +61,13 @@ const OPERATOR_LABELS: Record<(typeof CONDITION_OPERATORS)[number], string> = {
   contains: 'contains',
   exists: 'has a value',
 }
-const STEP_LABELS: Record<Step['type'], string> = {
+// The editor builds flat automations; a branch is shown, kept as it is, and edited in the flow editor
+type FlatType = Exclude<Step['type'], 'branch'>
+const STEP_LABELS: Record<FlatType, string> = {
   wait: 'Wait',
   send_email: 'Send an email',
   http_request: 'Send a request to a URL',
+  set_field: 'Set a custom field',
 }
 // Which comparisons make sense for a field: a name is never "more than" something, and a date is only there or not
 const OPERATORS_BY_TYPE: Record<EventField['type'], (typeof CONDITION_OPERATORS)[number][]> = {
@@ -79,21 +83,30 @@ const boolOptions = [
 ]
 const triggerOptions = AUTOMATION_TRIGGERS.map((t) => ({ value: t, label: t }))
 const operatorOptions = CONDITION_OPERATORS.map((o) => ({ value: o, label: OPERATOR_LABELS[o] }))
-const stepOptions = (Object.keys(STEP_LABELS) as Step['type'][]).map((t) => ({ value: t, label: STEP_LABELS[t] }))
+const stepOptions = (Object.keys(STEP_LABELS) as FlatType[]).map((t) => ({ value: t, label: STEP_LABELS[t] }))
 
-const newStep = (type: Step['type']): Step =>
-  type === 'wait'
-    ? { type, minutes: 60 }
+// A step keeps its id for good: a run that waits remembers where it is by it
+const newStep = (type: FlatType): Step => {
+  const id = crypto.randomUUID()
+  return type === 'wait'
+    ? { id, type, minutes: 60 }
     : type === 'send_email'
-      ? { type, templateId: '', to: '{{ email }}' }
-      : { type, url: '' }
+      ? { id, type, templateId: '', to: '{{ email }}' }
+      : type === 'set_field'
+        ? { id, type, resource: 'customer', key: '', value: '' }
+        : { id, type, url: '' }
+}
 
 const describe = (s: Step) =>
   s.type === 'wait'
     ? `Wait ${s.minutes >= 60 && s.minutes % 60 === 0 ? `${s.minutes / 60} h` : `${s.minutes} min`}`
     : s.type === 'send_email'
       ? 'Email'
-      : 'Request'
+      : s.type === 'set_field'
+        ? 'Set field'
+        : s.type === 'branch'
+          ? 'If'
+          : 'Request'
 
 const col = columnHelper<Automation>()
 const columns = [
@@ -466,6 +479,16 @@ function StepCard({
 }) {
   const type = useWatch({ control, name: `steps.${index}.type` }) as Step['type']
   const name = (key: string) => `steps.${index}.${key}` as never
+  if (type === 'branch') {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border p-3 text-sm text-muted-foreground">
+        <span className="flex-1">An if / else step. Its steps are kept as they are.</span>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove step" onClick={onRemove}>
+          <Trash2Icon />
+        </Button>
+      </div>
+    )
+  }
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <div className="flex items-start gap-2">
@@ -492,6 +515,21 @@ function StepCard({
       <StepTypeWatcher form={form} index={index} type={type} />
       {type === 'wait' && <IntegerField control={control} name={name('minutes')} label="Minutes" min={1} />}
       {type === 'send_email' && <EmailStepFields form={form} control={control} index={index} fields={fields} />}
+      {type === 'set_field' && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SelectField
+            control={control}
+            name={name('resource')}
+            label="Of the"
+            options={[
+              { value: 'customer', label: 'Customer' },
+              { value: 'order', label: 'Order' },
+            ]}
+          />
+          <TextField control={control} name={name('key')} label="Field key" placeholder="segment" />
+          <TextField control={control} name={name('value')} label="Value" placeholder="vip" />
+        </div>
+      )}
       {type === 'http_request' && (
         <TextField
           control={control}
@@ -585,7 +623,7 @@ function EmailStepFields({
 function StepTypeWatcher({ form, index, type }: { form: AutomationForm; index: number; type: Step['type'] }) {
   useEffect(() => {
     const current = form.getValues(`steps.${index}`) as Step | undefined
-    if (current && current.type !== type) form.setValue(`steps.${index}`, newStep(type))
+    if (current && current.type !== type && type !== 'branch') form.setValue(`steps.${index}`, newStep(type))
   }, [form, index, type])
   return null
 }
@@ -605,8 +643,14 @@ const runBadge = (r: Run) =>
     <Badge variant="outline">Waiting</Badge>
   )
 
+// Where a run is: the place of its step in the automation (steps inside a branch are drawn after it)
+const stepPlace = (steps: Automation['steps'], id: string | null) => {
+  const i = id ? allSteps(steps).findIndex((s) => s.id === id) : -1
+  return i < 0 ? 'End' : `Step ${i + 1}`
+}
+
 const runCol = columnHelper<Run>()
-const runColumns = [
+const runColumns = (steps: Automation['steps']) => [
   runCol.accessor('createdAt', {
     header: 'Started',
     cell: ({ row: { original: r } }) => <span className="tabular-nums">{formatDateTime(r.createdAt)}</span>,
@@ -618,12 +662,12 @@ const runColumns = [
         {runBadge(r)}
         {r.status === 'pending' && (
           <div className="text-xs text-muted-foreground">
-            Step {r.stepIndex + 1} · next {formatDateTime(r.nextRunAt)}
+            {stepPlace(steps, r.stepId)} · next {formatDateTime(r.nextRunAt)}
           </div>
         )}
         {r.lastError && (
           <div className="max-w-56 text-xs text-muted-foreground" title={r.lastError}>
-            Step {r.stepIndex + 1}: {r.lastError}
+            {stepPlace(steps, r.stepId)}: {r.lastError}
           </div>
         )}
       </div>
@@ -635,6 +679,7 @@ const runColumns = [
 function RunsSheet({ automation }: { automation: Automation }) {
   const [open, setOpen] = useState(false)
   const [page, setPage] = useState(1)
+  const columns = useMemo(() => runColumns(automation.steps), [automation.steps])
   const runs = useQuery({
     ...orpc.admin.automations.runs.queryOptions({
       input: { automationId: automation.id, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
@@ -653,7 +698,7 @@ function RunsSheet({ automation }: { automation: Automation }) {
         </SheetHeader>
         <div className="px-4 pb-6">
           <DataTable
-            columns={runColumns}
+            columns={columns}
             data={runs.data?.items}
             getRowId={(r) => r.id}
             isPending={runs.isPending}

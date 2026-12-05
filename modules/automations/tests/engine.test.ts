@@ -16,6 +16,9 @@ const { RETRY_DELAYS_S, processDue } = await import('../src/engine')
 await import('../src/automations.hooks')
 type Deps = import('../src/engine').Deps
 type Step = import('../src/steps').Step
+type ActionStep = import('../src/steps').ActionStep
+// A step as a test writes it: its id is made from its place unless it names one (a branch's steps always do)
+type StepIn = { [K in Step['type']]: Omit<Extract<Step, { type: K }>, 'id'> & { id?: string } }[Step['type']]
 type Condition = import('../src/steps').Condition
 
 const SHOP = 'default'
@@ -32,7 +35,7 @@ beforeEach(cleanup)
 after(cleanup)
 
 async function automation(
-  steps: Step[],
+  steps: StepIn[],
   patch: { active?: boolean; trigger?: 'order.created' | 'order.paid'; conditions?: Condition[]; shopId?: string } = {},
 ) {
   const [row] = await db
@@ -43,7 +46,7 @@ async function automation(
       active: patch.active ?? true,
       trigger: patch.trigger ?? 'order.created',
       conditions: patch.conditions ?? [],
-      steps,
+      steps: steps.map((s, i) => ({ id: `s${i}`, ...s }) as Step),
     })
     .returning()
   return row!
@@ -59,7 +62,9 @@ const makeDue = (id: string) =>
 // Fakes for what the server gives the engine
 const emails: { templateId: string; to: string; event: unknown }[] = []
 const requests: { url: string; body: unknown }[] = []
+const fields: { resource: string; id: string; key: string; value: unknown }[] = []
 const behavior = {
+  field: 'set' as 'set' | 'unchanged' | 'missing' | 'invalid',
   email: 'queued' as 'queued' | 'suppressed' | 'off' | 'missing' | 'invalid',
   status: 200,
   blocked: false,
@@ -70,6 +75,11 @@ const deps: Deps = {
     if (behavior.email === 'queued') emails.push(email)
     return Promise.resolve({ status: behavior.email })
   },
+  setField: (_shop, field) => {
+    if (behavior.field === 'invalid') return Promise.resolve({ status: 'invalid', message: 'expected a number' })
+    if (behavior.field === 'set') fields.push(field)
+    return Promise.resolve({ status: behavior.field })
+  },
   assertUrl: () => (behavior.blocked ? Promise.reject(new Error('private network address')) : Promise.resolve()),
   fetch: ((url: URL, init: RequestInit) => {
     requests.push({ url: String(url), body: JSON.parse(init.body as string) })
@@ -79,14 +89,16 @@ const deps: Deps = {
 beforeEach(() => {
   emails.length = 0
   requests.length = 0
-  Object.assign(behavior, { email: 'queued', status: 200, blocked: false })
+  fields.length = 0
+  Object.assign(behavior, { email: 'queued', field: 'set', status: 200, blocked: false })
 })
 
 const event = { id: 'o1', totalCents: 12_500, email: 'ann@example.com', customer: { firstName: 'Ann' } }
 const emit1 = (topic: 'order.created' | 'order.paid' = 'order.created', shopId = SHOP) =>
   emit(db, shopId, topic, () => event)
 const TEMPLATE = '6f1c1d52-5d0b-4a49-9a64-6f1d1f0c2b11'
-const mail: Step = { type: 'send_email', templateId: TEMPLATE, to: '{{ email }}' }
+const mail: StepIn = { type: 'send_email', templateId: TEMPLATE, to: '{{ email }}' }
+const hook = (path = 'x'): StepIn => ({ type: 'http_request', url: `https://hooks.example.com/${path}` })
 
 describe('starting runs', () => {
   test('an event starts a run for each active automation of the shop that waits for it, with the event as it was', async () => {
@@ -96,7 +108,7 @@ describe('starting runs', () => {
     for (const x of [a, b]) {
       const [run] = await runsOf(x.id)
       assert.equal(run!.status, 'pending')
-      assert.equal(run!.stepIndex, 0)
+      assert.equal(run!.stepId, 's0')
       assert.deepEqual(run!.event, event)
     }
   })
@@ -140,11 +152,11 @@ describe('running steps', () => {
     assert.deepEqual(emails, [{ templateId: TEMPLATE, to: 'ann@example.com', event }])
     const [run] = await runsOf(a.id)
     assert.equal(run!.status, 'succeeded')
-    assert.equal(run!.stepIndex, 1)
+    assert.equal(run!.stepId, null)
   })
 
   test('steps that finish at once run in one pass, in order', async () => {
-    const a = await automation([mail, { type: 'http_request', url: 'https://hooks.example.com/x' }, mail])
+    const a = await automation([mail, hook(), mail])
     await emit1()
     await processDue(deps, db)
     assert.equal(emails.length, 2)
@@ -160,7 +172,7 @@ describe('running steps', () => {
     await processDue(deps, db)
     const [asleep] = await runsOf(a.id)
     assert.equal(asleep!.status, 'pending')
-    assert.equal(asleep!.stepIndex, 1)
+    assert.equal(asleep!.stepId, 's1')
     const inMinutes = (asleep!.nextRunAt.getTime() - Date.now()) / 60_000
     assert.ok(inMinutes > 239 && inMinutes <= 240, `wakes in ${inMinutes} minutes`)
     assert.equal(await processDue(deps, db), 0)
@@ -180,12 +192,12 @@ describe('running steps', () => {
   })
 
   test('a recipient that is not an address stops the run at that step, without retries', async () => {
-    const a = await automation([{ ...mail, to: '{{ nobody }}' }, mail])
+    const a = await automation([{ ...mail, to: '{{ nobody }}' } as StepIn, mail])
     await emit1()
     await processDue(deps, db)
     const [run] = await runsOf(a.id)
     assert.equal(run!.status, 'failed')
-    assert.equal(run!.stepIndex, 0)
+    assert.equal(run!.stepId, 's0')
     assert.match(run!.lastError!, /not an email address/)
     assert.equal(emails.length, 0)
   })
@@ -203,7 +215,7 @@ describe('running steps', () => {
 
   test('someone who opted out is skipped, and the run goes on to the next step', async () => {
     behavior.email = 'suppressed'
-    const a = await automation([mail, { type: 'http_request', url: 'https://hooks.example.com/x' }])
+    const a = await automation([mail, hook()])
     await emit1()
     await processDue(deps, db)
     assert.equal(requests.length, 1)
@@ -228,15 +240,194 @@ describe('running steps', () => {
   })
 })
 
+const when = (path: string, op: 'gt' | 'lt', value: number): Condition[] => [{ path, op, value }]
+const big = when('totalCents', 'gt', 10_000)
+const step = (id: string, extra: object = {}) =>
+  ({ ...hook(id), id, ...extra }) as Extract<Step, { type: 'http_request' }>
+const calls = () => requests.map((r) => r.url.split('/').pop())
+
+describe('branches', () => {
+  const branch = (conditions: Condition[], then: ActionStep[], otherwise: ActionStep[]): StepIn => ({
+    type: 'branch',
+    id: 'b',
+    conditions,
+    then,
+    else: otherwise,
+  })
+
+  test('the steps of the side that holds run, then what follows the branch; the other side does not', async () => {
+    await automation([hook('first'), branch(big, [step('yes1'), step('yes2')], [step('no1')]), hook('last')])
+    await emit1()
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['first', 'yes1', 'yes2', 'last'])
+
+    requests.length = 0
+    await cleanup()
+    await automation([
+      branch(when('totalCents', 'gt', 99_999), [step('yes1')], [step('no1'), step('no2')]),
+      hook('last'),
+    ])
+    await emit1()
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['no1', 'no2', 'last'])
+  })
+
+  test('a side may be empty, and a branch may end the automation', async () => {
+    const a = await automation([branch(big, [], [step('no1')]), hook('last')])
+    await emit1()
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['last'])
+    assert.equal((await runsOf(a.id))[0]!.status, 'succeeded')
+
+    requests.length = 0
+    await cleanup()
+    const b = await automation([branch(big, [], [])])
+    await emit1()
+    await processDue(deps, db)
+    assert.deepEqual(calls(), [])
+    assert.equal((await runsOf(b.id))[0]!.status, 'succeeded')
+  })
+
+  test('the conditions read the event, so an event without the field takes the other side', async () => {
+    await automation([branch(when('nothing.here', 'gt', 1), [step('yes1')], [step('no1')])])
+    await emit1()
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['no1'])
+  })
+
+  test('a wait inside a branch sleeps there and resumes with the next step of that side, then the rest', async () => {
+    const a = await automation([
+      branch(big, [step('yes1'), { type: 'wait', id: 'w', minutes: 60 }, step('yes2')], [step('no1')]),
+      hook('last'),
+    ])
+    await emit1()
+    await processDue(deps, db)
+    const [asleep] = await runsOf(a.id)
+    assert.equal(asleep!.stepId, 'yes2')
+    assert.deepEqual(calls(), ['yes1'])
+    await makeDue(asleep!.id)
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['yes1', 'yes2', 'last'])
+    assert.equal((await runsOf(a.id))[0]!.status, 'succeeded')
+  })
+
+  test('a wait that ends a side goes on after the branch', async () => {
+    const a = await automation([branch(big, [{ type: 'wait', id: 'w', minutes: 5 }], []), hook('last')])
+    await emit1()
+    await processDue(deps, db)
+    const [asleep] = await runsOf(a.id)
+    assert.equal(asleep!.stepId, 's1')
+    await makeDue(asleep!.id)
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['last'])
+  })
+})
+
+describe('editing an automation with runs in flight', () => {
+  const sleeper = () =>
+    automation([
+      { type: 'wait', minutes: 60 },
+      { ...hook('after'), id: 'after' },
+    ])
+  const edit = (id: string, steps: Step[]) => db.update(automations).set({ steps }).where(eq(automations.id, id))
+
+  test('a step added before the one a run waits at is not run by it, and the run still goes on at its step', async () => {
+    const a = await sleeper()
+    await emit1()
+    await processDue(deps, db)
+    const [asleep] = await runsOf(a.id)
+    await edit(a.id, [step('new'), { id: 's0', type: 'wait', minutes: 60 }, step('after')])
+    await makeDue(asleep!.id)
+    await processDue(deps, db)
+    assert.deepEqual(calls(), ['after'])
+  })
+
+  test('removing the step a run waits at cancels it, with the reason', async () => {
+    const a = await sleeper()
+    await emit1()
+    await processDue(deps, db)
+    const [asleep] = await runsOf(a.id)
+    await edit(a.id, [{ id: 's0', type: 'wait', minutes: 60 }, step('other')])
+    await makeDue(asleep!.id)
+    await processDue(deps, db)
+    const [run] = await runsOf(a.id)
+    assert.equal(run!.status, 'cancelled')
+    assert.match(run!.lastError!, /was removed/)
+    assert.deepEqual(calls(), [])
+  })
+})
+
+describe('setting a custom field', () => {
+  const set = (resource: 'customer' | 'order'): StepIn => ({
+    type: 'set_field',
+    resource,
+    key: 'segment',
+    value: 'vip',
+  })
+  const withCustomer = { ...event, customer: { id: 'cust-1', firstName: 'Ann' } }
+
+  test("a customer field is set on the event's customer, an order field on the order", async () => {
+    await automation([set('customer'), set('order')])
+    await emit(db, SHOP, 'order.created', () => withCustomer)
+    await processDue(deps, db)
+    assert.deepEqual(fields, [
+      { resource: 'customer', id: 'cust-1', key: 'segment', value: 'vip' },
+      { resource: 'order', id: 'o1', key: 'segment', value: 'vip' },
+    ])
+  })
+
+  test('a customer event is about its own customer', async () => {
+    await automation([set('customer')], { trigger: 'customer.created' as never })
+    await emit(db, SHOP, 'customer.created', () => ({ id: 'cust-9', email: 'a@b.co' }))
+    await processDue(deps, db)
+    assert.deepEqual(fields, [{ resource: 'customer', id: 'cust-9', key: 'segment', value: 'vip' }])
+  })
+
+  test('a field that already has the value is not a failure, and the run goes on', async () => {
+    behavior.field = 'unchanged'
+    const a = await automation([set('customer'), hook()])
+    await emit(db, SHOP, 'order.created', () => withCustomer)
+    await processDue(deps, db)
+    assert.equal(requests.length, 1)
+    assert.equal((await runsOf(a.id))[0]!.status, 'succeeded')
+  })
+
+  test('an event without that record, a record that is gone, or a value the field refuses stops the run, without retries', async () => {
+    const guest = await automation([set('customer')])
+    await emit1()
+    await processDue(deps, db)
+    const [run] = await runsOf(guest.id)
+    assert.equal(run!.status, 'failed')
+    assert.equal(run!.attempts, 1)
+    assert.match(run!.lastError!, /no customer/)
+    await cleanup()
+
+    for (const [outcome, reason] of [
+      ['missing', /no longer exists/],
+      ['invalid', /expected a number/],
+    ] as const) {
+      behavior.field = outcome
+      const a = await automation([set('customer')])
+      await emit(db, SHOP, 'order.created', () => withCustomer)
+      await processDue(deps, db)
+      const failed = (await runsOf(a.id))[0]!
+      assert.equal(failed.status, 'failed')
+      assert.equal(failed.attempts, 1)
+      assert.match(failed.lastError!, reason)
+      await cleanup()
+    }
+  })
+})
+
 describe('failing and retrying', () => {
   test('a request that fails is tried again later, from the same step, and the earlier steps are not repeated', async () => {
     behavior.status = 500
-    const a = await automation([mail, { type: 'http_request', url: 'https://hooks.example.com/x' }])
+    const a = await automation([mail, hook()])
     await emit1()
     await processDue(deps, db)
     const [run] = await runsOf(a.id)
     assert.equal(run!.status, 'pending')
-    assert.equal(run!.stepIndex, 1)
+    assert.equal(run!.stepId, 's1')
     assert.equal(run!.attempts, 1)
     assert.match(run!.lastError!, /answered 500/)
     const inS = (run!.nextRunAt.getTime() - Date.now()) / 1000
@@ -251,7 +442,7 @@ describe('failing and retrying', () => {
 
   test('after the last try it fails for good and keeps the reason', async () => {
     behavior.status = 502
-    const a = await automation([{ type: 'http_request', url: 'https://hooks.example.com/x' }])
+    const a = await automation([hook()])
     await emit1()
     for (let i = 0; i <= RETRY_DELAYS_S.length; i++) {
       const [run] = await runsOf(a.id)

@@ -21,7 +21,9 @@ eventEmitted.on('automations.start', async (conn, { shopId, topic, data }) => {
       const event = JSON.parse(JSON.stringify(await data())) as unknown
       const started = rows.filter((a) => matches(a.conditions, event))
       if (started.length === 0) return
-      await tx.insert(automationRuns).values(started.map((a) => ({ shopId, automationId: a.id, event })))
+      await tx
+        .insert(automationRuns)
+        .values(started.map((a) => ({ shopId, automationId: a.id, event, stepId: a.steps[0]?.id })))
     })
   } catch (error) {
     log.error({ err: error, shopId, topic }, 'could not start automations')

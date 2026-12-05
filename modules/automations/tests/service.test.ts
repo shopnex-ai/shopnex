@@ -22,7 +22,7 @@ const input = {
   name: 'Thank big orders',
   trigger: 'order.created' as const,
   conditions: [],
-  steps: [{ type: 'wait' as const, minutes: 5 }],
+  steps: [{ id: 'w1', type: 'wait' as const, minutes: 5 }],
 }
 
 before(async () => {

@@ -43,8 +43,8 @@ export const automationRuns = pgTable(
     status: text('status').$type<AutomationRunStatus>().notNull().default('pending'),
     // The event as it was when it happened (a snapshot: a step reads it, not the live order)
     event: jsonb('event').$type<unknown>().notNull(),
-    // The step to run next; steps before it are done
-    stepIndex: integer('step_index').notNull().default(0),
+    // The step to run next (its id, see steps.ts); the steps before it are done
+    stepId: text('step_id'),
     // Failed tries of the current step
     attempts: integer('attempts').notNull().default(0),
     // When the worker picks it up next (a wait pushes it forward; also pushed while a step is in flight)

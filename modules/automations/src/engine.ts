@@ -6,8 +6,8 @@ import { and, eq, inArray, lt, lte, ne, sql } from 'drizzle-orm'
 import type { Conn } from '@shopnex/db'
 import { automationRuns, automations, type Automation, type AutomationRun } from './automations.schema'
 import { log } from './log'
-import type { Step } from './steps'
-import { render } from './template'
+import { indexSteps, type ActionStep } from './steps'
+import { getPath, matches, render } from './template'
 
 // Wait after the nth failed try of a step; one more failure after the last is final (5 tries over ~3h)
 export const RETRY_DELAYS_S = [60, 5 * 60, 30 * 60, 2 * 3600]
@@ -22,6 +22,8 @@ export const RETENTION_MS = 30 * 24 * 3600_000
 export type EmailOutcome =
   { status: 'queued' | 'suppressed' | 'off' | 'missing' } | { status: 'invalid'; message: string }
 
+export type FieldOutcome = { status: 'set' | 'unchanged' | 'missing' } | { status: 'invalid'; message: string }
+
 export interface Deps {
   /** Queues one of the shop's custom emails for `to`, with the event to fill in (the email module renders it) */
   sendTemplate: (
@@ -29,6 +31,12 @@ export interface Deps {
     email: { templateId: string; to: string; event: unknown },
     conn: Conn,
   ) => Promise<EmailOutcome>
+  /** Sets a custom field of a customer or an order. 'unchanged': it already had that value (nothing was written, so nothing was emitted) */
+  setField: (
+    shopId: string,
+    field: { resource: 'customer' | 'order'; id: string; key: string; value: string | number | boolean },
+    conn: Conn,
+  ) => Promise<FieldOutcome>
   /** Throws for an address a step must not call (the platform's own network in multi-tenant mode) */
   assertUrl: (url: URL) => Promise<void>
   fetch: typeof fetch
@@ -37,7 +45,19 @@ export interface Deps {
 /** A failure that another try cannot fix (no address to write to): the run stops there */
 class StepError extends Error {}
 
-async function runStep(step: Step, run: AutomationRun, automation: Automation, deps: Deps, conn: Conn) {
+// The customer or the order the event is about: a customer or an order event is about its own record, and an order carries its customer
+function targetOf(resource: 'customer' | 'order', trigger: string, event: unknown) {
+  const own = getPath(event, 'id')
+  const id =
+    resource === 'order'
+      ? trigger.startsWith('order.')
+        ? own
+        : undefined
+      : (getPath(event, 'customer.id') ?? (trigger.startsWith('customer.') ? own : undefined))
+  return typeof id === 'string' ? id : undefined
+}
+
+async function runStep(step: ActionStep, run: AutomationRun, automation: Automation, deps: Deps, conn: Conn) {
   if (step.type === 'send_email') {
     const to = render(step.to, run.event).trim()
     if (!/^[^\s@]+@[^\s@]+$/.test(to)) throw new StepError(`"${to}" is not an email address`)
@@ -46,6 +66,16 @@ async function runStep(step: Step, run: AutomationRun, automation: Automation, d
     if (result.status === 'off') throw new StepError('Email is off: set it up under Settings → Email')
     if (result.status === 'missing') throw new StepError('The email was deleted: pick another one')
     if (result.status === 'invalid') throw new StepError(`The email does not render: ${result.message}`)
+  } else if (step.type === 'set_field') {
+    const id = targetOf(step.resource, automation.trigger, run.event)
+    if (!id) throw new StepError(`This event has no ${step.resource} to set a field on`)
+    const result = await deps.setField(
+      run.shopId,
+      { resource: step.resource, id, key: step.key, value: step.value },
+      conn,
+    )
+    if (result.status === 'missing') throw new StepError(`The ${step.resource} no longer exists`)
+    if (result.status === 'invalid') throw new StepError(result.message)
   } else if (step.type === 'http_request') {
     const url = new URL(step.url)
     await deps.assertUrl(url)
@@ -101,33 +131,45 @@ async function advance(run: AutomationRun, automation: Automation | undefined, d
     })
     return
   }
-  let { stepIndex, attempts } = run
+  const nodes = indexSteps(automation.steps)
+  const start = run.stepId ?? automation.steps[0]?.id
+  if (!start || !nodes.has(start)) {
+    // The step this run was waiting at was removed from the automation
+    await save(conn, run.id, { status: 'cancelled', lastError: 'The automation was changed: this step was removed' })
+    return
+  }
+  let current: string = start
+  let attempts = run.attempts
+  const finish = () => save(conn, run.id, { status: 'succeeded', stepId: null, attempts: 0, lastError: null })
   // Steps that finish at once follow each other here; the loop ends in a wait, a failure or the end
   for (;;) {
-    const step = automation.steps[stepIndex]
-    if (!step) {
-      await save(conn, run.id, { status: 'succeeded', stepIndex, attempts: 0, lastError: null })
+    const { step, next } = nodes.get(current)!
+    if (step.type === 'wait') {
+      // A wait that ends the automation has nothing after it: finish now rather than wake up for nothing
+      if (!next) return finish()
+      const nextRunAt = new Date(Date.now() + step.minutes * 60_000)
+      await save(conn, run.id, { stepId: next, attempts: 0, nextRunAt, lastError: null })
       return
     }
-    if (step.type === 'wait') {
-      const nextRunAt = new Date(Date.now() + step.minutes * 60_000)
-      stepIndex += 1
-      await save(conn, run.id, { stepIndex, attempts: 0, nextRunAt, lastError: null })
-      // A wait that ends the automation has nothing after it: finish now rather than wake up for nothing
-      if (!automation.steps[stepIndex]) await save(conn, run.id, { status: 'succeeded' })
-      return
+    if (step.type === 'branch') {
+      // The steps of the side that holds, then what follows the branch (a side may be empty)
+      const side = matches(step.conditions, run.event) ? step.then : step.else
+      const first = side[0]?.id ?? next
+      if (!first) return finish()
+      current = first
+      continue
     }
     try {
-      await runStep(step, { ...run, stepIndex }, automation, deps, conn)
+      await runStep(step, { ...run, stepId: current }, automation, deps, conn)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       attempts += 1
       const retryIn = error instanceof StepError ? undefined : RETRY_DELAYS_S[attempts - 1]
       if (retryIn === undefined) {
-        await save(conn, run.id, { status: 'failed', stepIndex, attempts, lastError: message })
+        await save(conn, run.id, { status: 'failed', stepId: current, attempts, lastError: message })
       } else {
         await save(conn, run.id, {
-          stepIndex,
+          stepId: current,
           attempts,
           lastError: message,
           nextRunAt: new Date(Date.now() + retryIn * 1000),
@@ -135,9 +177,10 @@ async function advance(run: AutomationRun, automation: Automation | undefined, d
       }
       return
     }
-    stepIndex += 1
+    if (!next) return finish()
+    current = next
     attempts = 0
-    await save(conn, run.id, { stepIndex, attempts, lastError: null })
+    await save(conn, run.id, { stepId: current, attempts, lastError: null })
   }
 }
 

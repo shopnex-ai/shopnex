@@ -1265,12 +1265,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "step_index": {
-          "name": "step_index",
-          "type": "integer",
+        "step_id": {
+          "name": "step_id",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": false
         },
         "attempts": {
           "name": "attempts",
