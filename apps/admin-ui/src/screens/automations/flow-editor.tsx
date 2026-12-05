@@ -148,17 +148,19 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
           </div>
         }
       />
-      {id && (
-        <UnsavedBar
-          dirty={dirty}
-          saving={update.isPending}
-          onDiscard={() => {
-            setDraft(saved)
-            setSelected(null)
-          }}
-          onSave={save}
-        />
-      )}
+      <UnsavedBar
+        dirty={!id || dirty}
+        saving={update.isPending || create.isPending}
+        message={id ? undefined : 'New automation'}
+        saveLabel={id ? undefined : 'Create automation'}
+        savingLabel={id ? undefined : 'Creating…'}
+        onDiscard={() => {
+          if (!id) return void navigate(BACK)
+          setDraft(saved)
+          setSelected(null)
+        }}
+        onSave={save}
+      />
 
       <Card>
         <CardContent className="space-y-4">
@@ -226,13 +228,6 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
           </CardContent>
         </Card>
       </div>
-      {!id && (
-        <div className="flex justify-end">
-          <Button data-ph-capture="create-automation" disabled={create.isPending} onClick={save}>
-            {create.isPending ? 'Creating…' : 'Create automation'}
-          </Button>
-        </div>
-      )}
     </Page>
   )
 }
