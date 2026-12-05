@@ -21,13 +21,13 @@ describe('email manifest', () => {
       const schema = (await import(`${srcDir}${file}`)) as Record<string, unknown>
       for (const value of Object.values(schema)) if (is(value, PgTable)) exported.add(value)
     }
-    assert.equal(exported.size, 5)
+    assert.equal(exported.size, 6)
     assert.deepEqual(new Set(Object.values(emailModule.tables)), exported)
   })
 
   test('the name is the folder, and the route groups are the ones it was mounted with', () => {
     assert.equal(emailModule.name, 'email')
-    assert.deepEqual(Object.keys(emailModule.router).sort(), ['email', 'notifications'])
+    assert.deepEqual(Object.keys(emailModule.router).sort(), ['email', 'notifications', 'templates'])
   })
 
   test('loading the module makes it listen to orderEvent', () => {

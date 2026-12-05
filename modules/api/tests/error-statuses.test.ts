@@ -144,8 +144,24 @@ const cases: Case[] = [
     name: 'EmailError',
     cls: EmailError,
     make: (code, message) => new EmailError(code as never, message),
-    codes: ['EMAIL_FAILED', 'EMAIL_OFF', 'INVALID_TEMPLATE', 'PASSWORD_REQUIRED', 'RECIPIENT_UNKNOWN', 'SEND_LIMIT'],
-    status: (code) => (code === 'SEND_LIMIT' ? 'TOO_MANY_REQUESTS' : 'BAD_REQUEST'),
+    codes: [
+      'EMAIL_FAILED',
+      'EMAIL_OFF',
+      'INVALID_TEMPLATE',
+      'PASSWORD_REQUIRED',
+      'RECIPIENT_UNKNOWN',
+      'SEND_LIMIT',
+      'TEMPLATE_NOT_FOUND',
+      'TOO_MANY_TEMPLATES',
+    ],
+    status: (code) =>
+      code === 'SEND_LIMIT'
+        ? 'TOO_MANY_REQUESTS'
+        : code === 'TEMPLATE_NOT_FOUND'
+          ? 'NOT_FOUND'
+          : code === 'TOO_MANY_TEMPLATES'
+            ? 'CONFLICT'
+            : 'BAD_REQUEST',
   },
   {
     name: 'AppError',

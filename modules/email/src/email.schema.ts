@@ -77,6 +77,29 @@ export const emailTemplates = pgTable(
 
 export type EmailTemplate = typeof emailTemplates.$inferSelect
 
+// Emails a shop writes itself (Settings → Notifications → Your own emails), for automations to send. Unlike the built-in
+// ones they have no default and no fixed event: the Liquid is theirs, and the same layout wraps it.
+export const emailCustomTemplates = pgTable(
+  'email_custom_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: text('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('email_custom_templates_shop_idx').on(t.shopId)],
+)
+
+export type EmailCustomTemplate = typeof emailCustomTemplates.$inferSelect
+
+// What an email in the outbox is: one of the built-in notifications, or a custom email an automation sent
+export type DeliveryKind = Notification | 'custom'
+
 export const EMAIL_DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number]
 
@@ -89,7 +112,7 @@ export const emailDeliveries = pgTable(
     shopId: text('shop_id')
       .notNull()
       .references(() => shops.id, { onDelete: 'cascade' }),
-    notification: text('notification').$type<Notification>().notNull(),
+    notification: text('notification').$type<DeliveryKind>().notNull(),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
     // Abandoned cart reminders belong to a checkout, not an order
     cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'cascade' }),

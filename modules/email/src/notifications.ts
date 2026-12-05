@@ -426,7 +426,7 @@ export async function get(shopId: string, notification: Notification, conn: Conn
 
 export type TemplateInput = { subject: string; body: string }
 
-function assertValid(input: TemplateInput) {
+export function assertValid(input: TemplateInput) {
   for (const [part, source] of [
     ['Subject', input.subject],
     ['Body', input.body],
@@ -470,7 +470,7 @@ export const revert = (shopId: string, notification: Notification, conn: Conn) =
   update(shopId, notification, { subject: DEFAULTS[notification].subject, body: DEFAULTS[notification].body }, conn)
 
 // The shop's latest order (so the preview shows real products), or a made-up one for a new shop
-async function previewOrder(shop: Shop, conn: Conn): Promise<{ order: OrderView; sample: boolean }> {
+export async function previewOrder(shop: Shop, conn: Conn): Promise<{ order: OrderView; sample: boolean }> {
   const [order] = await conn
     .select()
     .from(orders)
@@ -568,7 +568,7 @@ function sampleOrder(shop: Shop): OrderView {
   }
 }
 
-async function shopOf(shopId: string, conn: Conn) {
+export async function shopOf(shopId: string, conn: Conn) {
   const [shop] = await conn.select().from(shops).where(eq(shops.id, shopId))
   if (!shop) throw new EmailError('EMAIL_FAILED', 'Shop not found')
   return withStorefrontUrl(shop)

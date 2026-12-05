@@ -41,11 +41,14 @@ function createLiquid(html: boolean) {
     raw: html,
   })
 
-  /** `{{ order.total_price | money }}`: prices are integers in minor units, in the order's (or shop's) currency */
+  /** `{{ order.total_price | money }}`: prices are integers in minor units, in the order's (or event's, or shop's) currency */
   liquid.registerFilter('money', function (this: { context: Context }, value: unknown) {
     const amount = Number(text(value))
     if (text(value) === '' || !Number.isFinite(amount)) return ''
-    const currency = this.context.getSync(['order', 'currency']) ?? this.context.getSync(['shop', 'currency'])
+    const currency =
+      this.context.getSync(['order', 'currency']) ??
+      this.context.getSync(['event', 'currency']) ??
+      this.context.getSync(['shop', 'currency'])
     return formatMoney({ amountMinor: amount, currencyCode: typeof currency === 'string' ? currency : 'USD' })
   })
 

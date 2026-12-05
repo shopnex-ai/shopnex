@@ -117,14 +117,24 @@ export async function refund(deps: PaymentDeps, shop: ShopContext, request: Refu
       {
         payment_intent: request.payment.externalId,
         amount: toStripeAmount(request.amount.cents, request.amount.currency),
-        metadata: { shopnex_session_id: request.id, shopnex_order_id: request.orderId },
+        // The shop travels too: a refund that settles later arrives as a webhook, which proves it is ours by these
+        metadata: {
+          shopnex_session_id: request.id,
+          shopnex_order_id: request.orderId,
+          shopnex_instance: request.instance,
+          shopnex_shop_id: request.shopId,
+        },
       },
       { idempotencyKey: `shopnex-refund-${request.id}` },
     )
     if (result.status === 'failed' || result.status === 'canceled') {
       await shop.payments.reject(request.id, `Stripe refund ${result.status}`)
-    } else {
+    } else if (result.status === 'succeeded') {
       await shop.payments.resolve(request.id, result.id)
+    } else {
+      // pending / requires_action: Stripe has not paid it back yet and may still fail it. The session stays open and
+      // the refund.updated / refund.failed webhook settles it, so an order is never "Refunded" on a promise
+      log.info({ refundId: request.id, stripeRefund: result.id, status: result.status }, 'refund not settled yet')
     }
   } catch (error) {
     log.error({ err: error, refundId: request.id }, 'refund failed')

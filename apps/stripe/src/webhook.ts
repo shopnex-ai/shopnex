@@ -1,6 +1,6 @@
 // Stripe → app: turns signed Checkout events into resolve / reject calls on ShopNex payment sessions.
 // Kept apart from server.tsx (which starts the server on import) so it can be tested with signed fake events.
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import Stripe from 'stripe'
 import { ShopnexError, type ShopContext } from '@shopnex/app'
 import { log } from './log'
@@ -17,6 +17,9 @@ export const WEBHOOK_EVENTS = [
   'checkout.session.async_payment_failed',
   'checkout.session.expired',
   'payment_intent.payment_failed',
+  // A refund Stripe could not finish at once (pending) settles or fails later
+  'refund.updated',
+  'refund.failed',
 ] as const
 
 /**
@@ -33,6 +36,8 @@ export async function ensureWebhookEvents(stripe: Stripe, endpointId: string) {
   })
   return true
 }
+
+const isRefundEvent = (type: string) => type === 'refund.updated' || type === 'refund.failed'
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -51,6 +56,41 @@ export function amountMismatch(session: Stripe.Checkout.Session): string | null 
   const gotCurrency = session.currency?.toLowerCase()
   if (String(gotCents) === wantCents && gotCurrency === wantCurrency) return null
   return `expected ${wantCents} ${wantCurrency}, Stripe reports ${gotCents ?? 'no amount'} ${gotCurrency ?? 'no currency'}`
+}
+
+/**
+ * A refund that was pending when it was made ends here: only `succeeded` resolves the refund session, a failed or
+ * cancelled one rejects it. A refund that is still moving is left alone.
+ */
+async function settleRefund(c: Context, shop: ShopContext, id: string, refund: Stripe.Refund) {
+  try {
+    if (refund.status === 'succeeded') {
+      await shop.payments.resolve(id, refund.id)
+    } else if (refund.status === 'failed' || refund.status === 'canceled') {
+      const why = refund.failure_reason ? `: ${refund.failure_reason}` : ''
+      await shop.payments.reject(id, `Stripe refund ${refund.status}${why}`)
+    }
+  } catch (error) {
+    // A failure for a refund already booked as paid back (one made before pending refunds were left open) is money the
+    // buyer did not get. Answering 2xx would bury it: fail loudly so Stripe retries and flags the endpoint
+    if (
+      error instanceof ShopnexError &&
+      error.status === 409 &&
+      (refund.status === 'failed' || refund.status === 'canceled')
+    ) {
+      log.error(
+        `REFUND ${refund.status.toUpperCase()} after refund ${id} was recorded as settled (Stripe refund ${refund.id}): the buyer has not been repaid. Check it in Stripe`,
+      )
+      return c.text('Refund failed after it was recorded as settled', 500)
+    }
+    if (error instanceof ShopnexError && (error.status === 409 || error.status === 404)) {
+      log.warn('refund %s for session %s: %s', refund.status, id, error.message)
+      return c.body(null, 204)
+    }
+    log.error({ err: error }, 'refund %s for session %s failed', refund.status, id)
+    return c.text('ShopNex unavailable', 503)
+  }
+  return c.body(null, 204)
 }
 
 // The URL names the shop (?instance=…&shop=…); its own webhook secret proves the event is Stripe's
@@ -76,16 +116,22 @@ export function webhookRoutes({ forShop, secrets }: WebhookDeps) {
     } catch {
       return c.text('Invalid signature', 400)
     }
-    if (!event.type.startsWith('checkout.session.') && event.type !== 'payment_intent.payment_failed') {
+    if (
+      !event.type.startsWith('checkout.session.') &&
+      event.type !== 'payment_intent.payment_failed' &&
+      !isRefundEvent(event.type)
+    ) {
       return c.body(null, 204)
     }
-    // Checkout Sessions and the PaymentIntents behind them both carry our metadata
-    const object = event.data.object as Stripe.Checkout.Session | Stripe.PaymentIntent
+    // Checkout Sessions, the PaymentIntents behind them and our refunds all carry our metadata
+    const object = event.data.object as Stripe.Checkout.Session | Stripe.PaymentIntent | Stripe.Refund
     const id = object.metadata?.shopnex_session_id
     // Not one of ours (the same Stripe account may serve other systems or shops)
     if (!id || object.metadata?.shopnex_instance !== shop.instance || object.metadata?.shopnex_shop_id !== shopId) {
       return c.body(null, 204)
     }
+    if (isRefundEvent(event.type)) return settleRefund(c, shop, id, object as Stripe.Refund)
+
     const session = object as Stripe.Checkout.Session
     const paymentIntent =
       typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
