@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { appVersion } from '@shopnex/cli-core/version'
 import type { Extra } from './extras'
 
 export type ProcessPlan = {
@@ -17,13 +18,6 @@ export type Plan = {
   appUrl: string
   storefrontUrl: string
   processes: ProcessPlan[]
-}
-
-/** What the admin shows as its version: a release as its tag (v1.2.3), an edge build as edge-<sha> */
-export function appVersion(version: string): string {
-  const edge = /^0\.0\.0-edge\.(.+)$/.exec(version)
-  if (edge) return `edge-${edge[1]}`
-  return /^\d+\.\d+\.\d+$/.test(version) ? `v${version}` : version
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { appVersion, planFromBundle } from '../src/plan'
+import { planFromBundle } from '../src/plan'
 
 test('the packaged build runs in production mode, on this machine only, with its own secret and migrations', () => {
   const plan = planFromBundle({
@@ -49,10 +49,4 @@ test('the admin is told which version it is, and a trial install does not look f
   assert.equal(admin?.env.SHOPNEX_UPDATE_CHECK, 'false')
   const [dry] = planFromBundle(input).processes
   assert.equal(dry?.env.APP_VERSION, undefined, 'a dry run has no build on disk to ask')
-})
-
-test('a release is shown as its tag and an edge build as edge-<sha>, like the Docker images', () => {
-  assert.equal(appVersion('1.2.3'), 'v1.2.3')
-  assert.equal(appVersion('0.0.0-edge.abc1234'), 'edge-abc1234')
-  assert.equal(appVersion('1.2.3-rc.1'), '1.2.3-rc.1')
 })

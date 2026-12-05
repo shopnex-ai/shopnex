@@ -13,6 +13,7 @@ import { loadShopEnv, redactUrl } from '@shopnex/cli-core/env'
 import { writeScaffold } from './scaffold'
 import { resolveShopDir } from '@shopnex/cli-core/paths'
 import { brandBadge } from '@shopnex/cli-core/theme'
+import { appVersion } from '@shopnex/cli-core/version'
 import { assertPortsFree, portInUse } from '@shopnex/cli-core/ports'
 import { runPlan } from './run'
 
@@ -84,7 +85,7 @@ async function run(argv: string[]) {
   if (options.help) return void console.log(HELP)
   if (options.version) return void console.log(pkg.version)
   assertNode(process.versions.node, pkg.engines.node)
-  p.intro(brandBadge(` create-shopnex ${pkg.version} `))
+  p.intro(brandBadge(` create-shopnex ${appVersion(pkg.version)} `))
 
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
   const name = options.name ?? DEFAULT_SHOP_NAME
