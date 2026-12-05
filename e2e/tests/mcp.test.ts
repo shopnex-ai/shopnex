@@ -15,7 +15,10 @@ import { promisify } from 'node:util'
 import { eq, inArray, like } from 'drizzle-orm'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { db, schema } from '@shopnex/db'
+import { productVariants, products } from '@shopnex/catalog/schema'
+import { db } from '@shopnex/db'
+import { orders } from '@shopnex/orders/schema'
+import { discounts } from '@shopnex/pricing/schema'
 import { APP_URL, Fixtures, SHOP, call, closeDb, ok, requireApp } from '../lib'
 
 const exec = promisify(execFile)
@@ -172,11 +175,11 @@ before(async () => {
 after(async () => {
   await fx.cleanup()
   const mine = await db
-    .select({ id: schema.products.id })
-    .from(schema.products)
-    .where(like(schema.products.title, `${TITLE}%`))
+    .select({ id: products.id })
+    .from(products)
+    .where(like(products.title, `${TITLE}%`))
   const ids = [...productIds, ...mine.map((p) => p.id)]
-  if (ids.length) await db.delete(schema.products).where(inArray(schema.products.id, ids))
+  if (ids.length) await db.delete(products).where(inArray(products.id, ids))
   rmSync(elsewhere, { recursive: true, force: true })
   await closeDb()
 })
@@ -299,10 +302,7 @@ describe('against the real shop', () => {
       assert.deepEqual(created.priceCents, { min: 1250, max: 1250 })
 
       const status = async () => {
-        const [row] = await db
-          .select({ status: schema.products.status })
-          .from(schema.products)
-          .where(eq(schema.products.id, created.id))
+        const [row] = await db.select({ status: products.status }).from(products).where(eq(products.id, created.id))
         return row!.status
       }
       assert.equal(await status(), 'draft')
@@ -336,12 +336,7 @@ describe('against the real shop', () => {
       fx.discount(created.id)
       assert.equal(created.active, false)
       const active = async () =>
-        (
-          await db
-            .select({ a: schema.discounts.active })
-            .from(schema.discounts)
-            .where(eq(schema.discounts.id, created.id))
-        )[0]!.a
+        (await db.select({ a: discounts.active }).from(discounts).where(eq(discounts.id, created.id)))[0]!.a
 
       assert.equal((await s.tool('activate_discount', { id: created.id })).data.done, false)
       assert.equal(await active(), false)
@@ -374,12 +369,12 @@ describe('against the real shop', () => {
     const stock = async () =>
       (
         await db
-          .select({ n: schema.productVariants.inventoryQuantity })
-          .from(schema.productVariants)
-          .where(eq(schema.productVariants.id, variantId))
+          .select({ n: productVariants.inventoryQuantity })
+          .from(productVariants)
+          .where(eq(productVariants.id, variantId))
       )[0]!.n
     const cancelledAt = async () =>
-      (await db.select({ c: schema.orders.cancelledAt }).from(schema.orders).where(eq(schema.orders.id, orderId)))[0]!.c
+      (await db.select({ c: orders.cancelledAt }).from(orders).where(eq(orders.id, orderId)))[0]!.c
     assert.equal(await stock(), 3)
 
     const s = await sdkClient(writeToken)
@@ -415,9 +410,9 @@ describe('against the real shop', () => {
       assert.equal(refused.isError, true)
       assert.match(refused.text, /write_products/)
       const [row] = await db
-        .select({ id: schema.products.id })
-        .from(schema.products)
-        .where(eq(schema.products.title, `${TITLE} nope`))
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.title, `${TITLE} nope`))
       assert.equal(row, undefined)
     } finally {
       await s.client.close()
