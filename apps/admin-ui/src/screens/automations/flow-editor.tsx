@@ -7,10 +7,19 @@ import { toast } from 'sonner'
 import { allSteps, type Step } from '@shopnex/automations/steps'
 import { Page } from '@/components/admin/page'
 import { PageHeader } from '@/components/admin/page-header'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { LoadError } from '@/components/not-found'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
@@ -32,6 +41,7 @@ import {
   type Place,
 } from './flow-model'
 import { StepInspector, TriggerInspector } from './flow-inspector'
+import { RunsSheet } from './runs-sheet'
 
 type Automation = Outputs['admin']['automations']['get']
 
@@ -67,14 +77,12 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [draft, setDraft] = useState(initial)
-  const [saved, setSaved] = useState(JSON.stringify(initial))
+  const [saved, setSaved] = useState(initial)
   // The id of the selected step, or null for the event at the top
   const [selected, setSelected] = useState<string | null>(null)
 
   const create = useMutation(orpc.admin.automations.create.mutationOptions())
   const update = useMutation(orpc.admin.automations.update.mutationOptions())
-  const remove = useMutation(orpc.admin.automations.delete.mutationOptions())
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   // What the event carries (conditions pick from it), the shop's own emails and its custom fields (steps pick from them)
   const eventFields = useQuery({
@@ -90,7 +98,7 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
     steps.flatMap((s) => [[s.id, stepProblem(s)] as const]).filter(([, p]) => p) as [string, string][],
   )
   const startProblem = draft.conditions.map(conditionProblem).find(Boolean)
-  const dirty = JSON.stringify(draft) !== saved
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
   const step = selected ? findStep(draft.steps, selected) : undefined
 
   const patch = (next: Partial<Draft>) => setDraft((d) => ({ ...d, ...next }))
@@ -112,28 +120,16 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
       if (id) {
         const next = await update.mutateAsync({ id, ...draft })
         setDraft(toDraft(next))
-        setSaved(JSON.stringify(toDraft(next)))
+        setSaved(toDraft(next))
         toast.success('Automation saved')
       } else {
         const next = await create.mutateAsync(draft)
-        toast.success('Automation added')
+        toast.success('Automation created')
         await navigate({ to: '/admin/automations/$id', params: { id: next.id }, replace: true })
       }
       await queryClient.invalidateQueries({ queryKey: orpc.admin.automations.key() })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save')
-    }
-  }
-
-  const onDelete = async () => {
-    if (!id) return
-    try {
-      await remove.mutateAsync({ id })
-      await queryClient.invalidateQueries({ queryKey: orpc.admin.automations.key() })
-      toast.success('Automation deleted')
-      await navigate(BACK)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete')
     }
   }
 
@@ -143,45 +139,39 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
     <Page width="wide">
       <PageHeader
         back={BACK}
-        title={
-          <span className="flex items-center gap-2">
-            <Input
-              aria-label="Name"
-              value={draft.name}
-              placeholder="Name this automation"
-              onChange={(e) => patch({ name: e.target.value })}
-              className="h-7 w-64 border-0 bg-transparent px-1 text-sm font-medium shadow-none"
-            />
-            {dirty && <Badge variant="outline">Unsaved</Badge>}
-          </span>
-        }
+        title={id ? saved.name : 'Create automation'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {id &&
-              (confirmingDelete ? (
-                <>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
-                    Keep it
-                  </Button>
-                  <Button variant="destructive" size="sm" disabled={remove.isPending} onClick={onDelete}>
-                    Delete
-                  </Button>
-                </>
-              ) : (
-                <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(true)}>
-                  Delete
-                </Button>
-              ))}
+            {id && <RunsSheet automation={{ id, name: saved.name, steps: saved.steps }} />}
+            {id && <DeleteAutomation id={id} name={saved.name} />}
             <Switch checked={draft.active} onChange={(active) => patch({ active })} />
-            <Button size="sm" disabled={!dirty || update.isPending || create.isPending} onClick={save}>
-              {update.isPending || create.isPending ? 'Saving…' : 'Save'}
-            </Button>
           </div>
         }
       />
+      {id && (
+        <UnsavedBar
+          dirty={dirty}
+          saving={update.isPending}
+          onDiscard={() => {
+            setDraft(saved)
+            setSelected(null)
+          }}
+          onSave={save}
+        />
+      )}
 
       <Card>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <Field>
+            <FieldLabel htmlFor="automation-name">Name</FieldLabel>
+            <Input
+              id="automation-name"
+              value={draft.name}
+              placeholder="Thank customers after a big order"
+              autoComplete="off"
+              onChange={(e) => patch({ name: e.target.value })}
+            />
+          </Field>
           <Sentence
             draft={draft}
             emailNames={emailNames}
@@ -236,7 +226,57 @@ function Editor({ id, initial }: { id?: string; initial: Draft }) {
           </CardContent>
         </Card>
       </div>
+      {!id && (
+        <div className="flex justify-end">
+          <Button data-ph-capture="create-automation" disabled={create.isPending} onClick={save}>
+            {create.isPending ? 'Creating…' : 'Create automation'}
+          </Button>
+        </div>
+      )}
     </Page>
+  )
+}
+
+function DeleteAutomation({ id, name }: { id: string; name: string }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const remove = useMutation(orpc.admin.automations.delete.mutationOptions())
+
+  async function onDelete() {
+    try {
+      await remove.mutateAsync({ id })
+      await queryClient.invalidateQueries({ queryKey: orpc.admin.automations.key() })
+      toast.success('Automation deleted')
+      await navigate(BACK)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not delete the automation')
+      setOpen(false)
+    }
+  }
+
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        Delete
+      </Button>
+      <Dialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete “{name}”?</DialogTitle>
+            <DialogDescription>Runs that are still waiting are cancelled. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={remove.isPending} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => void onDelete()}>
+              {remove.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
