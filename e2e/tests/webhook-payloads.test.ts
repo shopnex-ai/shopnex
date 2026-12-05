@@ -174,6 +174,12 @@ before(async () => {
     ok(await call('PATCH', `/admin/products/${product.id}`, { title: `E2E contract ${run} (renamed)` }, token))
     ok(await call('PATCH', `/admin/variants/${variantId}`, { inventoryQuantity: 9 }, token))
 
+    // product.deleted: a second product, so the one used above stays for the orders
+    const doomed = ok(
+      await call('POST', '/admin/products', { title: `E2E contract ${run} (deleted)`, priceCents: 500 }, token),
+    )
+    ok(await call('DELETE', '/admin/products/bulk', { ids: [doomed.id] }, token))
+
     // customer.created, customer.updated
     const customer = ok(
       await call('POST', '/admin/customers', { email: fx.shopper('contract'), name: 'Contract Test' }, token),

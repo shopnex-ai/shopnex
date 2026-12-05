@@ -496,6 +496,11 @@
     "variants[].selectedOptions[].name": "string",
     "variants[].selectedOptions[].value": "string"
   },
+  "product.deleted": {
+    "id": "string",
+    "slug": "string",
+    "title": "string"
+  },
   "inventory.updated": {
     "variantId": "string",
     "productId": "string",

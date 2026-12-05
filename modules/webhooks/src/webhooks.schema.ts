@@ -14,6 +14,7 @@ export const WEBHOOK_TOPICS = [
   'order.updated',
   'product.created',
   'product.updated',
+  'product.deleted',
   'inventory.updated',
   'customer.created',
   'customer.updated',
@@ -32,6 +33,7 @@ export const WEBHOOK_TOPIC_DESCRIPTIONS: Record<WebhookTopic, string> = {
   'order.updated': "An order's custom fields changed",
   'product.created': 'A product was created',
   'product.updated': 'A product changed (stock changes from checkout do not count, see inventory.updated)',
+  'product.deleted': 'A product was deleted. Remove your copy: the payload names it (id, slug and title)',
   'inventory.updated':
     "A tracked variant's stock changed (checkout, cancel with restock, or a stock edit in the admin or API)",
   'customer.created': 'A customer was created',

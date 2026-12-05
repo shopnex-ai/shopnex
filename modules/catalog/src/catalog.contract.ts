@@ -133,6 +133,9 @@ const optionOutput = z.object({
   optionValues: z.array(z.object({ id: z.uuid(), name: z.string(), firstSelectableVariantId: z.uuid().nullable() })),
 })
 
+// product.deleted: names the product so a receiver can find and remove its own copy (the product itself is gone)
+export const productDeletedOutput = z.object({ id: z.uuid(), slug: z.string(), title: z.string() })
+
 export const productOutput = createSelectSchema(products, {
   status: z.enum(PRODUCT_STATUSES),
   customFields: customFieldValues,
