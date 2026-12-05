@@ -31,6 +31,17 @@ const spec = await generator.generate(router, {
 })
 
 await mkdir('public', { recursive: true })
+// A step's id defaults to a new uuid when the schema is read: showing the one made now would be wrong, and it would change on every run
+const dropGeneratedIds = (node: unknown): void => {
+  if (Array.isArray(node)) return node.forEach(dropGeneratedIds)
+  if (!node || typeof node !== 'object') return
+  const object = node as Record<string, unknown>
+  const id = object.id as Record<string, unknown> | undefined
+  if (typeof id?.default === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id.default)) delete id.default
+  Object.values(object).forEach(dropGeneratedIds)
+}
+dropGeneratedIds(spec)
+
 await writeFile('public/openapi.json', JSON.stringify(spec))
 console.log(`Wrote public/openapi.json (${Object.keys(spec.paths ?? {}).length} paths)`)
 

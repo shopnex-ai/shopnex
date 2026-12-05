@@ -10110,29 +10110,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            /** @default 8e126a2a-5a32-4428-ac53-628336e14a6b */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 5e66af0d-f6d0-4418-a0ea-cbc5e09e6e0d */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 83d194d6-1207-422f-ba7a-a7628ed549f9 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default 60230801-f380-48df-a06b-68a8df6538ac */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10140,8 +10136,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            /** @default d67c01fb-57b2-46fe-87b2-cdbaf4d68c64 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10151,29 +10146,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                /** @default 627251a5-4205-432d-9262-347a002f9600 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default cc941db8-21ba-49a0-a88d-f8f3cb6ac270 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 7566de1e-e900-42ff-bb59-40d20d6b9f29 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default 0f5e3cc3-3b33-40c9-8e9b-5d669599946c */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10182,29 +10173,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                /** @default 6b6f557b-03de-4ec9-9966-3098060bb2fb */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 55b930ef-b8fb-49df-8007-7b2769219f33 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 125ee4a1-7a80-4713-af28-04c25ff93667 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default f732f276-c8a2-4152-8c9c-56fa8b88b2e3 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10242,13 +10229,11 @@ export interface operations {
                         value?: string | number | boolean;
                     }[];
                     steps: ({
-                        /** @default 157bfcfa-5a02-4282-bd51-777b120bfee2 */
                         id?: string;
                         /** @constant */
                         type: "wait";
                         minutes: number;
                     } | {
-                        /** @default de7af83e-a0f3-4a48-b12f-9b6f3f61db18 */
                         id?: string;
                         /** @constant */
                         type: "send_email";
@@ -10256,14 +10241,12 @@ export interface operations {
                         templateId: string;
                         to: string;
                     } | {
-                        /** @default 8b752157-ae5a-4794-8191-c97f9318fe91 */
                         id?: string;
                         /** @constant */
                         type: "http_request";
                         /** Format: uri */
                         url: string;
                     } | {
-                        /** @default 4db8e270-be3d-4a14-b75c-53b566811f33 */
                         id?: string;
                         /** @constant */
                         type: "set_field";
@@ -10272,7 +10255,6 @@ export interface operations {
                         key: string;
                         value: string | number | boolean;
                     } | {
-                        /** @default 5a98f544-c076-4e74-aefb-a27df4569447 */
                         id?: string;
                         /** @constant */
                         type: "branch";
@@ -10283,13 +10265,11 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         then: ({
-                            /** @default c4b5432b-029d-4813-bf24-fcb2c317cd1b */
                             id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default bf2d39e2-8bf2-45ab-8027-9ce6a56cbaa7 */
                             id?: string;
                             /** @constant */
                             type: "send_email";
@@ -10297,14 +10277,12 @@ export interface operations {
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default aac5bd33-6c38-478d-a1ef-61bbc91957da */
                             id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default 11497fa9-2188-4b9c-b530-b4770e2a34ba */
                             id?: string;
                             /** @constant */
                             type: "set_field";
@@ -10314,13 +10292,11 @@ export interface operations {
                             value: string | number | boolean;
                         })[];
                         else: ({
-                            /** @default fed54164-4992-4537-842b-2cd23bc57823 */
                             id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 342718de-fcd2-4fe6-a93e-ed4bd8b425b3 */
                             id?: string;
                             /** @constant */
                             type: "send_email";
@@ -10328,14 +10304,12 @@ export interface operations {
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 4e38ae2a-2275-4147-943e-d23c2162d986 */
                             id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default 53383614-60b5-4380-a690-6e9edd621a4f */
                             id?: string;
                             /** @constant */
                             type: "set_field";
@@ -10371,29 +10345,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            /** @default 5d23ae42-da16-48c6-9803-a8c7081ea594 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 41fa6f48-7085-40eb-af82-08843e89b94a */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 1b3575ce-2e07-4b09-956b-43bd26d8b971 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default 3c7cfeed-0a5d-48e3-bad4-0665f567f736 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10401,8 +10371,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            /** @default 93d2abf6-2667-4dad-abfd-2e00e8de352e */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10412,29 +10381,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                /** @default f9640557-eded-4044-8754-f3f97b9ab1dd */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 0040057c-81e7-4029-a166-1d89e31851b0 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 28453ad8-6ee5-4eca-bfa5-3b294ea3e7a6 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default 901906e1-6a20-47f9-9f51-8782fcc77454 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10443,29 +10408,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                /** @default b41628bb-c1c8-4152-a239-7f24507a019b */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 89f9a87f-9075-40db-a15f-7e0ce9ba237d */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 8ba96ec8-e6d4-462b-9208-87c2176fb5d6 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default ecc44158-5658-40c4-8875-7b3b171d0659 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10515,29 +10476,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            /** @default 18f84124-9d66-4747-aa6b-b3300f6ac270 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 371f3f70-474b-411d-a49b-86e45e2f13bb */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 1d716bec-7065-40ef-b7f8-9cba1530f531 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default 9994c0e0-342f-4717-b612-07163c84a276 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10545,8 +10502,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            /** @default 1840b2a7-a4c3-4366-ae86-1edc37f8df12 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10556,29 +10512,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                /** @default 34e97b26-b40d-4df1-9c24-766a98a685ec */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default d2eb40ec-9bd3-482b-97bf-4f39c47b47b2 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 2b5c48e2-8695-450f-919f-09555306a80d */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default 2d6cbc31-e59d-4137-8a62-ab142cd20ad6 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10587,29 +10539,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                /** @default 7017faa3-5094-4ca4-9d26-0c919a1e3184 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 6a0c851a-7922-435d-b1bd-021f7622d0ad */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default b16fe42b-9d6b-4242-b903-c77d9b85f6f7 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default 166a11f3-4fbc-4c3d-abc3-f178cb57443e */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10659,29 +10607,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            /** @default d03bd2d9-a4e4-41c7-95e4-e043deaf3709 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default df1f5277-aad7-4791-a4f1-0c8f5b8a15f9 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default f5e3294f-319f-4b9f-b0df-5289fdaafa30 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default c1af303f-ac9c-4c0a-b8ba-f8d4fb003ae3 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10689,8 +10633,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            /** @default 483f143d-eddd-482d-b74a-1bd63995fc2b */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10700,29 +10643,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                /** @default 9e6ac05d-3835-4c67-ac1c-55c773e2da18 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 0c6eeba8-1984-46be-ad11-e0b2e06ab186 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 0af0116d-820c-49a4-be87-e58a129971f5 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default afb835ca-d2fb-4148-b60a-654949a35ecc */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10731,29 +10670,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                /** @default 92b8c68f-08db-4968-8544-fe5f3a764740 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 2a365191-0810-4d27-9168-b0e5bf808732 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default be01a826-c9c4-44da-9af8-978f5b1f4bd5 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default eaac19bb-cc65-4dac-8e1d-99012fe074ea */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10793,13 +10728,11 @@ export interface operations {
                         value?: string | number | boolean;
                     }[];
                     steps?: ({
-                        /** @default 728be506-25ba-4735-8d14-fc9a72d5a60a */
                         id?: string;
                         /** @constant */
                         type: "wait";
                         minutes: number;
                     } | {
-                        /** @default 4e653b5b-cb1e-493e-b7b4-894d72f2ce39 */
                         id?: string;
                         /** @constant */
                         type: "send_email";
@@ -10807,14 +10740,12 @@ export interface operations {
                         templateId: string;
                         to: string;
                     } | {
-                        /** @default b217e12b-44b8-45da-8051-221a4215f00c */
                         id?: string;
                         /** @constant */
                         type: "http_request";
                         /** Format: uri */
                         url: string;
                     } | {
-                        /** @default a76ec5b9-e67e-4873-8121-c1e89add67ec */
                         id?: string;
                         /** @constant */
                         type: "set_field";
@@ -10823,7 +10754,6 @@ export interface operations {
                         key: string;
                         value: string | number | boolean;
                     } | {
-                        /** @default ea62ad8c-fda1-45b9-9c90-0ec4d9a999ed */
                         id?: string;
                         /** @constant */
                         type: "branch";
@@ -10834,13 +10764,11 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         then: ({
-                            /** @default a3a0752f-c8c2-4707-96c8-4b289b747a65 */
                             id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 39a99f09-be3b-41bd-a8a1-4415c890196b */
                             id?: string;
                             /** @constant */
                             type: "send_email";
@@ -10848,14 +10776,12 @@ export interface operations {
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 57ad2031-c34a-48de-bf1b-e3fc1b19f29e */
                             id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default ce4242cd-f566-43be-b011-beddd44b3b7b */
                             id?: string;
                             /** @constant */
                             type: "set_field";
@@ -10865,13 +10791,11 @@ export interface operations {
                             value: string | number | boolean;
                         })[];
                         else: ({
-                            /** @default bd7e736d-8dac-4654-852c-5eef267aa019 */
                             id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default 4927bae4-97e7-4ebf-9e70-e99184b7f786 */
                             id?: string;
                             /** @constant */
                             type: "send_email";
@@ -10879,14 +10803,12 @@ export interface operations {
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default ddc6676d-c105-4cd2-9cc2-5ff4143cbd23 */
                             id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default d88fe6d9-23cd-46d1-bd45-ccb553cdaf87 */
                             id?: string;
                             /** @constant */
                             type: "set_field";
@@ -10922,29 +10844,25 @@ export interface operations {
                             value?: string | number | boolean;
                         }[];
                         steps: ({
-                            /** @default 57026008-76dc-4f75-a247-83534bbb22cb */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "wait";
                             minutes: number;
                         } | {
-                            /** @default ac0e89d8-c88e-4b2f-a7f4-904552855ab5 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "send_email";
                             /** Format: uuid */
                             templateId: string;
                             to: string;
                         } | {
-                            /** @default 07c8be67-d7aa-4457-8ad8-8f203113d6a6 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "http_request";
                             /** Format: uri */
                             url: string;
                         } | {
-                            /** @default e31cd4d5-596a-4100-834e-a140f9e5d9f4 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "set_field";
                             /** @enum {string} */
@@ -10952,8 +10870,7 @@ export interface operations {
                             key: string;
                             value: string | number | boolean;
                         } | {
-                            /** @default 9846b093-c976-4bdd-842b-b53f3dd598b9 */
-                            id: string;
+                            id?: string;
                             /** @constant */
                             type: "branch";
                             conditions: {
@@ -10963,29 +10880,25 @@ export interface operations {
                                 value?: string | number | boolean;
                             }[];
                             then: ({
-                                /** @default 94bd53a3-b1ac-4200-8ecf-74883e9f7ca5 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 22607c72-83a1-4ba9-9223-f914dc3d946b */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default a6b55999-b545-4e22-97ff-c18aa4c555c8 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default 7b61c7b6-13dc-4e80-88d6-e5b5c95f0876 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
@@ -10994,29 +10907,25 @@ export interface operations {
                                 value: string | number | boolean;
                             })[];
                             else: ({
-                                /** @default 91bc8e36-2e9a-4347-8fe0-f211d6e72297 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "wait";
                                 minutes: number;
                             } | {
-                                /** @default 4c4332df-dd00-422c-9013-ec0f2f0d5204 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "send_email";
                                 /** Format: uuid */
                                 templateId: string;
                                 to: string;
                             } | {
-                                /** @default 1f0bba76-d7b8-47db-8651-88a0a1aa2df2 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "http_request";
                                 /** Format: uri */
                                 url: string;
                             } | {
-                                /** @default e86c95bf-8fda-45de-8e17-7f0bcdfbd473 */
-                                id: string;
+                                id?: string;
                                 /** @constant */
                                 type: "set_field";
                                 /** @enum {string} */
