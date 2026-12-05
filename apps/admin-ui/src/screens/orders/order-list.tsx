@@ -1,10 +1,11 @@
-'use client'
-
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { PlusIcon, ShoppingCartIcon } from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
 import { useListParams } from '@/components/admin/list-params'
 import { FinancialStatusBadge, FulfillmentStatusBadge } from '@/components/admin/order-status'
+import { EmptyState } from '@/components/admin/empty-state'
 import { PageHeader } from '@/components/admin/page-header'
 import { SearchInput } from '@/components/admin/search-input'
 import { Badge } from '@/components/ui/badge'
@@ -12,7 +13,6 @@ import { Button } from '@/components/ui/button'
 import { formatDate, orderName } from '@/lib/format'
 import { formatMoney } from '@/lib/money'
 import { client, orpc, type Inputs, type Outputs } from '@/lib/orpc'
-import { DeleteSelectedButton } from '@/components/admin/delete-selected-button'
 import { ExportOrdersDialog } from './export-orders'
 import { ImportOrdersDialog } from './import-orders'
 
@@ -80,7 +80,6 @@ const VIEWS: { key: string; label: string; filters: ListFilters; empty: string }
 ]
 
 export function OrderList() {
-  const queryClient = useQueryClient()
   const { page, pageSize, search, range, setPage, setSearch, filter, setFilter } = useListParams()
   const channels = useQuery(orpc.admin.channels.list.queryOptions())
   const columns = useMemo(() => columnsFor(channels.data), [channels.data])
@@ -99,6 +98,9 @@ export function OrderList() {
           <div className="flex items-center gap-2">
             <ImportOrdersDialog />
             <ExportOrdersDialog />
+            <Button render={<Link to="/admin/orders/new" />}>
+              <PlusIcon /> Create order
+            </Button>
           </div>
         }
       />
@@ -117,6 +119,7 @@ export function OrderList() {
       </div>
       <SearchInput value={search} onSearch={setSearch} placeholder="Search by order number, email or customer" />
       <DataTable
+        countKey={search || view.key ? undefined : 'orders'}
         columns={columns}
         data={data?.items}
         getRowId={(o) => o.id}
@@ -124,18 +127,19 @@ export function OrderList() {
         isPending={isPending}
         error={error}
         empty={search ? `No orders match “${search}”.` : view.empty}
+        blank={
+          search || view.key ? undefined : (
+            <EmptyState icon={ShoppingCartIcon} title="Your orders will show up here">
+              When a customer checks out, the order appears in this list.
+            </EmptyState>
+          )
+        }
         pagination={{ page, pageSize, total: data?.total, onPageChange: setPage }}
-        selectionActions={(ids, clearSelection) => (
-          <DeleteSelectedButton
-            ids={ids}
-            entity={ids.length === 1 ? 'order' : 'orders'}
-            remove={(selected) => client.admin.orders.deleteMany({ ids: selected })}
-            onDeleted={async () => {
-              clearSelection()
-              await queryClient.invalidateQueries({ queryKey: orpc.admin.orders.key() })
-            }}
-          />
-        )}
+        bulkDelete={{
+          entity: 'order',
+          remove: (ids) => client.admin.orders.deleteMany({ ids }),
+          invalidate: orpc.admin.orders.key(),
+        }}
       />
     </div>
   )

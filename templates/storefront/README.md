@@ -32,7 +32,8 @@ src/
 scripts/     themes.mjs builds themes' CSS and scripts; dev.mjs runs it in watch mode beside astro dev
 themes/
   index.json           the included themes; the first is the default
-  storeplate/          the default theme; its cart is a React island
+  ks-bootshop/         the default theme: Bootstrap 5, a cart drawer; plain scripts
+  storeplate/          its cart is a React island
   maison/              a printed, editorial theme (serif type, hairline rules); plain scripts, no islands
   shopco/              a bold fashion store (wide uppercase type, pill buttons, rounded cards); plain scripts
   hydrogen/            a quiet store in Shopify Hydrogen's style (system type, 4:5 photos, sticky gallery); plain scripts
@@ -63,6 +64,9 @@ Names follow Shopify's Liquid, so Shopify theme developers feel at home (`src/co
 - Everywhere: `shop`, `settings` (the theme's), `collections` (by handle too, and `collections.all`),
   `linklists['main-menu'].links`, `request` (`path`, `page_type`, `design_mode` in the editor), `template`,
   `page_title`, `page_description`, `page_image`. A template can `{% assign page_title = … %}` for the layout.
+- `shop` has `name`, `handle`, `currency` and `language`, the storefront's language as a BCP 47 tag (`en`, `fr`,
+  `pt-BR`). Layouts set `<html lang="{{ shop.language }}">`, and `| money` writes a price the way that language writes
+  it (1,234.50 in English, 1 234,50 in French). In scripts, `formatMoney` follows the page's `lang`.
 - `product` (and `recommendations.products`), `collection` (with `sort_options`, `filters`, `active_filters`,
   `clear_filters_url` and `paginate` on catalog pages; `search` (`performed`, `terms`) on `/search`), `page`, in their templates. `section` (`id`, `type`, `settings`) in sections; `{% sections 'home' %}`
   renders a page's sections in the merchant's order.

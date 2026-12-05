@@ -18,9 +18,12 @@ import { join, resolve } from 'node:path'
 import { Context, type Liquid } from 'liquidjs'
 import {
   ORPCError,
+  THEME_BLOCK_ATTRIBUTE,
+  THEME_STATIC_PAGE,
   THEME_PREVIEW_PARAM,
   ThemeDefinition,
   defaultDocument,
+  resolveDocument,
   resolveSettings,
   type Collection,
   type Page,
@@ -29,8 +32,9 @@ import {
   type ThemeDocument,
   type ThemeSection,
   type ThemeSettings,
+  resolveBlocks,
 } from '@shopnex/storefront-sdk'
-import { catalogHref, sortOptions, type CatalogFilters } from './catalog'
+import { catalogHref, labelText, sayFilters, sortOptions, type CatalogFilters } from './catalog'
 import {
   CollectionDrop,
   Lazy,
@@ -43,12 +47,19 @@ import {
   settingsObject,
   shopObject,
 } from './drops'
-import { RENDER, createLiquid, type RenderData } from './liquid'
+import { RENDER, assetPath, createLiquid, type RenderData, type SectionObject } from './liquid'
+import { consentScriptUrl } from './consent-script'
 import { previewScriptUrl } from './preview-script'
 import { seoTags } from './seo'
-import { browserBaseUrl, browserConfig, shopnex } from './shopnex'
+import { appHeaderTags } from './app-scripts'
+import { localizationObject } from './localization'
+import { messagesFor, scriptMessages, translateKey } from './locales'
+import type { Messages } from '@shopnex/storefront-sdk/i18n'
+import { browserBaseUrl, browserConfig, requestContext, shopnex } from './shopnex'
 
 const dev = import.meta.env.DEV
+
+const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export const THEMES_DIR = resolve(process.env.SHOPNEX_THEMES_DIR ?? 'themes')
 
@@ -69,6 +80,10 @@ function readTheme(id: string): Theme {
   const parsed = ThemeDefinition.safeParse(JSON.parse(readFileSync(file, 'utf8')))
   if (!parsed.success) throw new Error(`[theme] ${file} is not a valid theme definition: ${parsed.error.message}`)
   const definition = parsed.data
+  // assets/screenshot.jpg is the theme's picture in the admin, unless theme.json points elsewhere
+  if (!definition.screenshot && existsSync(join(dir, 'assets/screenshot.jpg'))) {
+    definition.screenshot = assetPath(id, 'screenshot.jpg')
+  }
   if (definition.id !== id) throw new Error(`[theme] ${file}: the id is "${definition.id}", the folder "${id}"`)
   const missing = [
     'layout/theme',
@@ -123,7 +138,7 @@ export interface LoadedTheme {
   settings: ThemeSettings
   /** True inside the editor's preview: the draft is shown and the page listens to the editor */
   preview: boolean
-  /** A page's visible sections, known types only, settings resolved */
+  /** A page's visible sections, known types only, settings resolved; each with its visible blocks, resolved too */
   sections(page: string): ThemeSection[]
 }
 
@@ -152,7 +167,8 @@ export async function loadTheme(url: URL): Promise<LoadedTheme> {
   const theme = found ?? all[0]!
   const { definition } = theme
   const defaults = defaultDocument(definition)
-  const document = (found && current.document) || defaults
+  // What the theme owns (its global sections) is completed, so a document saved before the footer was editable still has one
+  const document = resolveDocument(definition, (found && current.document) || defaults)
   let liquid = theme.liquid
   if (found && current.files) {
     try {
@@ -173,7 +189,8 @@ export async function loadTheme(url: URL): Promise<LoadedTheme> {
       return sections.flatMap((s) => {
         const section = definition.sections[s.type]
         if (!section || s.disabled) return []
-        return [{ ...s, settings: resolveSettings(section.settings, s.settings) }]
+        const blocks = resolveBlocks(section, s.blocks).filter((b) => !b.disabled)
+        return [{ ...s, settings: resolveSettings(section.settings, s.settings), blocks }]
       })
     },
   }
@@ -205,19 +222,25 @@ export type ThemePage =
 
 type PageMeta = { title: string | null; description: string | null; image: string | null }
 
-function templateObjects(page: ThemePage, url: URL, loader: Loader): [Record<string, unknown>, PageMeta] {
+function templateObjects(
+  page: ThemePage,
+  url: URL,
+  loader: Loader,
+  say: Parameters<typeof labelText>[1],
+): [Record<string, unknown>, PageMeta] {
   switch (page.template) {
     case 'collection': {
       const { collection } = page
       const paged = url.searchParams.has('after')
+      const filters = sayFilters(page.filters, say)
       const drop = new CollectionDrop(collection, loader, {
         products: page.products,
-        filters: page.filters.groups,
-        active_filters: page.filters.active,
+        filters: filters.groups,
+        active_filters: filters.active,
         clear_filters_url: page.filters.clearUrl,
         sort_by: page.sort ?? '',
         sort_options: sortOptions.map((o) => ({
-          name: o.title,
+          name: labelText(o.title, say),
           value: o.slug ?? '',
           url: catalogHref(url, { sort: o.slug, after: null }),
           selected: o.slug === page.sort,
@@ -296,10 +319,16 @@ function templateObjects(page: ThemePage, url: URL, loader: Loader): [Record<str
 const adminOrigin = new URL(browserConfig.baseUrl).origin
 
 /**
- * What the storefront adds to every page's head: Storefront API settings for theme scripts, the preview, and
- * the page's SEO tags (core/seo)
+ * What the storefront adds to every page's head: Storefront API settings for theme scripts, the preview, the consent
+ * runtime and the page's SEO tags (core/seo)
  */
-function contentForHeader(preview: boolean, seo: string[] = []) {
+function contentForHeader(
+  preview: boolean,
+  seo: string[] = [],
+  cookieBanner = false,
+  apps: string[] = [],
+  messages: Messages = {},
+) {
   const attr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   return [
     `<meta name="shopnex-url" content="${attr(browserBaseUrl())}">`,
@@ -307,7 +336,16 @@ function contentForHeader(preview: boolean, seo: string[] = []) {
     // In the theme editor's preview iframe: reload after a save, highlight the picked section
     preview && `<meta name="shopnex-admin-origin" content="${attr(adminOrigin)}">`,
     preview && `<script type="module" src="${previewScriptUrl()}"></script>`,
+    // Holds back scripts marked data-consent until the visitor agrees; with the banner off it lets them run. Not in the
+    // editor's preview, where a banner would be in the way of the page being edited
+    !preview && `<meta name="shopnex-consent" content="${cookieBanner ? 'banner' : 'off'}">`,
+    !preview && `<script type="module" src="${consentScriptUrl()}"></script>`,
+    // The theme's text its scripts show (the cart drawer…), in the visitor's language; read there with `t` from @shopnex/storefront-sdk/i18n
+    Object.keys(messages).length > 0 &&
+      `<script type="application/json" id="shopnex-i18n">${JSON.stringify(messages).replace(/[<>&]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`,
     ...seo,
+    // The scripts of installed apps (a reviews widget…) and the page they are on (core/app-scripts)
+    ...apps,
   ]
     .filter(Boolean)
     .join('\n')
@@ -354,34 +392,82 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
   const { theme, liquid } = loaded
   const loader = new Loader(url)
   const shop = await loader.shop()
-  const [objects, meta] = templateObjects(page, url, loader)
+  const localization = localizationObject(
+    {
+      shipTo: shop?.shipToCountries ?? [],
+      country: requestContext.getStore()?.country,
+      shopLanguage: shop?.languageCode ?? 'en',
+      languages: shop?.languages ?? [],
+      language: requestContext.getStore()?.language,
+    },
+    shop?.currencyCode ?? null,
+  )
+  // The words core writes for a listing (sort, filters) in the theme's text, English where a theme has none
+  const language = localization.language.iso_code
+  const messages = messagesFor(theme.dir, language)
+  const say = (key: string, vars?: Record<string, string>) =>
+    key in messages ? translateKey(theme.dir, language, key, vars) : undefined
+  const [objects, meta] = templateObjects(page, url, loader, say)
   // The homepage's title and description are the shop's (Settings → General)
   if (page.template === 'index' && shop) Object.assign(meta, shop.seo)
 
+  const objectOf = (s: ThemeSection): SectionObject => {
+    const definition = theme.definition.sections[s.type]!
+    const blocks = (s.blocks ?? []).map((b) => ({
+      id: b.id,
+      type: b.type,
+      settings: settingsObject(definition.blocks[b.type]!.settings, b.settings, loader),
+      // What Shopify themes print on a block's element so the editor finds it: {{ block.shopify_attributes }}
+      shopify_attributes: new SafeHtml(`${THEME_BLOCK_ATTRIBUTE}="${escapeAttribute(b.id)}"`),
+    }))
+    return {
+      id: s.id,
+      type: s.type,
+      settings: settingsObject(definition.settings, s.settings, loader),
+      blocks,
+      block_order: blocks.map((b) => b.id),
+    }
+  }
   const renderData: RenderData = {
-    sections: (pageId) =>
-      loaded.sections(pageId).map((s) => ({
-        id: s.id,
-        type: s.type,
-        settings: settingsObject(theme.definition.sections[s.type]!.settings, s.settings, loader),
-      })),
+    sections: (pageId) => loaded.sections(pageId).map(objectOf),
+    section(name) {
+      // Global sections live on the page "static" (the editor lists it as such): the one with this id, else the first of
+      // this type (a section the merchant added in the editor has an id of its own). One the merchant has not touched, or
+      // that the theme's static page does not list, shows with its defaults
+      const global = loaded.sections(THEME_STATIC_PAGE)
+      const found = global.find((s) => s.id === name) ?? global.find((s) => s.type === name)
+      if (found) return objectOf(found)
+      const definition = theme.definition.sections[name]
+      if (!definition) return null
+      return objectOf({ id: name, type: name, settings: resolveSettings(definition.settings), blocks: [] })
+    },
   }
   const globals = {
     shop: shopObject(shop),
+    localization,
     settings: settingsObject(theme.definition.settings, loaded.settings, loader),
     collections: collectionsObject(loader),
     linklists: new LinklistsDrop(loader),
     // Where the storefront's own pages live, for links in themes ({{ routes.account_url }})
+    // With customer accounts off these are empty, and themes show no Account link
     routes: {
       root_url: '/',
-      account_url: '/account',
-      account_login_url: '/account/login',
-      account_logout_url: '/account/logout',
+      account_url: shop?.customerAccounts === false ? '' : '/account',
+      account_login_url: shop?.customerAccounts === false ? '' : '/account/login',
+      account_logout_url: shop?.customerAccounts === false ? '' : '/account/logout',
     },
     request: { path: url.pathname, origin: url.origin, page_type: page.template, design_mode: loaded.preview },
     template: { name: page.template },
     theme: { id: theme.id, name: theme.definition.name, version: theme.definition.version ?? null },
-    content_for_header: new SafeHtml(contentForHeader(loaded.preview, seoTags(page, url, shop, loaded.preview))),
+    content_for_header: new SafeHtml(
+      contentForHeader(
+        loaded.preview,
+        seoTags(page, url, shop, loaded.preview),
+        Boolean(shop?.cookieBanner),
+        appHeaderTags(page, shop?.scripts ?? [], loaded.preview),
+        scriptMessages(theme.dir, localization.language.iso_code),
+      ),
+    ),
     [RENDER]: renderData,
   }
 
@@ -396,6 +482,9 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
     status: page.template === '404' ? 404 : page.template === 'account' ? (page.status ?? 200) : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
+      // Imported products point at the old store's images, and many stores refuse a request that comes with another
+      // site's address as Referer (hotlink protection). Our own pages keep it; other sites get none.
+      'referrer-policy': 'same-origin',
       // Someone's own orders: never stored by a shared cache
       ...(page.template === 'account' && { 'cache-control': 'private, no-store' }),
     },

@@ -14,6 +14,7 @@
 // its key and gets 1-hour Admin API tokens on demand (token exchange / client credentials), cached in memory.
 // Per-shop settings live in the shop's ShopNex (`data`).
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
@@ -49,7 +50,6 @@ import {
   type AdminClient,
   type AppData,
 } from './admin'
-import { clientScript } from './client'
 
 export { ShopnexError, type AdminClient, type AppData } from './admin'
 export type { PaymentSessionRequest, RefundSessionRequest } from '@shopnex/marketplace-sdk/payments'
@@ -74,7 +74,7 @@ export type ShopnexAppOptions = {
    * ShopNex instance). Default: SHOPNEX_MARKETPLACE_URL; unset, any instance that installed the app is served.
    */
   marketplaceUrl?: string
-  /** Where the app keeps a shop's data. Default: the shop's storage in ShopNex; see `openLocalStore` for SQLite */
+  /** Where the app keeps a shop's data. Default: the shop's storage in ShopNex. Pass your own to keep it elsewhere */
   data?: (instance: string, shopId: string) => AppData
   /** Instances allowed over plain http (default: localhost only) */
   allowHttp?: JwksResolverOptions['allowHttp']
@@ -90,6 +90,11 @@ export type ShopnexAppOptions = {
    * repeat, so keep it idempotent; an app that misses it should still set up when first opened.
    */
   onInstalled?: (shop: ShopContext, request: AppInstalledRequest) => Promise<void> | void
+  /**
+   * The app's icon as SVG markup, served at /icon.svg (where ShopNex looks for it). Keep it in a file and read it:
+   * `icon: readFileSync(new URL('./icon.svg', import.meta.url), 'utf8')` (scripts/bundle-app.mjs inlines that read)
+   */
+  icon?: string
   /** The app's own public URL. Bundled apps announce it in /.well-known/shopnex-app.json so ShopNex needs no setting */
   appUrl?: string
 }
@@ -135,6 +140,15 @@ export type ShopContext = {
       ready: boolean
     }): Promise<{ id: string; name: string; active: boolean; ready: boolean }>
   }
+  /** Apps that add a script to the shop's online store (a widget, a chat button…) */
+  storefront: {
+    /**
+     * Sets the scripts the online store loads on every page for this shop: the whole list, each URL on the app's own
+     * origin (scope write_storefront; not for marketplace apps yet). An empty list removes them. Safe to repeat.
+     * Query parameters are kept, so the app can put what the script needs (the instance, the shop) in its URL.
+     */
+    configure(options: { scripts: string[] }): Promise<void>
+  }
 }
 
 export type Shop = { id: string; name: string; currency: string; [key: string]: unknown }
@@ -150,6 +164,17 @@ type Token = { accessToken: string; expiresAt: number; installationId: string }
 
 const env = (name: string) => (typeof process !== 'undefined' ? process.env[name] : undefined)
 const BEARER = /^Bearer\s+(\S+)$/i
+
+/**
+ * The script the UI components load (client.ts) is TypeScript, served as plain JS: esbuild compiles it once when the app
+ * starts. A bundle made by scripts/bundle-app.mjs holds the compiled text instead (it replaces the whole call), so a deployed
+ * app has no esbuild. esbuild is required here, not imported, so that bundling does not pull it in.
+ */
+const toBrowserJs = (source: string) =>
+  (createRequire(import.meta.url)('esbuild') as typeof import('esbuild')).transformSync(source, {
+    loader: 'ts',
+    target: 'es2022',
+  }).code
 
 export function createShopnexApp(options: ShopnexAppOptions = {}) {
   const clientId = options.clientId ?? env('SHOPNEX_CLIENT_ID')
@@ -262,6 +287,9 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
       },
       shipping: {
         configure: (service) => admin.api.post('/carrier-services/configure', { body: service }),
+      },
+      storefront: {
+        configure: async ({ scripts }) => void (await admin.api.put('/storefront-scripts', { body: { scripts } })),
       },
     }
   }
@@ -380,6 +408,7 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
   }
 
   const appBridgeJs = readFileSync(fileURLToPath(import.meta.resolve('@shopnex/app-bridge')), 'utf8')
+  const clientJs = toBrowserJs(readFileSync(new URL('./client.ts', import.meta.url), 'utf8'))
 
   /** Serves the browser side of the UI components (and the app bridge) under /shopnex/ */
   const routes = new Hono()
@@ -387,8 +416,20 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
     c.body(appBridgeJs, 200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=300' }),
   )
   routes.get('/shopnex/app.js', (c) =>
-    c.body(clientScript, 200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=300' }),
+    c.body(clientJs, 200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=300' }),
   )
+  if (options.icon) {
+    const icon = options.icon
+    // The CSP keeps a script in the SVG from running if someone opens the URL itself; <img> never runs it
+    routes.get('/icon.svg', (c) =>
+      c.body(icon, 200, {
+        'content-type': 'image/svg+xml',
+        'cache-control': 'max-age=86400',
+        'content-security-policy': "default-src 'none'; sandbox",
+        'x-content-type-options': 'nosniff',
+      }),
+    )
+  }
   if (options.onInstalled) {
     routes.post(APP_INSTALLED_PATH, async (c) => {
       const body = await c.req.text()
@@ -418,3 +459,6 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
 }
 
 export type ShopnexApp = ReturnType<typeof createShopnexApp>
+
+// The logger the apps use (levels, LOG_FORMAT=json, redaction): `createLogger('my-app')`
+export { createLogger, type Logger } from '@shopnex/log'

@@ -1,18 +1,17 @@
-'use client'
-
 // Settings → Storage: where uploaded images go. The server's disk by default, or any S3-compatible bucket;
 // presets only prefill the form with each provider's endpoint and URL formats.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { CheckIcon, CloudIcon, HardDriveIcon, ServerIcon, XIcon } from 'lucide-react'
+import { siBackblaze, siCloudflare, siDigitalocean, siMinio } from 'simple-icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { s3Input } from '@shopnex/api/schemas'
+import { s3Input } from '@shopnex/files/contract'
 import { CheckboxField, FormError, TextField, setServerError, useZodForm } from '@/components/admin/form'
+import { ProviderPicker, type ProviderIcon } from '@/components/admin/provider-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
 
@@ -32,6 +31,9 @@ type PresetInfo = {
   publicUrlPlaceholder: string
   forcePathStyle: boolean
   publicAcl: boolean
+  /** Fields the provider decides: shown, but not editable. The endpoint is locked when it has a template. */
+  locked: ('region' | 'forcePathStyle' | 'publicAcl')[]
+  icon: ProviderIcon
   help: string
 }
 
@@ -45,6 +47,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-bucket.s3.us-east-1.amazonaws.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: CloudIcon,
     help: 'Allow public reads with a bucket policy, or put CloudFront in front and use its URL as the public URL.',
   },
   r2: {
@@ -56,6 +60,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://pub-xxxx.r2.dev or https://files.yourshop.com',
     forcePathStyle: true,
     publicAcl: false,
+    locked: ['region', 'forcePathStyle', 'publicAcl'],
+    icon: siCloudflare,
     help: 'Create an R2 API token with Object Read & Write. Turn on public access (r2.dev or a custom domain) and use that address as the public URL.',
   },
   spaces: {
@@ -67,6 +73,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-space.nyc3.digitaloceanspaces.com (or its CDN URL)',
     forcePathStyle: false,
     publicAcl: true,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siDigitalocean,
     help: 'Create a Spaces access key. With the CDN on, use the CDN endpoint as the public URL.',
   },
   b2: {
@@ -78,6 +86,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://my-bucket.s3.us-west-004.backblazeb2.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siBackblaze,
     help: 'Make the bucket Public, and create an application key for it. The region is in the bucket’s endpoint.',
   },
   minio: {
@@ -89,6 +99,8 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://minio.example.com/my-bucket',
     forcePathStyle: true,
     publicAcl: false,
+    locked: ['forcePathStyle', 'publicAcl'],
+    icon: siMinio,
     help: 'Allow anonymous downloads on the bucket (mc anonymous set download). The public URL is usually {endpoint}/{bucket}.',
   },
   other: {
@@ -100,11 +112,16 @@ const presets: Record<Preset, PresetInfo> = {
     publicUrlPlaceholder: 'https://files.example.com',
     forcePathStyle: false,
     publicAcl: false,
+    locked: [],
+    icon: ServerIcon,
     help: 'Any service with an S3-compatible API: Wasabi, Hetzner, Scaleway, Supabase Storage, Google Cloud Storage (HMAC keys)…',
   },
 }
 
-const presetOptions = Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label }))
+const providerOptions: { value: 'local' | Preset; label: string; icon: ProviderIcon }[] = [
+  { value: 'local', label: 'This server’s disk', icon: HardDriveIcon },
+  ...Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label, icon: p.icon })),
+]
 
 const fill = (template: string, values: { region: string; bucket: string }) =>
   template.replace('{region}', values.region).replace('{bucket}', values.bucket)
@@ -162,6 +179,13 @@ function StorageForm({ settings }: { settings: Settings }) {
   const test = useMutation(orpc.admin.storage.test.mutationOptions())
 
   const preset = presets[form.watch('preset')]
+  const locked = (field: PresetInfo['locked'][number]) => preset.locked.includes(field)
+  // A templated endpoint follows the region and is locked, unless the saved one was changed by hand
+  const endpointOf = (region: string) => (preset.endpoint ? fill(preset.endpoint, { region, bucket: '' }) : null)
+  const endpointLocked = form.watch('endpoint') === endpointOf(form.watch('region'))
+  const changeRegion = (region: string) => {
+    if (endpointLocked) form.setValue('endpoint', endpointOf(region) ?? '', { shouldDirty: true })
+  }
   const hasSecret = Boolean(settings.s3?.hasSecret)
 
   const saved = (next: Settings, message: string) => {
@@ -209,29 +233,21 @@ function StorageForm({ settings }: { settings: Settings }) {
     }
   }
 
-  const providerSelect = (
+  const chosen = provider === 'local' ? 'local' : form.watch('preset')
+  const choose = (value: 'local' | Preset) => {
+    if (value === 'local') return setProvider('local')
+    setProvider('s3')
+    if (value !== form.getValues('preset')) applyPreset(value)
+  }
+
+  const providerPicker = (
     <Field>
       <FieldLabel>Store files on</FieldLabel>
-      <Select
-        items={[
-          { value: 'local', label: 'This server’s disk' },
-          { value: 's3', label: 'S3-compatible bucket' },
-        ]}
-        value={provider}
-        onValueChange={(value) => setProvider(value as Settings['provider'])}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="local">This server’s disk</SelectItem>
-          <SelectItem value="s3">S3-compatible bucket</SelectItem>
-        </SelectContent>
-      </Select>
+      <ProviderPicker options={providerOptions} value={chosen} onChange={choose} />
       <FieldDescription>
         {provider === 'local'
           ? 'Simple, and fine for one server. Back up the files folder along with the database.'
-          : 'AWS S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, MinIO and other S3-compatible services. Images load straight from the bucket or its CDN.'}
+          : `${preset.help} Images load straight from the bucket or its CDN.`}
       </FieldDescription>
     </Field>
   )
@@ -239,7 +255,7 @@ function StorageForm({ settings }: { settings: Settings }) {
   if (provider === 'local') {
     return (
       <FieldGroup>
-        {providerSelect}
+        {providerPicker}
         {settings.provider !== 'local' && (
           <Field orientation="horizontal" className="justify-end">
             <Button type="button" variant="ghost" onClick={() => setProvider(settings.provider)}>
@@ -260,37 +276,25 @@ function StorageForm({ settings }: { settings: Settings }) {
   return (
     <form onSubmit={onSubmit} noValidate>
       <FieldGroup>
-        {providerSelect}
-        <Field>
-          <FieldLabel>Provider</FieldLabel>
-          <Select
-            items={presetOptions}
-            value={form.watch('preset')}
-            onValueChange={(value) => applyPreset(value as Preset)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {presetOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldDescription>{preset.help}</FieldDescription>
-        </Field>
+        {providerPicker}
         <TextField control={form.control} name="bucket" label="Bucket" autoComplete="off" />
         <TextField
           control={form.control}
           name="endpoint"
           label="Endpoint"
           type="url"
+          disabled={endpointLocked}
           placeholder={preset.endpointPlaceholder}
           autoComplete="off"
         />
-        <TextField control={form.control} name="region" label="Region" autoComplete="off" />
+        <TextField
+          control={form.control}
+          name="region"
+          label="Region"
+          autoComplete="off"
+          disabled={locked('region')}
+          onValueChange={changeRegion}
+        />
         <TextField control={form.control} name="accessKeyId" label="Access key ID" autoComplete="off" />
         <TextField
           control={form.control}
@@ -314,12 +318,14 @@ function StorageForm({ settings }: { settings: Settings }) {
           control={form.control}
           name="forcePathStyle"
           label="Use path-style URLs ({endpoint}/{bucket})"
+          disabled={locked('forcePathStyle')}
           description="Needed by MinIO and most self-hosted services."
         />
         <CheckboxField
           control={form.control}
           name="publicAcl"
           label="Mark each uploaded file as public (public-read ACL)"
+          disabled={locked('publicAcl')}
           description="For services that make files public one by one, like Spaces. Leave off when the bucket itself is public."
         />
 

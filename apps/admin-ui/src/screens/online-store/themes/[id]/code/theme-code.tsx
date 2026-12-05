@@ -1,18 +1,16 @@
-'use client'
-
 // Edit code (Shopify-style): the theme's Liquid files on the left, the file in the middle, the storefront on
 // the right. The originals come from the storefront; ShopNex keeps the copy's edited files. Edits autosave to
 // a draft (the preview shows it) and Publish writes the draft to the copy: on the live theme buyers see it then.
 // Unsaved edits are kept per file while switching between them.
 import { ORPCError } from '@orpc/client'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeftIcon, EyeIcon, EyeOffIcon, FilePlusIcon, PaletteIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
+import { EyeIcon, EyeOffIcon, FilePlusIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { THEME_CODE_FOLDERS, ThemeFilePath } from '@shopnex/storefront-sdk/theme'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Workspace, WorkspaceBody } from '@/components/admin/workspace'
+import { WorkspaceTabs } from '@/components/admin/workspace-tabs'
 import {
   Dialog,
   DialogClose,
@@ -27,9 +25,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { client, orpc } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
 import { PreviewFrame } from '../preview-frame'
+import { ThemeHeader, ThemeSaveStatus, ViewControls } from '../theme-header'
 import { LiquidEditor } from '@/components/admin/liquid-editor'
 import type { ThemeDefinition } from '@shopnex/storefront-sdk/theme'
-import { PreviewPageSelect } from '../../preview-page-select'
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { previewPageForPath, previewPagePath, templatePreviewPage, type PreviewCatalog } from '../../preview-pages'
 
@@ -89,6 +87,8 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
   const [generation, setGeneration] = useState(0)
   const [problem, setProblem] = useState<(Problem & { path: string }) | null>(null)
   const [showPreview, setShowPreview] = useState(true)
+  // On a phone one pane is shown at a time; from lg up the file list, the code and the preview sit side by side
+  const [pane, setPane] = useState<'files' | 'code' | 'preview'>('code')
   const [previewPage, setPreviewPage] = useState('home')
   const [reloadKey, setReloadKey] = useState(0)
   const [confirm, setConfirm] = useState<'reset' | 'delete' | 'publish' | 'discard' | null>(null)
@@ -259,70 +259,53 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
   const isEdited = edited ? selected in edited : false
   const isAdded = original ? !(selected in original) : false
 
+  // Title and actions go in the admin's top bar, like every other page
   const header = (
-    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        nativeButton={false}
-        render={<Link to={theme.live ? '/admin/online-store/themes' : '/admin/online-store/themes/select'} />}
-        aria-label="Back to themes"
-        title="Back to themes"
-      >
-        <ArrowLeftIcon />
-      </Button>
-      <div className="mr-auto min-w-0">
-        <h1 className="flex items-center gap-2 text-sm font-semibold">
-          <span className="truncate">{theme.name} · Edit code</span>
-          <Badge variant={theme.live ? 'secondary' : 'outline'}>{theme.live ? 'Live' : 'Unpublished'}</Badge>
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          {theme.live
-            ? 'Changes autosave to a draft you can preview. Publish to update your store.'
-            : 'Changes autosave to a draft you can preview. Your store uses them once this theme is live.'}
-        </p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        nativeButton={false}
-        render={<Link to="/admin/online-store/themes/$id" params={{ id }} />}
-      >
-        <PaletteIcon />
-        Customize
-      </Button>
-      {storefrontUrl && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setShowPreview((s) => !s)}
-          aria-label={showPreview ? 'Hide preview' : 'Show preview'}
-          title={showPreview ? 'Hide preview' : 'Show preview'}
-        >
-          {showPreview ? <EyeOffIcon /> : <EyeIcon />}
-        </Button>
-      )}
-      {changed.size > 0 && (
-        <Button variant="ghost" size="sm" disabled={publish.isPending} onClick={() => setConfirm('discard')}>
-          Discard
-        </Button>
-      )}
-      <Button variant="outline" size="sm" disabled={!dirtyPaths.length || save.isPending} onClick={onSave}>
-        {save.isPending ? 'Saving…' : dirtyPaths.length ? 'Save now' : 'Saved to draft'}
-      </Button>
-      <Button
-        size="sm"
-        disabled={publish.isPending || (!dirtyPaths.length && changed.size === 0)}
-        onClick={() => (theme.live ? setConfirm('publish') : publish.mutate())}
-      >
-        {publish.isPending ? 'Publishing…' : 'Publish'}
-      </Button>
-    </div>
+    <ThemeHeader
+      id={id}
+      mode="code"
+      name={`${theme.name} · Edit code`}
+      live={theme.live}
+      actions={
+        <>
+          <ThemeSaveStatus
+            state={save.isError ? 'error' : save.isPending ? 'saving' : dirtyPaths.length ? 'pending' : 'saved'}
+            live={theme.live}
+            unpublished={changed.size > 0}
+          />
+          {storefrontUrl && (
+            <ViewControls className="max-lg:hidden">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setShowPreview((s) => !s)}
+                aria-label={showPreview ? 'Hide preview' : 'Show preview'}
+                title={showPreview ? 'Hide preview' : 'Show preview'}
+              >
+                {showPreview ? <EyeOffIcon /> : <EyeIcon />}
+              </Button>
+            </ViewControls>
+          )}
+          {changed.size > 0 && (
+            <Button variant="ghost" size="sm" disabled={publish.isPending} onClick={() => setConfirm('discard')}>
+              Discard
+            </Button>
+          )}
+          <Button
+            size="sm"
+            disabled={publish.isPending || (!dirtyPaths.length && changed.size === 0)}
+            onClick={() => (theme.live ? setConfirm('publish') : publish.mutate())}
+          >
+            {publish.isPending ? 'Publishing…' : 'Publish'}
+          </Button>
+        </>
+      }
+    />
   )
 
   if (files.error || !original || !edited) {
     return (
-      <div className="-m-4 flex h-[calc(100svh-3rem)] flex-col md:-m-6">
+      <Workspace>
         {header}
         <div className="p-6">
           {files.error ? (
@@ -331,17 +314,32 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
             <Skeleton className="h-64 w-full" />
           )}
         </div>
-      </div>
+      </Workspace>
     )
   }
 
   return (
     // Fill the dashboard's content area edge to edge (its header is h-12, padding p-4 / md:p-6)
-    <div className="-m-4 flex h-[calc(100svh-3rem)] flex-col md:-m-6">
+    <Workspace>
       {header}
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-60 shrink-0 space-y-4 overflow-y-auto border-r p-3">
+      <WorkspaceTabs
+        tabs={[
+          { id: 'files', label: 'Files' },
+          { id: 'code', label: 'Code' },
+          ...(storefrontUrl ? [{ id: 'preview' as const, label: 'Preview' }] : []),
+        ]}
+        value={pane}
+        onChange={setPane}
+      />
+
+      <WorkspaceBody>
+        <aside
+          className={cn(
+            'w-full shrink-0 space-y-4 overflow-y-auto border-r p-3 md:w-60',
+            pane !== 'files' && 'max-md:hidden',
+          )}
+        >
           {THEME_CODE_FOLDERS.map((folder) => (
             <div key={folder}>
               <div className="mb-1 flex items-center justify-between px-1">
@@ -367,9 +365,12 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
                     <li key={path}>
                       <button
                         type="button"
-                        onClick={() => setSelected(path)}
+                        onClick={() => {
+                          setSelected(path)
+                          setPane('code')
+                        }}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left font-mono text-xs hover:bg-muted',
+                          'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left md:py-1 font-mono text-xs hover:bg-muted',
                           selected === path && 'bg-muted font-medium',
                         )}
                       >
@@ -397,7 +398,7 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
           ))}
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className={cn('flex min-w-0 flex-1 flex-col', pane !== 'code' && 'max-md:hidden')}>
           <div className="flex items-center gap-2 border-b px-3 py-1.5">
             <span className="mr-auto truncate font-mono text-xs">
               {selected.replace(/\.liquid$/, '')}
@@ -435,27 +436,25 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
         </main>
 
         {storefrontUrl && showPreview && (
-          <aside className="hidden w-[40%] shrink-0 border-l lg:block">
-            <div className="border-b p-2">
-              <PreviewPageSelect
-                definition={definition}
-                catalog={previewCatalog}
-                value={previewPage}
-                onChange={setPreviewPage}
-                className="w-full"
+          <aside
+            className={cn(
+              'flex w-full shrink-0 flex-col border-l md:w-[40%] md:max-lg:hidden',
+              pane !== 'preview' && 'max-md:hidden',
+            )}
+          >
+            <div className="min-h-0 flex-1">
+              <PreviewFrame
+                storefrontUrl={storefrontUrl}
+                copyId={id}
+                reloadKey={reloadKey}
+                selectedSectionId={previewSectionId}
+                path={selectedPreviewPath}
+                device="desktop"
               />
             </div>
-            <PreviewFrame
-              storefrontUrl={storefrontUrl}
-              copyId={id}
-              reloadKey={reloadKey}
-              selectedSectionId={previewSectionId}
-              path={selectedPreviewPath}
-              device="desktop"
-            />
           </aside>
         )}
-      </div>
+      </WorkspaceBody>
 
       <Dialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <DialogContent>
@@ -506,7 +505,7 @@ export function ThemeCode({ storefrontUrl, theme, pages: themePages, previewCata
         onClose={() => setAdding(false)}
         onAdd={(path) => create.mutate(path)}
       />
-    </div>
+    </Workspace>
   )
 }
 

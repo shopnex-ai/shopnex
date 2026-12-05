@@ -1,17 +1,16 @@
-'use client'
-
-import { ORPCError } from '@orpc/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ImageIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
-import { CANCEL_REASONS, fulfillOrderInput, type CancelReason } from '@shopnex/api/schemas'
+import { fulfillOrderInput } from '@shopnex/orders/contract'
+import { CANCEL_REASONS, type CancelReason } from '@shopnex/orders/schema'
 import { AddressLines } from '@/components/admin/address'
 import { CustomFieldsCard } from '@/components/admin/custom-fields-card'
 import { FormError, TextField, setServerError, useZodForm } from '@/components/admin/form'
 import { OrderStatusBadges } from '@/components/admin/order-status'
+import { ProductThumb } from '@/components/admin/product-thumb'
 import { PageHeader } from '@/components/admin/page-header'
+import { LoadError } from '@/components/not-found'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -25,9 +24,10 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, orderName } from '@/lib/format'
-import { formatMoney } from '@/lib/money'
+import { formatMinorInput, formatMoney, toMinor } from '@/lib/money'
 import { orpc, type Outputs } from '@/lib/orpc'
 
 type Order = Outputs['admin']['orders']['get']
@@ -65,19 +65,7 @@ export function OrderDetail({ id }: { id: string }) {
       </div>
     )
   }
-  if (order.error) {
-    // BAD_REQUEST: the id in the URL isn't a valid uuid
-    const notFound =
-      order.error instanceof ORPCError && (order.error.code === 'NOT_FOUND' || order.error.code === 'BAD_REQUEST')
-    return (
-      <div className="space-y-4">
-        <PageHeader back={back} title={notFound ? 'Order not found' : 'Could not load order'} />
-        <p className="text-muted-foreground">
-          {notFound ? 'It may have been removed, or it belongs to another shop.' : order.error.message}
-        </p>
-      </div>
-    )
-  }
+  if (order.error) return <LoadError error={order.error} noun="Order" back={back} />
 
   const o = order.data
   const money = (cents: number) => formatMoney(cents, o.currency)
@@ -101,7 +89,17 @@ export function OrderDetail({ id }: { id: string }) {
           </span>
         }
         description={`Placed ${formatDate(o.createdAt)}${o.cancelledAt ? ` · Cancelled ${formatDate(o.cancelledAt)}${o.cancelReason ? ` (${reasonLabel[o.cancelReason].toLowerCase()})` : ''}` : ''}`}
-        actions={<OrderActions order={o} />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              render={<Link to="/admin/orders/$id/invoice" params={{ id: o.id }} target="_blank" />}
+            >
+              Invoice
+            </Button>
+            <OrderActions order={o} />
+          </>
+        }
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <div className="space-y-6">
@@ -113,13 +111,7 @@ export function OrderDetail({ id }: { id: string }) {
               <ul className="divide-y">
                 {o.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-                      {item.imageUrl ? (
-                        <img src={item.imageUrl} alt="" className="size-full object-cover" />
-                      ) : (
-                        <ImageIcon className="size-4 text-muted-foreground" />
-                      )}
-                    </div>
+                    <ProductThumb src={item.imageUrl} />
                     <div className="min-w-0 flex-1 text-sm">
                       {item.productId ? (
                         <Link
@@ -327,15 +319,28 @@ function useOrderAction() {
   }
 }
 
+// What the order took and has not given back (a refund on its way is already spoken for)
+function refundableCents(order: Order) {
+  let left = 0
+  for (const t of order.transactions) {
+    if (t.status === 'success' && (t.kind === 'sale' || t.kind === 'capture')) left += t.amountCents
+    if ((t.status === 'success' || t.status === 'pending') && t.kind === 'refund') left -= t.amountCents
+  }
+  return Math.max(0, left)
+}
+
 function OrderActions({ order }: { order: Order }) {
   const run = useOrderAction()
   const markAsPaid = useMutation(orpc.admin.orders.markAsPaid.mutationOptions())
-  if (order.cancelledAt) return null
+  const refundable = refundableCents(order)
+  // A cancelled order can still hold money (a payment that arrived late): it is refunded the same way
+  if (order.cancelledAt) return refundable > 0 ? <RefundButton order={order} refundable={refundable} /> : null
 
   const canPay = order.financialStatus === 'pending' || order.financialStatus === 'partially_paid'
   const canFulfill = order.fulfillmentStatus !== 'fulfilled'
   return (
     <>
+      {refundable > 0 && <RefundButton order={order} refundable={refundable} />}
       {order.fulfillmentStatus === 'unfulfilled' && <CancelButton order={order} />}
       {canPay && (
         <Button
@@ -400,6 +405,67 @@ function FulfillButton({ order }: { order: Order }) {
             </Field>
           </FieldGroup>
         </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RefundButton({ order, refundable }: { order: Order; refundable: number }) {
+  const run = useOrderAction()
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState(formatMinorInput(refundable, order.currency))
+  const refund = useMutation(orpc.admin.orders.refund.mutationOptions())
+  const money = (cents: number) => formatMoney(cents, order.currency)
+  const cents = toMinor(amount, order.currency)
+  const invalid = cents === null || Number.isNaN(cents) || cents <= 0 || cents > refundable
+  const manual = (order.paymentGateway ?? 'manual') === 'manual'
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) setAmount(formatMinorInput(refundable, order.currency))
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" />}>Refund</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Refund {orderName(order.orderNumber)}</DialogTitle>
+          <DialogDescription>
+            {manual
+              ? 'The refund is recorded here. Send the money back to the customer the way they paid.'
+              : `The refund is sent to ${order.paymentMethodName ?? order.paymentGateway}; the order shows it once it confirms.`}{' '}
+            The order stays open and stock is not changed.
+          </DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="refund-amount">Amount ({order.currency})</FieldLabel>
+            <Input
+              id="refund-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              aria-invalid={invalid || undefined}
+            />
+            <p className="text-sm text-muted-foreground">Up to {money(refundable)} can be refunded.</p>
+          </Field>
+        </FieldGroup>
+        <DialogFooter>
+          <DialogClose render={<Button variant="ghost" />}>Close</DialogClose>
+          <Button
+            disabled={refund.isPending || invalid}
+            onClick={async () => {
+              if (cents === null || invalid) return
+              if (await run(refund.mutateAsync({ id: order.id, amountCents: cents }), `Refunded ${money(cents)}`)) {
+                setOpen(false)
+              }
+            }}
+          >
+            {invalid ? 'Refund' : `Refund ${money(cents)}`}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

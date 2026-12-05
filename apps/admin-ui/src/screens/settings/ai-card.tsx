@@ -1,11 +1,9 @@
-'use client'
-
 // Settings → AI: built-in AI (Claude or OpenAI) with the shop's own API key. On, it adds ✨ Generate to the product
 // editor; staff review every suggestion before it's saved. Saving checks the key with the provider first.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { aiSettingsInput } from '@shopnex/api/schemas'
+import { aiSettingsInput } from '@shopnex/ai/contract'
 import { FormError, SelectField, TextField, TextareaField, setServerError, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

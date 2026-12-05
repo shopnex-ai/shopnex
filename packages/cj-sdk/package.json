@@ -1,6 +1,6 @@
 {
   "name": "@shopnex/cj-sdk",
-  "version": "0.14.0",
+  "version": "0.17.0",
   "description": "Typed client for the CJ Dropshipping API: products, variants, inventory, orders, disputes",
   "type": "module",
   "exports": {
@@ -10,7 +10,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "axios": "^1.12.0"
+    "@shopnex/log": "workspace:*",
+    "axios": "^1.21.1"
   },
   "devDependencies": {
     "@types/node": "catalog:"

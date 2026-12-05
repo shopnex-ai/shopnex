@@ -209,6 +209,18 @@
     0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 8px 0 rgb(0 0 0 / 0.3), 0 12px 24px -4px rgb(0 0 0 / 0.4);
 }
 
+/* The page's actions in the top bar (Import, Export, Create…) are small buttons; the same buttons in a panel keep the
+   default size, and so do those in a dialog the action opens (it is rendered outside the bar) */
+#page-actions :is(button, a) {
+  height: calc(var(--spacing) * 7);
+  gap: calc(var(--spacing) * 1);
+  font-size: 0.8rem;
+}
+#page-actions :is(button, a) svg:not([class*='size-']) {
+  width: calc(var(--spacing) * 3.5);
+  height: calc(var(--spacing) * 3.5);
+}
+
 /* Lists and groups nested in a card: a tinted well with an inner hairline, not a second card */
 @utility surface-inset {
   border-radius: var(--radius-lg);
@@ -239,5 +251,10 @@
   html {
     --font-sans: 'Geist', 'Geist Fallback', sans-serif;
     @apply font-sans;
+  }
+  /* The admin is compact by design; on large displays it would look tiny. Everything is sized in rem, so scaling the
+     root size scales the whole UI together: 16px up to 1600px wide (unchanged), ~17.6px at 1870px, ~22px at 2560px. */
+  html {
+    font-size: clamp(16px, 6.4px + 0.6vw, 22px);
   }
 }

@@ -1,5 +1,3 @@
-'use client'
-
 // Add (id null) or edit a page: title, content, visibility and its search engine listing.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -7,10 +5,12 @@ import { useEffect, useId, useState } from 'react'
 import { useController } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { pageInput, slug } from '@shopnex/api/schemas'
+import { slug } from '@shopnex/catalog/contract'
+import { pageInput } from '@shopnex/content/contract'
 import { CheckboxField, FormError, TextField, TextareaField, setServerError, useZodForm } from '@/components/admin/form'
 import { PageHeader } from '@/components/admin/page-header'
 import { RichTextEditor } from '@/components/admin/rich-text-editor'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -26,6 +26,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { client, orpc, type Outputs } from '@/lib/orpc'
 import { GeneratePage } from './ai-generate'
+import { LoadError } from '@/components/not-found'
 
 type Page = Outputs['admin']['pages']['get']
 
@@ -52,7 +53,8 @@ export function PageEditor({ id }: { id: string | null }) {
     ...orpc.admin.pages.get.queryOptions({ input: { id: id ?? '' } }),
     enabled: id !== null,
   })
-  if (error) return <p className="text-sm text-destructive">{error.message}</p>
+  if (error)
+    return <LoadError error={error} noun="Store page" back={{ to: '/admin/online-store/pages', label: 'Pages' }} />
   if (id && !data) return <Skeleton className="h-96 w-full" />
   return <PageForm page={data ?? null} />
 }
@@ -112,15 +114,13 @@ function PageForm({ page }: { page: Page | null }) {
                 Delete
               </Button>
             )}
-            <Button
-              type="submit"
-              size="sm"
-              disabled={form.formState.isSubmitting || (page !== null && !form.formState.isDirty)}
-            >
-              {form.formState.isSubmitting ? 'Saving…' : 'Save'}
-            </Button>
           </>
         }
+      />
+      <UnsavedBar
+        dirty={form.formState.isDirty || page === null}
+        saving={form.formState.isSubmitting}
+        onDiscard={() => form.reset()}
       />
       <FormError form={form} />
 

@@ -1,14 +1,24 @@
-// Customer accounts: sign in to a shop's storefront with a code emailed to the customer (Better Auth emailOTP,
-// see @shopnex/auth). Proving the mailbox is what links the login to the shop's customer record, so guests
-// who ordered before get their orders back. The session token is opaque to the storefront, which keeps it in a
-// cookie and sends it back with each request.
-import { and, eq } from 'drizzle-orm'
-import { auth, withOtpSender, withOtpSignIn, withSignUpAllowed } from '@shopnex/auth'
-import { db, schema } from '@shopnex/db'
-import { sendLoginCode } from '@shopnex/email'
-import type { Customer } from '@shopnex/db/schema'
-import { emit } from '@shopnex/webhooks'
+// Customer accounts: sign in to a shop's storefront with a code emailed to the customer. Proving the mailbox is what
+// links the login to the shop's customer record, so guests who ordered before get their orders back. The session token is
+// opaque to the storefront, which keeps it in a cookie and sends it back with each request.
+//
+// Customers are not Better Auth users (GHSA-w9q2-8c32-gmhm): staff and customers used to share its user table, so a code
+// issued by one shop (whose SMTP the owner controls) signed in as the same address anywhere, staff included. Here a code
+// and a session belong to one shop, and neither is a staff session.
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { and, eq, gt, sql } from 'drizzle-orm'
+import { takeRate } from '@shopnex/auth'
+import { type Conn } from '@shopnex/db'
+import { shopnexSecret } from '@shopnex/db/secrets'
 import * as customers from './customers'
+import { type Customer, customerLoginCodes, customerSessions, customers as customersTable } from './customers.schema'
+
+export const LOGIN_CODE_LENGTH = 6
+/** Seconds a code works; the email says so (LOGIN_CODE_MINUTES in @shopnex/email) */
+export const LOGIN_CODE_TTL_S = 10 * 60
+/** Wrong guesses a code takes before it is spent */
+export const LOGIN_CODE_ATTEMPTS = 5
+const SESSION_TTL_MS = 7 * 24 * 60 * 60_000
 
 export type AccountErrorCode = 'INVALID_EMAIL' | 'TOO_MANY_REQUESTS' | 'INVALID_CODE'
 
@@ -25,129 +35,171 @@ export class AccountError extends Error {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const normalize = (email: string) => email.trim().toLowerCase()
 
-const bearer = (token: string) => new Headers({ authorization: `Bearer ${token}` })
-
-// Codes per mailbox and per shop in a window. In memory, so per process: enough to stop a page from mailing
-// someone over and over or a script from draining the shop's SMTP quota, not a distributed limiter.
+// Limits on emailed sign-in codes, counted in the database (takeRate): every server process shares them and a restart
+// doesn't clear them. Each is a fixed window of 15 minutes. They stop a page from mailing one person over and over, one
+// visitor from mailing many people, a script from draining the shop's SMTP quota, and guessing a code by asking for new
+// ones. Keys carry the shop; the address and the email are hashed before they are stored. `ip` is the visitor's address
+// (null when there is none worth trusting: only the other limits apply).
 const WINDOW_MS = 15 * 60_000
-const MAX_PER_EMAIL = 4
-const MAX_PER_SHOP = 200
-const sends = new Map<string, number[]>()
+const SEND_PER_EMAIL = 4
+const SEND_PER_IP = 20
+const SEND_PER_SHOP = 200
+const CHECK_PER_EMAIL = 10
+const CHECK_PER_IP = 30
 
-function throttle(key: string, max: number, now: number) {
-  const recent = (sends.get(key) ?? []).filter((t) => now - t < WINDOW_MS)
-  if (recent.length >= max) {
-    sends.set(key, recent)
-    return false
+interface Visitor {
+  ip?: string | null
+}
+
+/** Counts one use of each limit in order and stops at the first one that is used up: the seconds to wait, or null */
+async function overLimit(limits: [key: string, max: number][]) {
+  for (const [key, max] of limits) {
+    const waitS = await takeRate(key, max, WINDOW_MS)
+    if (waitS !== null) return waitS
   }
-  recent.push(now)
-  sends.set(key, recent)
-  return true
+  return null
 }
 
-function allowSend(shopId: string, email: string) {
-  const now = Date.now()
-  if (sends.size > 10_000) for (const [key, times] of sends) if (now - times.at(-1)! >= WINDOW_MS) sends.delete(key)
-  return throttle(`shop:${shopId}`, MAX_PER_SHOP, now) && throttle(`${shopId}:${email}`, MAX_PER_EMAIL, now)
-}
+// Hashes are keyed with the instance secret and name what they protect, so a code hash can't be replayed as a token hash
+const digest = (purpose: string, value: string) =>
+  createHmac('sha256', shopnexSecret()).update(`${purpose}:${value}`).digest('hex')
+const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+const codeHash = (shopId: string, email: string, code: string) =>
+  digest('customer-code', `${shopId}\n${email}\n${code}`)
+const tokenHash = (token: string) => digest('customer-token', token)
 
-// Better Auth's emailOTP "promotes" an existing user whose email was never verified by deleting their
-// password, OAuth links and sessions. Staff accounts made by the setup wizard or an invitation are like that, so
-// signing one in with a code would lock the owner out of the admin. They use the admin's login instead.
-async function isUnverifiedAccount(email: string) {
-  const [existing] = await db
-    .select({ emailVerified: schema.user.emailVerified })
-    .from(schema.user)
-    .where(eq(schema.user.email, email))
-  return existing !== undefined && !existing.emailVerified
-}
+/** Delivers a sign-in code to an address (the storefront route passes email's sendLoginCode: customers sits below email) */
+export type SendLoginCode = (to: string, code: string) => Promise<void>
 
 /**
- * Emails a sign-in code. Says nothing about whether the address has an account (a new customer gets one on
- * sign-in). Throws EMAIL_OFF (EmailError) when the shop can't send email.
+ * Sends a sign-in code through `send`. Says nothing about whether the address has an account (a new customer gets one on
+ * sign-in). What `send` throws (EMAIL_OFF when the shop can't send email) is rethrown as it is.
  */
-export async function requestLoginCode(shopId: string, rawEmail: string) {
+export async function requestLoginCode(
+  shopId: string,
+  rawEmail: string,
+  send: SendLoginCode,
+  conn: Conn,
+  visitor: Visitor = {},
+) {
   const email = normalize(rawEmail)
   if (!EMAIL.test(email) || email.length > 254) throw new AccountError('INVALID_EMAIL', 'Enter a valid email address')
-  if (!allowSend(shopId, email)) {
+  const wait = await overLimit([
+    [`login-code:email:${shopId}:${email}`, SEND_PER_EMAIL],
+    ...(visitor.ip ? [[`login-code:ip:${shopId}:${visitor.ip}`, SEND_PER_IP] as [string, number]] : []),
+    [`login-code:shop:${shopId}`, SEND_PER_SHOP],
+  ])
+  if (wait !== null) {
     throw new AccountError('TOO_MANY_REQUESTS', 'Too many codes requested. Wait a few minutes and try again.')
   }
-  if (await isUnverifiedAccount(email)) {
-    console.warn(`[customers] not sending a sign-in code to ${email}: it belongs to a staff account`)
-    return
+  const code = randomInt(0, 10 ** LOGIN_CODE_LENGTH)
+    .toString()
+    .padStart(LOGIN_CODE_LENGTH, '0')
+  const values = {
+    codeHash: codeHash(shopId, email, code),
+    attempts: 0,
+    expiresAt: new Date(Date.now() + LOGIN_CODE_TTL_S * 1000),
+    createdAt: new Date(),
   }
-  // Better Auth runs the sender inside the request; keep its failure (a shop with email off) to rethrow as is
-  let failure: unknown
-  await withOtpSender(
-    async (to, code) => {
-      try {
-        await sendLoginCode(shopId, to, code)
-      } catch (error) {
-        failure = error
-      }
-    },
-    () => auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } }),
-  )
-  if (failure) throw failure
+  // One code per shop and address: asking again replaces it (and gives five new guesses)
+  await conn
+    .insert(customerLoginCodes)
+    .values({ shopId, email, ...values })
+    .onConflictDoUpdate({ target: [customerLoginCodes.shopId, customerLoginCodes.email], set: values })
+  try {
+    await send(email, code)
+  } catch (error) {
+    // Nothing was delivered, so nothing should be left to guess
+    await conn
+      .delete(customerLoginCodes)
+      .where(and(eq(customerLoginCodes.shopId, shopId), eq(customerLoginCodes.email, email)))
+    throw error
+  }
 }
 
-/** The customer's record in this shop, created or linked to this login (matched by the verified email) */
-async function linkCustomer(shopId: string, user: { id: string; email: string; name: string }): Promise<Customer> {
-  const existing = await customers.getByEmail(shopId, user.email)
-  if (existing) {
-    if (existing.userId === user.id) return existing
-    const [linked] = await db
-      .update(schema.customers)
-      .set({ userId: user.id, updatedAt: new Date() })
-      .where(and(eq(schema.customers.shopId, shopId), eq(schema.customers.id, existing.id)))
-      .returning()
-    if (linked) await emit(db, shopId, 'customer.updated', () => linked)
-    return linked ?? existing
-  }
-  const created = await customers.create(shopId, { email: user.email, name: user.name || null, userId: user.id })
-  // Lost a race with checkout creating the same customer: link that one instead
-  return created ?? linkCustomer(shopId, user)
+/** The customer's record in this shop, created when this is the first time the address is seen */
+async function findOrCreateCustomer(shopId: string, email: string, conn: Conn): Promise<Customer> {
+  const existing = await customers.getByEmail(shopId, email, conn)
+  if (existing) return existing
+  const created = await customers.create(shopId, { email }, conn)
+  // Lost a race with checkout creating the same customer: take that one
+  return created ?? findOrCreateCustomer(shopId, email, conn)
 }
 
 /** Checks the code and starts a session. `token` is what the storefront sends back as the customer token. */
-export async function verifyLoginCode(shopId: string, rawEmail: string, code: string) {
+export async function verifyLoginCode(
+  shopId: string,
+  rawEmail: string,
+  code: string,
+  conn: Conn,
+  visitor: Visitor = {},
+) {
   const email = normalize(rawEmail)
-  if (!EMAIL.test(email) || (await isUnverifiedAccount(email))) {
-    throw new AccountError('INVALID_CODE', 'That code is wrong or has expired')
+  // Every attempt counts, right or wrong: each new code gives five more guesses, so this caps guessing as well
+  if (EMAIL.test(email)) {
+    const wait = await overLimit([
+      [`login-check:email:${shopId}:${email}`, CHECK_PER_EMAIL],
+      ...(visitor.ip ? [[`login-check:ip:${shopId}:${visitor.ip}`, CHECK_PER_IP] as [string, number]] : []),
+    ])
+    if (wait !== null)
+      throw new AccountError('TOO_MANY_REQUESTS', 'Too many attempts. Wait a few minutes and try again.')
   }
-  let result: Awaited<ReturnType<typeof auth.api.signInEmailOTP>>
-  try {
-    // Sign-up is invitation-only for staff (sign-up-policy); a customer's first sign-in is the exception
-    result = await withOtpSignIn(() =>
-      withSignUpAllowed(() => auth.api.signInEmailOTP({ body: { email, otp: code.trim() } })),
-    )
-  } catch {
-    throw new AccountError('INVALID_CODE', 'That code is wrong or has expired')
+  const invalid = () => new AccountError('INVALID_CODE', 'That code is wrong or has expired')
+  if (!EMAIL.test(email)) throw invalid()
+
+  const where = and(eq(customerLoginCodes.shopId, shopId), eq(customerLoginCodes.email, email))
+  // Takes a guess before looking at the code, in one statement, so parallel guesses can't exceed the allowance
+  const [row] = await conn
+    .update(customerLoginCodes)
+    .set({ attempts: sql`${customerLoginCodes.attempts} + 1` })
+    .where(and(where, gt(customerLoginCodes.expiresAt, new Date())))
+    .returning()
+  if (!row || row.attempts > LOGIN_CODE_ATTEMPTS) {
+    if (row) await conn.delete(customerLoginCodes).where(eq(customerLoginCodes.id, row.id))
+    throw invalid()
   }
-  const customer = await linkCustomer(shopId, result.user)
-  return { token: result.token, customer }
+  if (!sameHash(row.codeHash, codeHash(shopId, email, code.trim()))) throw invalid()
+  // A code works once: whoever deletes the row first gets the session
+  const [spent] = await conn.delete(customerLoginCodes).where(eq(customerLoginCodes.id, row.id)).returning()
+  if (!spent) throw invalid()
+
+  const customer = await findOrCreateCustomer(shopId, email, conn)
+  const token = randomBytes(32).toString('base64url')
+  await conn.insert(customerSessions).values({
+    shopId,
+    customerId: customer.id,
+    tokenHash: tokenHash(token),
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+  })
+  return { token, customer }
 }
 
-/** The signed-in customer of this shop, or null (no token, expired, or the login isn't a customer here) */
-export async function fromToken(shopId: string, token: string | null | undefined) {
+/** The signed-in customer of this shop, or null (no token, expired, or the session belongs to another shop) */
+export async function fromToken(shopId: string, token: string | null | undefined, conn: Conn) {
   if (!token) return null
-  const session = await auth.api.getSession({ headers: bearer(token) }).catch(() => null)
-  if (!session) return null
-  const [customer] = await db
-    .select()
-    .from(schema.customers)
-    .where(and(eq(schema.customers.shopId, shopId), eq(schema.customers.userId, session.user.id)))
-  return customer ?? null
+  const [row] = await conn
+    .select({ customer: customersTable })
+    .from(customerSessions)
+    .innerJoin(customersTable, eq(customersTable.id, customerSessions.customerId))
+    .where(
+      and(
+        eq(customerSessions.tokenHash, tokenHash(token)),
+        eq(customerSessions.shopId, shopId),
+        gt(customerSessions.expiresAt, new Date()),
+      ),
+    )
+  return row?.customer ?? null
 }
 
-export async function signOut(token: string) {
-  await auth.api.signOut({ headers: bearer(token) }).catch(() => {})
+export async function signOut(token: string, conn: Conn) {
+  await conn.delete(customerSessions).where(eq(customerSessions.tokenHash, tokenHash(token)))
 }
 
 export async function updateProfile(
   shopId: string,
   customerId: string,
   patch: { name?: string; phone?: string | null },
+  conn: Conn,
 ) {
-  return customers.update(shopId, customerId, patch)
+  return customers.update(shopId, customerId, patch, conn)
 }

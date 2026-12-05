@@ -1,18 +1,17 @@
-'use client'
-
 // Settings → Email: off by default, or any SMTP server. Every popular provider offers SMTP; presets only
 // prefill the form with each one's host, port and username.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { BanIcon, CheckIcon, MailIcon, ServerIcon, XIcon } from 'lucide-react'
+import { siBrevo, siGmail, siMailgun, siResend } from 'simple-icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { smtpInput } from '@shopnex/api/schemas'
+import { smtpInput } from '@shopnex/email/contract'
 import { FormError, IntegerField, TextField, setServerError, useZodForm } from '@/components/admin/form'
+import { ProviderPicker, type ProviderIcon } from '@/components/admin/provider-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { orpc, type Outputs } from '@/lib/orpc'
 
@@ -23,10 +22,13 @@ type Preset = SmtpValues['preset']
 
 type PresetInfo = {
   label: string
+  icon: ProviderIcon
   host: string
   port: number
   /** Fixed by the provider (e.g. "apikey"); empty when it's the merchant's own login */
   username: string
+  /** Providers where the host varies (a region, an EU endpoint) stay editable; so does "Other" */
+  hostEditable?: boolean
   usernamePlaceholder: string
   passwordLabel: string
   help: string
@@ -35,6 +37,7 @@ type PresetInfo = {
 const presets: Record<Preset, PresetInfo> = {
   resend: {
     label: 'Resend',
+    icon: siResend,
     host: 'smtp.resend.com',
     port: 465,
     username: 'resend',
@@ -44,6 +47,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   postmark: {
     label: 'Postmark',
+    icon: MailIcon,
     host: 'smtp.postmarkapp.com',
     port: 587,
     username: '',
@@ -53,6 +57,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   sendgrid: {
     label: 'SendGrid',
+    icon: MailIcon,
     host: 'smtp.sendgrid.net',
     port: 587,
     username: 'apikey',
@@ -62,24 +67,29 @@ const presets: Record<Preset, PresetInfo> = {
   },
   mailgun: {
     label: 'Mailgun',
+    icon: siMailgun,
     host: 'smtp.mailgun.org',
     port: 587,
     username: '',
+    hostEditable: true,
     usernamePlaceholder: 'postmaster@mg.yourshop.com',
     passwordLabel: 'SMTP password',
     help: 'Use the SMTP credentials from your domain’s settings. Domains in the EU region use smtp.eu.mailgun.org.',
   },
   ses: {
     label: 'Amazon SES',
+    icon: MailIcon,
     host: 'email-smtp.us-east-1.amazonaws.com',
     port: 587,
     username: '',
+    hostEditable: true,
     usernamePlaceholder: 'SMTP username (AKIA…)',
     passwordLabel: 'SMTP password',
     help: 'Create SMTP credentials in the SES console (your AWS access keys won’t work), and put your region in the host.',
   },
   brevo: {
     label: 'Brevo',
+    icon: siBrevo,
     host: 'smtp-relay.brevo.com',
     port: 587,
     username: '',
@@ -89,6 +99,7 @@ const presets: Record<Preset, PresetInfo> = {
   },
   gmail: {
     label: 'Gmail / Google Workspace',
+    icon: siGmail,
     host: 'smtp.gmail.com',
     port: 465,
     username: '',
@@ -98,16 +109,25 @@ const presets: Record<Preset, PresetInfo> = {
   },
   other: {
     label: 'Other SMTP server',
+    icon: ServerIcon,
     host: '',
     port: 587,
     username: '',
+    hostEditable: true,
     usernamePlaceholder: 'Leave empty if the server needs no login',
     passwordLabel: 'Password',
     help: 'Any SMTP server: Mailjet, Zoho, your host’s mail server… For local testing, Mailpit on localhost port 1025 with no username.',
   },
 }
 
-const presetOptions = Object.entries(presets).map(([value, p]) => ({ value: value as Preset, label: p.label }))
+const providerOptions: { value: 'off' | Preset; label: string; icon: ProviderIcon }[] = [
+  { value: 'off', label: 'Off', icon: BanIcon },
+  ...Object.entries(presets).map(([value, p]) => ({
+    value: value as Preset,
+    label: p.label,
+    icon: p.icon,
+  })),
+]
 
 const blank: SmtpValues = {
   preset: 'resend',
@@ -152,13 +172,14 @@ export function EmailCard() {
 
 function EmailForm({ settings }: { settings: Settings }) {
   const queryClient = useQueryClient()
-  const [provider, setProvider] = useState(settings.provider)
+  const [enabled, setEnabled] = useState(settings.provider !== 'off')
   const [testResult, setTestResult] = useState<TestResult | null>(null)
   const form = useZodForm(smtpInput, { defaultValues: toValues(settings) })
   const update = useMutation(orpc.admin.email.update.mutationOptions())
   const test = useMutation(orpc.admin.email.test.mutationOptions())
 
   const preset = presets[form.watch('preset')]
+  const isOther = form.watch('preset') === 'other'
   const hasPassword = Boolean(settings.smtp?.hasPassword)
 
   const saved = (next: Settings, message: string) => {
@@ -202,40 +223,36 @@ function EmailForm({ settings }: { settings: Settings }) {
     }
   }
 
+  const choice = enabled ? form.watch('preset') : 'off'
+  const choose = (value: 'off' | Preset) => {
+    setEnabled(value !== 'off')
+    if (value !== 'off' && value !== form.getValues('preset')) applyPreset(value)
+  }
+
   const providerSelect = (
     <Field>
       <FieldLabel>Send email</FieldLabel>
-      <Select
-        items={[
-          { value: 'off', label: 'Off' },
-          { value: 'smtp', label: 'Through an email provider (SMTP)' },
-        ]}
-        value={provider}
-        onValueChange={(value) => setProvider(value as Settings['provider'])}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="off">Off</SelectItem>
-          <SelectItem value="smtp">Through an email provider (SMTP)</SelectItem>
-        </SelectContent>
-      </Select>
+      <ProviderPicker options={providerOptions} value={choice} onChange={choose} />
       <FieldDescription>
-        {provider === 'off'
-          ? 'Nothing is sent; messages only show up in the server log.'
-          : 'Resend, Postmark, SendGrid, Mailgun, Amazon SES, Brevo, Gmail, or any other SMTP server.'}
+        {enabled ? preset.help : 'Nothing is sent; messages only show up in the server log.'}
       </FieldDescription>
     </Field>
   )
 
-  if (provider === 'off') {
+  if (!enabled) {
     return (
       <FieldGroup>
         {providerSelect}
         {settings.provider !== 'off' && (
           <Field orientation="horizontal" className="justify-end">
-            <Button type="button" variant="ghost" onClick={() => setProvider(settings.provider)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                form.reset()
+                setEnabled(true)
+              }}
+            >
               Cancel
             </Button>
             <Button type="button" disabled={update.isPending} onClick={() => void turnOff()}>
@@ -254,26 +271,6 @@ function EmailForm({ settings }: { settings: Settings }) {
     <form onSubmit={onSubmit} noValidate>
       <FieldGroup>
         {providerSelect}
-        <Field>
-          <FieldLabel>Provider</FieldLabel>
-          <Select
-            items={presetOptions}
-            value={form.watch('preset')}
-            onValueChange={(value) => applyPreset(value as Preset)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {presetOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldDescription>{preset.help}</FieldDescription>
-        </Field>
         <TextField
           control={form.control}
           name="fromEmail"
@@ -287,7 +284,8 @@ function EmailForm({ settings }: { settings: Settings }) {
           control={form.control}
           name="fromName"
           label="From name"
-          placeholder="Your shop's name"
+          placeholder="Acme Store"
+          description="The sender name customers see in their inbox."
           autoComplete="off"
         />
         <TextField
@@ -295,6 +293,7 @@ function EmailForm({ settings }: { settings: Settings }) {
           name="host"
           label="SMTP host"
           placeholder="smtp.example.com"
+          disabled={!preset.hostEditable}
           autoComplete="off"
         />
         <IntegerField
@@ -302,6 +301,7 @@ function EmailForm({ settings }: { settings: Settings }) {
           name="port"
           label="Port"
           min={1}
+          disabled={!isOther}
           description="465 uses TLS from the start; other ports switch to TLS before logging in."
         />
         <TextField
@@ -309,6 +309,7 @@ function EmailForm({ settings }: { settings: Settings }) {
           name="username"
           label="Username"
           placeholder={preset.usernamePlaceholder}
+          disabled={Boolean(preset.username)}
           autoComplete="off"
         />
         <TextField
@@ -347,7 +348,7 @@ function EmailForm({ settings }: { settings: Settings }) {
               variant="ghost"
               onClick={() => {
                 form.reset()
-                setProvider(settings.provider)
+                setEnabled(settings.provider !== 'off')
                 setTestResult(null)
               }}
             >

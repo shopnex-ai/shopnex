@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
     "./constants": "./src/constants.ts",
+    "./i18n": "./src/i18n.ts",
     "./cart": "./src/cart.ts",
     "./money": "./src/money.ts",
     "./theme": "./src/theme.ts",
@@ -18,8 +19,8 @@
   },
   "dependencies": {
     "@orpc/client": "catalog:",
-    "@orpc/contract": "^1.16.1",
-    "@orpc/openapi-client": "^1.16.1",
+    "@orpc/contract": "^1.16.2",
+    "@orpc/openapi-client": "^1.16.2",
     "nanostores": "^1.3.0",
     "zod": "catalog:"
   },

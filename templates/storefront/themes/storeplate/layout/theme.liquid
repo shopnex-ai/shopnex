@@ -17,7 +17,7 @@
   {%- assign title = shop.name -%}
 {%- endif -%}
 <!doctype html>
-<html lang="en">
+<html lang="{{ localization.language.iso_code }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
@@ -32,7 +32,11 @@
     {%- if page_image != blank %}
     <meta property="og:image" content="{{ page_image }}" />
     {%- endif %}
+    {%- if settings.favicon != blank %}
+    <link rel="icon" href="{{ settings.favicon }}" />
+    {%- else %}
     <link rel="icon" href="{{ 'favicon.png' | asset_url }}" />
+    {%- endif %}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={{ font_spec }}&display=swap" />
@@ -57,12 +61,12 @@
     {{ content_for_header }}
   </head>
   <body class="flex min-h-screen flex-col">
-    {% render 'announcement' %}
+    {% section 'announcement-bar' %}
     {% render 'header' %}
     <main class="grow" id="main-content">
       {{ content_for_layout }}
     </main>
-    {% render 'footer' %}
+    {% section 'footer' %}
     {%- comment %} The cart drawer is a React island (src/islands/CartDrawer.tsx), rendered in the browser {% endcomment %}
     <div data-island="CartDrawer" data-props='{"placeholder":"{{ 'product-placeholder.jpg' | asset_url }}"}'></div>
     {{ 'theme.js' | asset_url | script_tag }}

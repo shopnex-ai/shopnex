@@ -2,6 +2,30 @@
 
 ## Unreleased (additive)
 
+- The theme definition has `removed` (paths of settings, sections and blocks dropped on purpose), and `themeStructure(definition)` and
+  `unaccountedRemovals(previous, definition)` list what a theme declares and what it lost without saying why. The pull request check
+  (`theme-compat`) uses them: a removal needs the `breaking-theme-change` label and a SQL migration for what merchants saved.
+- `resolveDocument(definition, document)` and `resolveGlobalSections(definition, stored?)`: a stored document completed with the
+  global sections the theme lists (`pages.static`) and the document lacks, with the theme's defaults, so a document saved before the
+  footer became editable still has one. Everything the merchant saved is kept; resolving again changes nothing. The storefront
+  and the theme editor both use it, so the editor's Footer group shows for older themes too.
+- `applyPreset` no longer resets the merchant's other settings: applying a style used to rebuild every setting from the style and the defaults, which emptied
+  the logo, the announcement text and the social links. Now only the settings that styles set (colors, fonts…) change.
+- A global section's definition can say `group: 'footer'`: the theme editor lists it in a Footer group below the page's sections
+  (the others stay in the Header group above them).
+- Theme preview (`connectThemePreview`): the editor's preview is for editing, not shopping. Links, `data-add-to-cart` and
+  `data-line-qty` buttons, submit buttons and form submits do nothing in it (`PREVIEW_BLOCKED_SELECTOR`); a click on a
+  section still picks it, and carousels, tabs and menu toggles still work.
+- `@shopnex/storefront-sdk/i18n` (browser-safe, dependency-free): a theme's text in the visitor's language. `t(key, vars?)` for
+  theme scripts (reads the strings the page embeds in `<script id="shopnex-i18n">`, same `{{ placeholders }}` and plural forms as
+  the `t` Liquid filter), and `flattenMessages`, `formatMessage` and `languageChain` for storefronts that load locale files themselves.
+- Languages: `shop.get()` also returns `languages`, the other languages the shop publishes (`languageCode` stays the shop's own).
+  Send one in the `x-shopnex-language` header (`LANGUAGE_HEADER`), or pass `language` to `createStorefrontClient`, and
+  products, collections and pages come back with their translated text (`title`, `description`, `descriptionHtml`; pages:
+  `title`, `body`, `bodySummary`), field by field with the shop's own text as the fallback. An unpublished or invalid
+  language is ignored. A product's options are translated like Shopify's (the option's name and each value); its variants'
+  `selectedOptions` and `title` are made of the translated ones. ≠ Shopify: a header for the whole request instead of
+  `@inContext(language:)` on each query.
 - Customer accounts (`customer.*`, `/storefront/customer/…`): `requestCode` emails a sign-in code, `signIn` checks it and
   returns a `token` (a first sign-in creates the account; guest orders with the same email join it), `signOut`,
   `get`, `update`, `orders` (cursor-paged) and `order` (the signed-in customer's own orders, with items, totals,
@@ -40,7 +64,7 @@
   `ThemeDocument`) and helpers (`resolveSettings`, `defaultDocument`). Setting field types: text, textarea, url,
   image, color, checkbox, range, select, collection, and `code` (raw HTML or CSS, `language: 'html' | 'css'`).
   Styles: `ThemeDefinition.presets` (`ThemePreset`: ready-made settings, optionally pages), the document's
-  optional `preset`, and `applyPreset` (keeps `code` settings and the pages a preset doesn't define).
+  optional `preset`, and `applyPreset` (changes only the settings styles set, keeps the rest and the pages a preset doesn't define).
 - `@shopnex/storefront-sdk/theme-preview` (dependency-free, also re-exported from `/theme`): the editor's
   preview protocol (`ThemeEditorMessage`, `ThemePreviewMessage`, guards) and `connectThemePreview`, the
   storefront side of it for any framework.

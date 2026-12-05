@@ -1,9 +1,7 @@
-'use client'
-
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { MIN_PASSWORD } from '@shopnex/api/schemas'
+import { MIN_PASSWORD } from '@shopnex/auth/contract'
 import { authClient } from '@shopnex/auth/client'
 import type { SocialProvider } from '@shopnex/auth/providers'
 import { SocialButtons } from '@/components/auth/social-buttons'

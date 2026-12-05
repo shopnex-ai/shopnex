@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { THEME_DEFINITION_PATH, parseThemeManifest, type ThemeDocument } from '@shopnex/storefront-sdk/theme'
+import { Page } from '@/components/admin/page'
 import { PageHeader } from '@/components/admin/page-header'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -20,7 +21,10 @@ export async function fetchThemes(storefrontUrl: string | null) {
 }
 
 /** The themes the storefront includes, the first being its default; `defaults` starts a new copy */
-export type Storefront = { url: string; themes: { id: string; name: string; defaults: ThemeDocument }[] }
+export type Storefront = {
+  url: string
+  themes: { id: string; name: string; defaults: ThemeDocument; screenshot: string | null }[]
+}
 
 function NoStorefront() {
   return (
@@ -37,11 +41,11 @@ function NoStorefront() {
 
 export function ThemesProblem({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Themes" description="How your online store looks" />
+    <Page width="narrow">
+      <PageHeader title="Online store" />
       <Card>
         <CardContent className="text-sm text-muted-foreground">{children}</CardContent>
       </Card>
-    </div>
+    </Page>
   )
 }

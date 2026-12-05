@@ -1,5 +1,3 @@
-'use client'
-
 // One menu: name, handle and its links (up to 3 levels). Edits stay local until Save, like a form.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -15,8 +13,9 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useState } from 'react'
 import { toast } from 'sonner'
 import { ORPCError } from '@orpc/client'
-import type { StoredMenuItem } from '@shopnex/api/schemas'
+import type { StoredMenuItem } from '@shopnex/content/schema'
 import { PageHeader } from '@/components/admin/page-header'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -46,6 +45,7 @@ import {
   type Path,
 } from '../menu-items'
 import { LinkLabel, MenuItemDialog } from './menu-item-dialog'
+import { LoadError } from '@/components/not-found'
 
 const back = { to: '/admin/online-store/navigation', label: 'Navigation' } as const
 
@@ -92,7 +92,9 @@ export function MenuEditor({ id }: { id: string }) {
     onError: (e) => toast.error(e.message),
   })
 
-  if (error) return <p className="text-sm text-destructive">{error.message}</p>
+  if (error) {
+    return <LoadError error={error} noun="Menu" back={{ to: '/admin/online-store/navigation', label: 'Navigation' }} />
+  }
   if (!menu || !draft) return <Skeleton className="h-96 w-full" />
 
   const dirty = JSON.stringify(draft) !== JSON.stringify({ title: menu.title, handle: menu.handle, items: menu.items })
@@ -108,11 +110,18 @@ export function MenuEditor({ id }: { id: string }) {
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
               Delete
             </Button>
-            <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate(draft)}>
-              {save.isPending ? 'Saving…' : 'Save'}
-            </Button>
           </>
         }
+      />
+
+      <UnsavedBar
+        dirty={dirty}
+        saving={save.isPending}
+        onDiscard={() => {
+          setHandleError(null)
+          setDraft({ title: menu.title, handle: menu.handle, items: menu.items })
+        }}
+        onSave={() => save.mutate(draft)}
       />
 
       <Card>

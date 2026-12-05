@@ -1,11 +1,11 @@
-'use client'
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon, TruckIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { shippingRateInput } from '@shopnex/api/schemas'
+import { shippingRateInput } from '@shopnex/cart/contract'
+import { AddSampleButton } from '@/components/admin/add-sample-button'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
+import { EmptyState } from '@/components/admin/empty-state'
 import { DialogDeleteButton } from '@/components/admin/dialog-delete-button'
 import { CheckboxField, FormError, MoneyField, TextField, setServerError, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
@@ -22,12 +22,14 @@ import {
 import { Field, FieldGroup } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
 import { orpc, type Outputs } from '@/lib/orpc'
+import { sampleShippingRate } from './samples'
 
 type Rate = Outputs['admin']['shippingRates']['list'][number]
 
 export function ShippingRatesCard({ currency }: { currency: string }) {
   const { data, error, isPending } = useQuery(orpc.admin.shippingRates.list.queryOptions())
   const money = (cents: number) => formatMoney(cents, currency)
+  const [editing, setEditing] = useState<Rate | null>(null)
 
   const col = columnHelper<Rate>()
   const columns = [
@@ -48,11 +50,6 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
           : `${money(r.priceCents)}${r.freeAboveCents != null ? ` · free from ${money(r.freeAboveCents)}` : ''}`,
       meta: { className: 'tabular-nums' },
     }),
-    col.display({
-      id: 'actions',
-      cell: ({ row: { original: r } }) => <RateDialog rate={r} currency={currency} />,
-      meta: { className: 'text-right' },
-    }),
   ]
 
   return (
@@ -71,21 +68,65 @@ export function ShippingRatesCard({ currency }: { currency: string }) {
           columns={columns}
           data={data}
           getRowId={(r) => r.id}
+          selectable={false}
+          onRowClick={setEditing}
           isPending={isPending}
           error={error}
           empty="No shipping rates — checkout charges no shipping."
+          blank={
+            <EmptyState
+              icon={TruckIcon}
+              title="Add a shipping rate"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <RateDialog currency={currency} size="default" />
+                  <AddSample />
+                </div>
+              }
+            >
+              Without a rate, orders ship free. Add the rates buyers choose from at checkout, or try it with a sample.
+            </EmptyState>
+          }
         />
+        {editing && <RateDialog key={editing.id} rate={editing} currency={currency} onClose={() => setEditing(null)} />}
       </CardContent>
     </Card>
+  )
+}
+
+// For an empty list: one rate to try checkout with
+function AddSample() {
+  const add = useMutation(orpc.admin.shippingRates.create.mutationOptions())
+  return (
+    <AddSampleButton
+      icon={TruckIcon}
+      label="Add sample rate"
+      added="Sample shipping rate added"
+      invalidate={orpc.admin.shippingRates.key()}
+      onAdd={() => add.mutateAsync(sampleShippingRate)}
+    />
   )
 }
 
 const empty = { name: '', priceCents: 0, freeAboveCents: null, active: true }
 
 // Create when `rate` is omitted, otherwise edit (or delete) it
-function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
+function RateDialog({
+  rate,
+  currency,
+  size = 'sm',
+  onClose,
+}: {
+  rate?: Rate
+  currency: string
+  size?: 'sm' | 'default'
+  onClose?: () => void
+}) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  // Editing: the list opens it from a row and closes it. Creating: it has its own button
+  const editing = Boolean(rate)
+  const close = () => (editing ? onClose?.() : setOpen(false))
   const toValues = () =>
     rate
       ? { name: rate.name, priceCents: rate.priceCents, freeAboveCents: rate.freeAboveCents, active: rate.active }
@@ -102,7 +143,7 @@ function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
       else await create.mutateAsync(values)
       await refresh()
       toast.success(rate ? 'Rate saved' : 'Rate added')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -113,7 +154,7 @@ function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
       await remove.mutateAsync({ id: rate!.id })
       await refresh()
       toast.success('Rate deleted')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -121,22 +162,22 @@ function RateDialog({ rate, currency }: { rate?: Rate; currency: string }) {
 
   return (
     <Dialog
-      open={open}
+      open={editing || open}
       onOpenChange={(next) => {
+        if (editing) {
+          if (!next) onClose?.()
+          return
+        }
         setOpen(next)
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={rate ? 'ghost' : 'outline'} size="sm" />}>
-        {rate ? (
-          'Edit'
-        ) : (
-          <>
-            <PlusIcon />
-            Add rate
-          </>
-        )}
-      </DialogTrigger>
+      {!rate && (
+        <DialogTrigger render={<Button variant="outline" size={size} />}>
+          <PlusIcon />
+          Add rate
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{rate ? 'Edit shipping rate' : 'Add shipping rate'}</DialogTitle>

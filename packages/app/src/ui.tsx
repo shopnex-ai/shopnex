@@ -15,78 +15,30 @@
 //   })
 //
 // Apps need "jsx": "react-jsx" and "jsxImportSource": "hono/jsx" in their tsconfig.
+import { readFileSync } from 'node:fs'
 import type { Child, PropsWithChildren } from 'hono/jsx'
 import { raw } from 'hono/html'
 
 type Tone = 'default' | 'subdued' | 'success' | 'warning' | 'critical'
 
-const styles = `
-:root{color-scheme:light dark;--bg:oklch(1 0 0);--fg:oklch(.145 0 0);--card:oklch(1 0 0);--muted:oklch(.97 0 0);
---muted-fg:oklch(.556 0 0);--border:oklch(.922 0 0);--primary:oklch(.205 0 0);--primary-fg:oklch(.985 0 0);
---critical:oklch(.577 .245 27.325);--success:oklch(.52 .14 150);--warning:oklch(.62 .15 70);--ring:oklch(.708 0 0);
---radius:.625rem}
-@media (prefers-color-scheme:dark){:root{--bg:oklch(.145 0 0);--fg:oklch(.985 0 0);--card:oklch(.205 0 0);
---muted:oklch(.269 0 0);--muted-fg:oklch(.708 0 0);--border:oklch(1 0 0/10%);--primary:oklch(.922 0 0);
---primary-fg:oklch(.205 0 0);--critical:oklch(.704 .191 22.216);--success:oklch(.72 .15 150);--warning:oklch(.8 .14 80);
---ring:oklch(.556 0 0)}}
-*{box-sizing:border-box}
-body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,sans-serif;color:var(--fg);background:var(--bg);-webkit-font-smoothing:antialiased}
-.sx-page{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 3rem}
-.sx-page-head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;margin-bottom:1.25rem}
-.sx-page-head h1{font-size:1.25rem;font-weight:600;margin:0;letter-spacing:-.01em}
-.sx-stack{display:flex;flex-direction:column}.sx-inline{display:flex;flex-wrap:wrap;align-items:center}
-.sx-card{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) + 4px);padding:1.25rem;
-box-shadow:0 1px 2px oklch(0 0 0/5%)}
-.sx-card-head{margin-bottom:1rem}.sx-card-head h2{font-size:.95rem;font-weight:600;margin:0}
-.sx-text{margin:0}.sx-subdued{color:var(--muted-fg)}.sx-success{color:var(--success)}.sx-warning{color:var(--warning)}
-.sx-critical{color:var(--critical)}.sx-small{font-size:.8rem}.sx-strong{font-weight:600}
-.sx-btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;height:2.25rem;padding:0 1rem;
-border-radius:var(--radius);border:1px solid transparent;font:inherit;font-weight:500;cursor:pointer;text-decoration:none;
-white-space:nowrap;transition:opacity .15s,background .15s}
-.sx-btn:disabled{opacity:.5;pointer-events:none}.sx-btn:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-.sx-btn-primary{background:var(--primary);color:var(--primary-fg)}.sx-btn-primary:hover{opacity:.9}
-.sx-btn-secondary{background:var(--card);color:var(--fg);border-color:var(--border)}.sx-btn-secondary:hover{background:var(--muted)}
-.sx-btn-plain{background:transparent;color:var(--fg)}.sx-btn-plain:hover{background:var(--muted)}
-.sx-btn-critical{background:var(--critical);color:#fff}.sx-btn-critical:hover{opacity:.9}
-.sx-cmd{display:flex;gap:.75rem;align-items:center;justify-content:space-between;width:100%;margin-top:.5rem;
-padding:.5rem .75rem;text-align:left;font:inherit;color:inherit;background:var(--muted);border:1px solid var(--border);
-border-radius:var(--radius);cursor:pointer;transition:border-color .15s}
-.sx-cmd:hover{border-color:var(--fg)}
-.sx-cmd code{background:none;padding:0;min-width:0}
-.sx-cmd-hint{flex:none;font-size:.75rem;opacity:.6}
-.sx-field{display:flex;flex-direction:column;gap:.375rem}.sx-field label{font-weight:500}
-.sx-input{height:2.25rem;width:100%;padding:0 .75rem;font:inherit;color:inherit;background:transparent;
-border:1px solid var(--border);border-radius:var(--radius)}
-textarea.sx-input{height:auto;min-height:5rem;padding:.5rem .75rem}
-.sx-input:focus{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch,var(--ring) 35%,transparent)}
-.sx-check{display:flex;gap:.5rem;align-items:center;font-weight:500}
-.sx-badge{display:inline-flex;align-items:center;height:1.375rem;padding:0 .5rem;border-radius:999px;font-size:.75rem;
-font-weight:500;background:var(--muted);color:var(--fg)}
-.sx-badge.sx-success{background:color-mix(in oklch,var(--success) 15%,transparent)}
-.sx-badge.sx-warning{background:color-mix(in oklch,var(--warning) 18%,transparent)}
-.sx-badge.sx-critical{background:color-mix(in oklch,var(--critical) 15%,transparent)}
-.sx-banner{display:flex;flex-direction:column;gap:.25rem;padding:.75rem 1rem;border-radius:var(--radius);
-border:1px solid var(--border);background:var(--muted)}
-.sx-banner.sx-success{border-color:color-mix(in oklch,var(--success) 40%,transparent);background:color-mix(in oklch,var(--success) 8%,transparent)}
-.sx-banner.sx-warning{border-color:color-mix(in oklch,var(--warning) 40%,transparent);background:color-mix(in oklch,var(--warning) 8%,transparent)}
-.sx-banner.sx-critical{border-color:color-mix(in oklch,var(--critical) 40%,transparent);background:color-mix(in oklch,var(--critical) 8%,transparent)}
-.sx-banner strong{color:var(--fg)}
-code,.sx-code{font:.85em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--muted);padding:.1em .35em;border-radius:.3rem;word-break:break-all}
-a{color:inherit;text-underline-offset:3px}
-.sx-error:empty{display:none}
-.sx-stat{display:flex;flex-direction:column;gap:.125rem}.sx-stat-value{font-size:1.5rem;font-weight:600;letter-spacing:-.02em}
-`
+// The admin's own colours (apps/admin-ui/src/styles.css), so an embedded page blends into the page around it. The
+// admin sends its theme through the app bridge (data-theme, set by /shopnex/app.js); before that arrives, or when
+// the page is opened on its own, the OS setting decides.
+// Read once, then written into each page's <style>; a bundle (scripts/bundle-app.mjs) holds the text instead
+const styles = readFileSync(new URL('./ui.css', import.meta.url), 'utf8')
 
 /**
  * A whole embedded page: admin styles, and /shopnex/app.js (app bridge + Form/Button behaviour).
- * `actions` sit next to the title.
+ * `actions` sit next to the title. `header={false}` leaves the title and subtitle out (the admin's top bar already
+ * names the app); `title` is still the tab title.
  */
 export function Page({
   title,
   subtitle,
   actions,
+  header = true,
   children,
-}: PropsWithChildren<{ title: string; subtitle?: string; actions?: Child }>) {
+}: PropsWithChildren<{ title: string; subtitle?: string; actions?: Child; header?: boolean }>) {
   return (
     <>
       {raw('<!doctype html>')}
@@ -100,17 +52,19 @@ export function Page({
         </head>
         <body>
           <main class="sx-page">
-            <header class="sx-page-head">
-              <div>
-                <h1>{title}</h1>
-                {subtitle && <p class="sx-text sx-subdued">{subtitle}</p>}
-              </div>
-              {actions && (
-                <div class="sx-inline" style="gap:.5rem">
-                  {actions}
+            {(header || actions) && (
+              <header class="sx-page-head">
+                <div>
+                  {header && <h1>{title}</h1>}
+                  {header && subtitle && <p class="sx-text sx-subdued">{subtitle}</p>}
                 </div>
-              )}
-            </header>
+                {actions && (
+                  <div class="sx-inline" style="gap:.5rem">
+                    {actions}
+                  </div>
+                )}
+              </header>
+            )}
             <Stack gap={4}>{children}</Stack>
           </main>
         </body>
@@ -179,6 +133,188 @@ export function Banner({ tone = 'default', title, children }: PropsWithChildren<
   )
 }
 
+/**
+ * Settings that stay out of the way: one row each (title and a short summary of the current value), opening to the
+ * content. Put them in <Disclosures>.
+ */
+export function Disclosures({ children }: PropsWithChildren) {
+  return <div class="sx-disclosures">{children}</div>
+}
+
+export function Disclosure({
+  title,
+  summary,
+  open,
+  children,
+}: PropsWithChildren<{ title: string; summary?: Child; open?: boolean }>) {
+  return (
+    <details class="sx-disclosure" open={open}>
+      <summary>
+        {title}
+        {summary && <span>{summary}</span>}
+      </summary>
+      <div>{children}</div>
+    </details>
+  )
+}
+
+let filterIds = 0
+
+/**
+ * A list people can narrow down without a request: tabs (with counts), dropdown filters and a search box, then the
+ * <FilterItem>s. It lives in a <Card> and its bar sticks to the top while the list scrolls. The tab and the filters are
+ * kept in the URL hash, so they survive the reload that follows a <Button action reload>. One per page.
+ *
+ *   <Filterable tabs={[{ value: 'open', label: 'Open', count: 3, alert: true }, { value: 'all', label: 'All', count: 9 }]}
+ *     defaultTab="open" filters={[{ name: 'rating', label: 'Any rating', options: [{ value: '5', label: '5 stars' }] }]}
+ *     search="Search" noun="review">
+ *     <FilterItem tab="open" values={{ rating: 5 }} text="the words search looks in">…</FilterItem>
+ *   </Filterable>
+ *
+ * The tab `all` shows every item; any other tab shows the items whose `tab` is its value.
+ */
+export function Filterable({
+  name,
+  tabs,
+  defaultTab,
+  filters = [],
+  search,
+  noun = 'item',
+  empty = 'Nothing here.',
+  children,
+}: PropsWithChildren<{
+  /** Needed when the page has more than one list: each keeps its tab and filters under its own name */
+  name?: string
+  tabs: {
+    value: string
+    label: string
+    count?: number
+    /** Colour the count: something needs attention */ alert?: boolean
+  }[]
+  defaultTab: string
+  filters?: { name: string; label: string; options: { value: string; label: string }[] }[]
+  /** Placeholder of the search box; leave out for none */
+  search?: string
+  /** Singular, for "12 reviews" */
+  noun?: string
+  /** Shown when no item is in the chosen tab */
+  empty?: string
+}>) {
+  const id = `sx-filter-${++filterIds}`
+  const first = defaultTab.replace(/["\\]/g, '')
+  return (
+    <div id={id} data-sx-filter data-name={name} data-default-tab={defaultTab} data-noun={noun}>
+      {/* Before the script runs, show only the default tab, so the page doesn't flash everything */}
+      {defaultTab !== 'all' && (
+        <style>{raw(`#${id}:not([data-ready]) [data-sx-item]:not([data-sx-tab="${first}"]){display:none}`)}</style>
+      )}
+      <div class="sx-filter-bar">
+        <div class="sx-tabs">
+          {tabs.map((tab) => (
+            <button
+              type="button"
+              class={`sx-tab${tab.alert && tab.count ? ' sx-tab-alert' : ''}`}
+              data-sx-tab-button={tab.value}
+              aria-pressed="false"
+            >
+              {tab.label}
+              {tab.count !== undefined && <b>{tab.count}</b>}
+            </button>
+          ))}
+        </div>
+        {filters.map((filter) => (
+          <select class="sx-input" data-sx-select={filter.name} aria-label={filter.label}>
+            <option value="">{filter.label}</option>
+            {filter.options.map((o) => (
+              <option value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        ))}
+        {search && <input class="sx-input" type="search" placeholder={search} aria-label={search} data-sx-search />}
+      </div>
+      <p class="sx-text sx-subdued sx-small" style="margin:.75rem 0 0" data-sx-count></p>
+      <p class="sx-text sx-subdued sx-empty" data-sx-empty data-empty={empty} hidden></p>
+      {children}
+    </div>
+  )
+}
+
+/** One row of a <Filterable>: in `tab`, matching the filters named in `values`, found by `text` */
+export function FilterItem({
+  tab,
+  values = {},
+  text = '',
+  children,
+}: PropsWithChildren<{ tab: string; values?: Record<string, string | number>; text?: string }>) {
+  const attrs = Object.fromEntries(Object.entries(values).map(([name, value]) => [`data-sx-f-${name}`, String(value)]))
+  return (
+    <div class="sx-item" data-sx-item data-sx-tab={tab} data-sx-text={text.toLowerCase()} {...attrs}>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * The page's sections: a row of tabs and, for each, a <TabPanel> (anywhere in the page) that shows when its tab is chosen.
+ * Nothing is requested; the chosen section stays in the URL hash, so it survives the reload after `<Button action reload>`.
+ */
+export function Tabs({
+  tabs,
+  defaultTab,
+}: {
+  tabs: {
+    id: string
+    label: string
+    count?: number
+    /** Colour the count: something needs attention */ alert?: boolean
+  }[]
+  defaultTab: string
+}) {
+  const first = defaultTab.replace(/["\\]/g, '')
+  return (
+    <>
+      {/* Before the script runs, show only the default section, so the page doesn't flash all of them */}
+      <style>
+        {raw(
+          `[data-sx-tabs]:not([data-ready])~* [data-sx-view]:not([data-sx-view="${first}"]),[data-sx-tabs]:not([data-ready])~[data-sx-view]:not([data-sx-view="${first}"]){display:none}`,
+        )}
+      </style>
+      <nav class="sx-nav" role="tablist" data-sx-tabs data-default-tab={defaultTab}>
+        {tabs.map((tab) => (
+          <button
+            type="button"
+            role="tab"
+            class={`sx-nav-tab${tab.alert && tab.count ? ' sx-nav-alert' : ''}`}
+            data-sx-view-button={tab.id}
+            aria-selected={String(tab.id === defaultTab)}
+          >
+            {tab.label}
+            {tab.count !== undefined && tab.count > 0 && <b>{tab.count}</b>}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
+
+/** The content of one <Tabs> tab */
+export function TabPanel({ id, children }: PropsWithChildren<{ id: string }>) {
+  return (
+    <div class="sx-view" role="tabpanel" data-sx-view={id}>
+      <Stack gap={4}>{children}</Stack>
+    </div>
+  )
+}
+
+/** Hidden until a <Button toggles="id"> is pressed: a reply form, details, an edit form */
+export function Panel({ id, open, children }: PropsWithChildren<{ id: string; open?: boolean }>) {
+  return (
+    <div id={id} class="sx-panel" data-sx-panel hidden={!open}>
+      {children}
+    </div>
+  )
+}
+
 /** A number with a label */
 export function Stat({ label, value }: { label: string; value: Child }) {
   return (
@@ -197,13 +333,21 @@ type ActionProps = {
   reload?: boolean
   /** Toast shown when it succeeds (default: the response's `message`) */
   success?: string
+  /**
+   * Asks first, in a dialog the admin draws (bridge.confirm): the title (or `{ title, message, label }`, label being the confirm button's text). The
+   * call is made only when the person confirms; Cancel and Esc leave everything as it was.
+   */
+  confirm?: string | { title: string; message?: string; label?: string }
 }
 
-const actionAttrs = ({ action, method, reload, success }: ActionProps) => ({
+const actionAttrs = ({ action, method, reload, success, confirm }: ActionProps) => ({
   'data-shopnex-action': action,
   'data-method': method,
   'data-reload': reload ? '' : undefined,
   'data-success': success,
+  'data-confirm-title': typeof confirm === 'string' ? confirm : confirm?.title,
+  'data-confirm-message': typeof confirm === 'object' ? confirm.message : undefined,
+  'data-confirm-label': typeof confirm === 'object' ? confirm.label : undefined,
 })
 
 /**
@@ -217,9 +361,22 @@ export function Button({
   children,
   ...props
 }: PropsWithChildren<
-  ActionProps & { variant?: 'primary' | 'secondary' | 'plain' | 'critical'; href?: string; external?: boolean }
+  ActionProps & {
+    variant?: 'primary' | 'secondary' | 'plain' | 'critical'
+    href?: string
+    external?: boolean
+    /** Shows or hides the <Panel id> instead of calling the backend */
+    toggles?: string
+  }
 >) {
   const cls = `sx-btn sx-btn-${variant}`
+  if (props.toggles) {
+    return (
+      <button type="button" class={cls} data-sx-toggle={props.toggles}>
+        {children}
+      </button>
+    )
+  }
   if (href) {
     return (
       <a class={cls} href={href} {...(external && { target: '_blank', rel: 'noreferrer' })}>

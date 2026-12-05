@@ -12,6 +12,8 @@ import { readLocalFile, typeOfKey } from '@shopnex/files'
 import { PUBLISHABLE_KEY_HEADER } from '@shopnex/storefront-sdk'
 import { router } from './router'
 import { createContext } from './orpc'
+import { assertRpcConfigured } from '@shopnex/rpc'
+import { log } from './log'
 
 const BASE = '/api'
 
@@ -20,8 +22,11 @@ const logError = (error: unknown) => {
   if (error instanceof ORPCError && error.status < 500) return
   // The client went away (a closed dialog cancels its in-flight queries): nothing to fix
   if (error instanceof DOMException && error.name === 'AbortError') return
-  console.error('[orpc]', error)
+  log.error({ err: error }, 'unexpected oRPC error')
 }
+
+// The routes need the resolvers registered in orpc.ts: fail here, at startup, with the reason, not at the first request
+assertRpcConfigured()
 
 const rpcHandler = new RPCHandler(router, { interceptors: [onError(logError)] })
 // API reference UI. Pinned + integrity-checked: the page runs on the admin's origin (session cookie),
@@ -47,7 +52,7 @@ const specPath = (specUrl: string) => {
   return pathname + search
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`)
 
 const apiReference = new OpenAPIReferencePlugin({
   schemaConverters: [new ZodToJsonSchemaConverter()],
@@ -96,7 +101,10 @@ const openapiHandler = new OpenAPIHandler(router, { interceptors: [onError(logEr
 export const app = new Hono().basePath(BASE)
 
 // --- transport concerns (Hono) ---
-app.use(logger())
+// Not the health check: Docker calls it every few seconds, and those lines would push the ready banner out of the startup
+// logs within a minute
+const requestLogger = logger()
+app.use((c, next) => (c.req.path === `${BASE}/v1/health` ? next() : requestLogger(c, next)))
 
 // --- uploaded files on the local disk (other storage providers serve their own URLs) ---
 // Before secureHeaders, whose same-origin resource policy would keep storefronts on other origins from

@@ -1,5 +1,3 @@
-'use client'
-
 // ✨ Generate: asks the shop's AI (Settings → AI, or an installed AI app) for a suggestion. "Use" puts it into the form
 // as an unsaved change (or applies it, where the thing saves on its own), so nothing is saved until staff decide.
 // Hidden when no app provides the capability.
@@ -7,7 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { SparklesIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import type { AiCapability, AiOutput } from '@shopnex/api/schemas'
+import type { AiCapability, AiOutput } from '@shopnex/marketplace-sdk/ai'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

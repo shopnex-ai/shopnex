@@ -22,7 +22,13 @@ const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A hex color like #8a3b32
 
 // ── definition (written by theme authors) ─────────────────────────────────────
 
-const field = { id: Id, label: z.string().min(1).max(100), info: z.string().max(500).optional() }
+const field = {
+  id: Id,
+  label: z.string().min(1).max(100),
+  info: z.string().max(500).optional(),
+  /** The editor shows neighbouring fields with the same group under one heading, e.g. "Social links" */
+  group: z.string().min(1).max(60).optional(),
+}
 
 export const ThemeSettingField = z.discriminatedUnion('type', [
   z.object({ ...field, type: z.literal('text'), default: z.string().optional(), placeholder: z.string().optional() }),
@@ -56,17 +62,50 @@ export const ThemeSettingField = z.discriminatedUnion('type', [
   z.object({ ...field, type: z.literal('code'), language: z.enum(['html', 'css']), default: z.string().optional() }),
 ])
 
+/** A kind of block: a repeatable item inside a section (a slide, an announcement, a link), as in Shopify */
+export const ThemeBlockDefinition = z.object({
+  name: z.string().min(1).max(100),
+  settings: z.array(ThemeSettingField).default([]),
+  /** How many blocks of this type one section can hold */
+  limit: z.number().int().min(1).optional(),
+})
+
+/**
+ * The page whose sections are the theme's global ones (`{% section 'announcement-bar' %}`): the same on every page. The
+ * theme editor lists them as a group at the top of each page's sections, not as a page of their own.
+ */
+export const THEME_STATIC_PAGE = 'static'
+
+/** The most blocks one section holds, whatever its definition says */
+export const MAX_SECTION_BLOCKS = 50
+
 export const ThemeSectionDefinition = z.object({
   name: z.string().min(1).max(100),
   settings: z.array(ThemeSettingField).default([]),
   /** How many times the section can appear on one page */
   limit: z.number().int().min(1).optional(),
+  /** For a global section (on the page `static`): which group of the editor's list it is in; default `header` */
+  group: z.enum(['header', 'footer']).optional(),
+  /** The block types the merchant can add to this section; none: the section has no blocks */
+  blocks: z.record(Id, ThemeBlockDefinition).default({}),
+  /** How many blocks (of any type) the section can hold; Shopify's `max_blocks` */
+  max_blocks: z.number().int().min(1).max(MAX_SECTION_BLOCKS).optional(),
 })
 
 // ── document (the merchant's choices, stored by ShopNex) ──────────────────────
 
 export const ThemeSettingValue = z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()])
 export const ThemeSettings = z.record(Id, ThemeSettingValue)
+
+export const ThemeBlock = z.object({
+  /** Stable within the section (the editor generates it) */
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  /** A key of the section definition's `blocks` */
+  type: Id,
+  /** Hidden on the storefront but kept with its settings */
+  disabled: z.boolean().optional(),
+  settings: ThemeSettings,
+})
 
 export const ThemeSection = z.object({
   /** Stable within the page (the editor generates it); lets the preview scroll to the section */
@@ -76,6 +115,8 @@ export const ThemeSection = z.object({
   /** Hidden on the storefront but kept with its settings */
   disabled: z.boolean().optional(),
   settings: ThemeSettings,
+  /** In the merchant's order. Absent: none (a section whose definition has no block types). */
+  blocks: z.array(ThemeBlock).max(MAX_SECTION_BLOCKS).optional(),
 })
 
 export const ThemePage = z.object({ sections: z.array(ThemeSection).max(50) })
@@ -89,8 +130,9 @@ export const ThemeDocument = z.object({
 })
 
 /**
- * A style: ready-made theme settings (colors, fonts…), and optionally pages. Applying one keeps the
- * merchant's `code` settings, and their sections on pages the preset doesn't define (see `applyPreset`).
+ * A style: ready-made theme settings (colors, fonts…), and optionally pages. Applying one changes only the settings the
+ * theme's styles set; the merchant's others (logo, announcement, social links, custom code…) are kept, and so are
+ * their sections on pages the preset doesn't define (see `applyPreset`).
  */
 export const ThemePreset = z.object({
   name: z.string().min(1).max(100),
@@ -121,6 +163,11 @@ export const ThemeDefinition = z.object({
   id: Id,
   name: z.string().min(1).max(100),
   version: z.string().max(50).optional(),
+  /** A picture of the theme for the admin's theme list: a path on the storefront (a theme's assets/screenshot.jpg is picked up on its own) */
+  screenshot: z
+    .string()
+    .regex(/^\/[^?#]*$/, 'A path like /shopnex/assets/acme/screenshot.jpg')
+    .optional(),
   settings: z.array(ThemeSettingField).default([]),
   sections: z.record(Id, ThemeSectionDefinition),
   pages: z.record(
@@ -135,6 +182,13 @@ export const ThemeDefinition = z.object({
       sections: z.array(ThemeSection),
     }),
   ),
+  /**
+   * Settings, sections and blocks the theme dropped on purpose, as paths (`sections/hero/settings/old_id`; a path covers
+   * what is under it). A removal that is not listed here is a break for saved themes (`unaccountedRemovals`): the pull
+   * request check (`theme-compat`) fails it unless it carries the `breaking-theme-change` label and a SQL migration that
+   * moves what merchants saved, so a change that would orphan their content can't go unnoticed.
+   */
+  removed: z.array(z.string().max(200)).default([]),
   /** Styles the merchant can start from, in display order. The theme's own defaults are always offered too. */
   presets: z.record(Id, ThemePreset).default({}),
   /** How the hosted checkout picks up the theme's look; without it checkout isn't themed */
@@ -181,6 +235,7 @@ export const ThemeSource = z.object({ files: z.record(ThemeFilePath, z.string())
 
 export type ThemeSettingField = z.infer<typeof ThemeSettingField>
 export type ThemeSettingFieldInput = z.input<typeof ThemeSettingField>
+export type ThemeBlockDefinition = z.infer<typeof ThemeBlockDefinition>
 export type ThemeSectionDefinition = z.infer<typeof ThemeSectionDefinition>
 export type ThemePreset = z.infer<typeof ThemePreset>
 export type ThemeCheckoutBranding = z.infer<typeof ThemeCheckoutBranding>
@@ -192,6 +247,7 @@ export type ThemeSource = z.infer<typeof ThemeSource>
 export type ThemeSettingValue = z.infer<typeof ThemeSettingValue>
 export type ThemeSettings = z.infer<typeof ThemeSettings>
 export type ThemeSection = z.infer<typeof ThemeSection>
+export type ThemeBlock = z.infer<typeof ThemeBlock>
 export type ThemePage = z.infer<typeof ThemePage>
 export type ThemeDocument = z.infer<typeof ThemeDocument>
 
@@ -221,6 +277,108 @@ export function resolveSettings(fields: readonly ThemeSettingField[], values: Th
   return Object.fromEntries(fields.map((f) => [f.id, valid(f, values[f.id]) ? values[f.id]! : fallback(f)]))
 }
 
+/**
+ * A section's blocks as a theme should render them: in order, each with every setting resolved. Blocks of a type
+ * the section no longer has are skipped, as are those past the section's `max_blocks` or a type's `limit`, so a
+ * document written for an older or different theme version still renders. Hidden blocks are kept (`disabled`):
+ * the editor lists them, the storefront leaves them out.
+ */
+export function resolveBlocks(section: ThemeSectionDefinition, blocks: readonly ThemeBlock[] = []): ThemeBlock[] {
+  const perType = new Map<string, number>()
+  const resolved: ThemeBlock[] = []
+  for (const block of blocks) {
+    const type = section.blocks[block.type]
+    if (!type || resolved.length >= (section.max_blocks ?? MAX_SECTION_BLOCKS)) continue
+    const count = (perType.get(block.type) ?? 0) + 1
+    if (type.limit !== undefined && count > type.limit) continue
+    perType.set(block.type, count)
+    resolved.push({ ...block, settings: resolveSettings(type.settings, block.settings) })
+  }
+  return resolved
+}
+
+/**
+ * The theme's global sections ({% section %}: the announcement bar, the footer…) as a document should hold them. The
+ * theme owns which exist, so the merchant's saved list is kept as it is (order, settings, blocks, hidden), and every
+ * section the theme's static page lists that it lacks is added with the theme's defaults, right after the nearest
+ * section before it in the theme's list. A document saved before the theme had a global section (a footer that became
+ * editable later) has none of it, and the editor and the storefront must agree that it is there.
+ *
+ * A section the merchant has counts as the theme's by id, else by type (as `{% section 'footer' %}` finds it), so a
+ * second one the merchant added never makes a duplicate. Nothing the merchant saved is changed or dropped, and
+ * resolving the result again changes nothing. `stored` undefined: the merchant never saved any, so the theme's own.
+ */
+export function resolveGlobalSections(definition: ThemeDefinition, stored?: readonly ThemeSection[]): ThemeSection[] {
+  const themeSections = definition.pages[THEME_STATIC_PAGE]?.sections ?? []
+  const result = [...(stored ?? themeSections)]
+  if (!stored) return result
+  let insertAt = 0
+  for (const base of themeSections) {
+    const has = result.findIndex((s) => s.id === base.id)
+    const found = has !== -1 ? has : result.findIndex((s) => s.type === base.type)
+    if (found !== -1) {
+      insertAt = found + 1
+      continue
+    }
+    result.splice(insertAt, 0, base)
+    insertAt++
+  }
+  return result
+}
+
+/**
+ * A stored document as the theme means it today: what the theme owns (its global sections) is always complete
+ * (`resolveGlobalSections`). Used by whatever reads a document, so the storefront and the editor see the same
+ * sections. It keeps everything else the merchant saved; settings and a page the merchant never edited are filled from
+ * the theme's defaults where they are read (`resolveSettings`, the page's default sections). Resolving again changes
+ * nothing.
+ *
+ * A change to what a document holds (a setting renamed, settings moved into blocks) is not done here but by a SQL
+ * migration in modules/db/migrations, once, for every saved theme: the pull request check refuses the change without it.
+ */
+export function resolveDocument(definition: ThemeDefinition, document: ThemeDocument): ThemeDocument {
+  if (!(THEME_STATIC_PAGE in definition.pages)) return document
+  return {
+    ...document,
+    pages: {
+      ...document.pages,
+      [THEME_STATIC_PAGE]: {
+        sections: resolveGlobalSections(definition, document.pages[THEME_STATIC_PAGE]?.sections),
+      },
+    },
+  }
+}
+
+/**
+ * Everything a theme declares that a saved document can hold something under, as sorted paths: `settings/<id>`,
+ * `sections/<type>`, `sections/<type>/settings/<id>`, `sections/<type>/blocks/<block>` and
+ * `sections/<type>/blocks/<block>/settings/<id>`. A theme's structure check keeps the last recorded list.
+ */
+export function themeStructure(definition: ThemeDefinition): string[] {
+  const paths = definition.settings.map((f) => `settings/${f.id}`)
+  for (const [type, section] of Object.entries(definition.sections)) {
+    paths.push(`sections/${type}`, ...section.settings.map((f) => `sections/${type}/settings/${f.id}`))
+    for (const [name, block] of Object.entries(section.blocks)) {
+      paths.push(
+        `sections/${type}/blocks/${name}`,
+        ...block.settings.map((f) => `sections/${type}/blocks/${name}/settings/${f.id}`),
+      )
+    }
+  }
+  return paths.sort()
+}
+
+/**
+ * What a theme used to declare (`previous`, from `themeStructure`) and no longer does, unless the theme lists it (or a
+ * path above it) in `removed`: a merchant may have content saved there, which would silently stop showing. Additions are
+ * always fine. The pull request check (`theme-compat`) fails what this returns, unless it comes with a SQL migration.
+ */
+export function unaccountedRemovals(previous: readonly string[], definition: ThemeDefinition): string[] {
+  const now = new Set(themeStructure(definition))
+  const listed = (path: string) => definition.removed.some((r) => path === r || path.startsWith(`${r}/`))
+  return previous.filter((path) => !now.has(path) && !listed(path)).sort()
+}
+
 /** The document a shop starts from: default settings and each page's default sections */
 export function defaultDocument(definition: ThemeDefinition): ThemeDocument {
   return {
@@ -230,9 +388,11 @@ export function defaultDocument(definition: ThemeDefinition): ThemeDocument {
 }
 
 /**
- * The document with a style applied (a key of `presets`, or null for the theme's defaults). Theme settings
- * come from the style, except `code` ones (the merchant's own CSS/HTML), which are kept. Pages the style
- * defines get its sections; the others keep the merchant's.
+ * The document with a style applied (a key of `presets`, or null for the theme's own look). Only the settings that
+ * styles set (any style's `settings`, e.g. colors and fonts) change: they come from the style, or are the theme's defaults
+ * where this style leaves one out, so nothing of the previous style stays behind. Every other setting, the merchant's
+ * logo, announcement, links and custom code, is kept. Pages the style defines get its sections; the others keep the
+ * merchant's.
  */
 export function applyPreset(
   definition: ThemeDefinition,
@@ -241,11 +401,8 @@ export function applyPreset(
 ): ThemeDocument {
   const preset = presetId === null ? undefined : definition.presets[presetId]
   if (presetId !== null && !preset) throw new Error(`Unknown preset: ${presetId}`)
-  const kept = Object.fromEntries(
-    definition.settings
-      .filter((f) => f.type === 'code' && f.id in document.settings)
-      .map((f) => [f.id, document.settings[f.id]!]),
-  )
+  const styled = new Set(Object.values(definition.presets).flatMap((p) => Object.keys(p.settings)))
+  const kept = Object.fromEntries(Object.entries(document.settings).filter(([id]) => !styled.has(id)))
   const { preset: _, ...rest } = document
   return {
     ...rest,
@@ -277,7 +434,13 @@ export function withoutCodeSettings(definition: ThemeDefinition, document: Theme
           sections: page.sections.flatMap((s) => {
             const section = definition.sections[s.type]
             const codeOnly = section?.settings.length && section.settings.every((f) => f.type === 'code')
-            return section && !codeOnly ? [{ ...s, settings: keep(section.settings, s.settings) }] : []
+            if (!section || codeOnly) return []
+            const { blocks, ...rest } = s
+            const kept = blocks?.flatMap((b) => {
+              const type = section.blocks[b.type]
+              return type ? [{ ...b, settings: keep(type.settings, b.settings) }] : []
+            })
+            return [{ ...rest, settings: keep(section.settings, s.settings), ...(kept && { blocks: kept }) }]
           }),
         },
       ]),

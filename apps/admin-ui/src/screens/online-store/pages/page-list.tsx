@@ -1,17 +1,15 @@
-'use client'
-
 // Online store → Pages: About, FAQ, Shipping policy… Storefronts show visible pages at /pages/{handle};
 // add them to a menu under Navigation.
 import { useQuery } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon, NotebookTextIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
+import { EmptyState } from '@/components/admin/empty-state'
 import { PageHeader } from '@/components/admin/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { formatDate } from '@/lib/format'
-import { orpc, type Outputs } from '@/lib/orpc'
+import { client, orpc, type Outputs } from '@/lib/orpc'
 
 type Page = Outputs['admin']['pages']['list'][number]
 
@@ -42,34 +40,34 @@ export function PageList() {
     }),
   ]
 
+  const addButton = (
+    <Button nativeButton={false} render={<Link to="/admin/online-store/pages/$id" params={{ id: 'new' }} />}>
+      <PlusIcon />
+      Add page
+    </Button>
+  )
+
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Pages"
-        description="About, FAQ, shipping and return policies… Add them to a menu under Navigation."
-        actions={
-          <Button
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/admin/online-store/pages/$id" params={{ id: 'new' }} />}
-          >
-            <PlusIcon />
-            Add page
-          </Button>
+      <PageHeader title="Pages" actions={addButton} />
+      <DataTable
+        countKey="pages"
+        columns={columns}
+        data={data}
+        getRowId={(p) => p.id}
+        isPending={isPending}
+        error={error}
+        blank={
+          <EmptyState icon={NotebookTextIcon} title="Add your first page" action={addButton}>
+            Pages like About, FAQ or shipping and return policies. Link them from a menu under Navigation.
+          </EmptyState>
         }
+        bulkDelete={{
+          entity: 'page',
+          remove: (ids) => client.admin.pages.deleteMany({ ids }),
+          invalidate: orpc.admin.pages.key(),
+        }}
       />
-      <Card>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            data={data}
-            getRowId={(p) => p.id}
-            isPending={isPending}
-            error={error}
-            empty="No pages yet."
-          />
-        </CardContent>
-      </Card>
     </div>
   )
 }

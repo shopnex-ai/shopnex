@@ -1,11 +1,16 @@
 import { useLoaderData } from '@tanstack/react-router'
 import { CurrentTheme } from './current-theme'
+import { ThemePicker } from './select/theme-picker'
+import { Page } from '@/components/admin/page'
 
 export function ThemePage() {
-  const { storefront, storefrontError } = useLoaderData({ from: '/admin/online-store/themes' })
+  const { storefront, storefrontError } = useLoaderData({ from: '/admin/online-store/' })
   return (
-    <div className="mx-auto max-w-4xl">
-      <CurrentTheme storefront={storefront} storefrontError={storefrontError} />
-    </div>
+    <Page>
+      <div className="space-y-4">
+        <CurrentTheme storefront={storefront} storefrontError={storefrontError} />
+        <ThemePicker storefront={storefront} />
+      </div>
+    </Page>
   )
 }

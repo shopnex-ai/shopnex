@@ -7,11 +7,15 @@ import type { AddressInfo } from 'node:net'
 import { after, before, describe, test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { appService } from '@shopnex/apps'
-import { db, schema } from '@shopnex/db'
+import { db, type Conn } from '@shopnex/db'
+import { paymentSessions } from '@shopnex/payments/schema'
 import { createJwksResolver } from '@shopnex/marketplace-sdk/keys'
 import { verifyPaymentsRequest, type PaymentsAppRequest } from '@shopnex/marketplace-sdk/payments'
+import { orderService } from '@shopnex/orders'
 import { paymentService } from '@shopnex/payments'
 import { Fixtures, SHOP, appToken, call, closeDb, ok, requireApp, sellableVariants } from '../lib'
+import { apps } from '@shopnex/core/schema'
+import { orders, orderTransactions } from '@shopnex/orders/schema'
 
 const fx = new Fixtures()
 
@@ -76,7 +80,7 @@ before(async () => {
 after(async () => {
   await fx.cleanup()
   // The app owns its method, sessions, installation and token
-  if (appId) await db.delete(schema.apps).where(eq(schema.apps.id, appId))
+  if (appId) await db.delete(apps).where(eq(apps.id, appId))
   server?.close()
   await closeDb()
 })
@@ -104,7 +108,7 @@ async function checkout() {
 }
 
 const order = async (id: string) => {
-  const [row] = await db.select().from(schema.orders).where(eq(schema.orders.id, id))
+  const [row] = await db.select().from(orders).where(eq(orders.id, id))
   return row!
 }
 const sessionOf = (orderId: string) => received.filter((r) => r.kind === 'payment' && r.orderId === orderId).at(-1)!
@@ -155,10 +159,7 @@ describe('payments app: payment sessions', () => {
     const resolved = ok(await call('POST', `/admin/payment-sessions/${id}/resolve`, { externalId: 'pi_e2e' }, auth))
     assert.equal(resolved.status, 'resolved')
     ok(await call('POST', `/admin/payment-sessions/${id}/resolve`, { externalId: 'pi_e2e' }, auth))
-    const sales = await db
-      .select()
-      .from(schema.orderTransactions)
-      .where(eq(schema.orderTransactions.orderId, placed.orderId))
+    const sales = await db.select().from(orderTransactions).where(eq(orderTransactions.orderId, placed.orderId))
     assert.equal(sales.length, 1, 'resolving twice records one sale')
     assert.equal(sales[0]!.externalId, 'pi_e2e')
     assert.equal((await order(placed.orderId)).financialStatus, 'paid')
@@ -175,10 +176,7 @@ describe('payments app: payment sessions', () => {
     assert.equal((await order(placed.orderId)).financialStatus, 'paid')
     // …once: the same event again doesn't record a second sale
     ok(await call('POST', `/admin/payment-sessions/${id}/resolve`, { externalId: 'pi_late' }, auth))
-    const sales = await db
-      .select()
-      .from(schema.orderTransactions)
-      .where(eq(schema.orderTransactions.orderId, placed.orderId))
+    const sales = await db.select().from(orderTransactions).where(eq(orderTransactions.orderId, placed.orderId))
     assert.equal(sales.length, 1)
   })
 
@@ -270,7 +268,7 @@ describe('payments app: refunds and expiry', () => {
         resolve(request)
       }
     })
-    await paymentService.cancelOrder(SHOP, placed.orderId, { reason: 'customer', restock: true })
+    await paymentService.cancelOrder(SHOP, placed.orderId, { reason: 'customer', restock: true }, db)
     assert.equal((await order(placed.orderId)).financialStatus, 'paid', 'paid until the app confirms')
     const request = await refunded
     assert.equal(request.kind, 'refund')
@@ -279,18 +277,139 @@ describe('payments app: refunds and expiry', () => {
     refundResolve = null
   })
 
+  test('a partial refund through the app leaves the order open and shows partially refunded once the app confirms', async () => {
+    const placed = await checkout()
+    const { id } = sessionOf(placed.orderId)
+    ok(await call('POST', `/admin/payment-sessions/${id}/resolve`, { externalId: 'pi_partial' }, auth))
+    const total = (await order(placed.orderId)).totalCents
+
+    const sent: PaymentsAppRequest[] = []
+    const next = () =>
+      new Promise<PaymentsAppRequest>((resolve) => {
+        refundResolve = async (request) => {
+          sent.push(request)
+          ok(
+            await call(
+              'POST',
+              `/admin/payment-sessions/${request.id}/resolve`,
+              { externalId: `re_${sent.length}` },
+              auth,
+            ),
+          )
+          resolve(request)
+        }
+      })
+
+    const first = next()
+    await paymentService.refundOrder(SHOP, placed.orderId, { amountCents: 100 }, db)
+    assert.equal((await order(placed.orderId)).financialStatus, 'paid', 'paid until the app confirms')
+    const request = await first
+    assert.equal(request.kind === 'refund' && request.amount.cents, 100)
+    assert.equal(request.kind === 'refund' && request.payment.externalId, 'pi_partial')
+    const afterFirst = await order(placed.orderId)
+    assert.equal(afterFirst.financialStatus, 'partially_refunded')
+    assert.equal(afterFirst.cancelledAt, null)
+
+    // More than is left is refused
+    await assert.rejects(paymentService.refundOrder(SHOP, placed.orderId, { amountCents: total }, db))
+
+    // Cancelling gives back only the rest
+    const second = next()
+    await paymentService.cancelOrder(SHOP, placed.orderId, { reason: 'customer', restock: true }, db)
+    const rest = await second
+    assert.equal(rest.kind === 'refund' && rest.amount.cents, total - 100)
+    assert.equal((await order(placed.orderId)).financialStatus, 'refunded')
+    refundResolve = null
+  })
+
+  // The refund is not lost when sending it fails: it stays pending with no session, and sending again picks it up
+  // (nothing calls startRefunds on a timer yet, see rule 38 in docs/invariants.md)
+  test('a refund left pending without a session is sent when startRefunds runs again', async () => {
+    const placed = await checkout()
+    const { id } = sessionOf(placed.orderId)
+    ok(await call('POST', `/admin/payment-sessions/${id}/resolve`, { externalId: 'pi_left_pending' }, auth))
+
+    // orderService.cancel books the refund; going around paymentService.cancelOrder is a send that never happened
+    await orderService.cancel(SHOP, placed.orderId, { reason: 'customer', restock: true }, db)
+    const before = received.filter((r) => r.kind === 'refund' && r.orderId === placed.orderId).length
+    assert.equal(before, 0, 'nothing was sent')
+
+    const refunded = new Promise<PaymentsAppRequest>((resolve) => {
+      refundResolve = async (request) => {
+        ok(await call('POST', `/admin/payment-sessions/${request.id}/resolve`, { externalId: 're_late' }, auth))
+        resolve(request)
+      }
+    })
+    await paymentService.startRefunds(SHOP, placed.orderId, db)
+    const request = await refunded
+    assert.equal(request.kind === 'refund' && request.payment.externalId, 'pi_left_pending')
+    assert.equal((await order(placed.orderId)).financialStatus, 'refunded')
+    refundResolve = null
+  })
+
+  // Rule 17. An order paid twice (two payment pages open on one order) is refunded against the one payment the app
+  // is told about, for the sum of both. The provider refuses more than that payment took, so the buyer is not repaid.
+  test(
+    'an order paid twice is refunded once per payment, each for what it took',
+    { todo: 'rule 17: one refund for the sum of both payments is sent against the latest one' },
+    async () => {
+      const placed = await checkout()
+      const first = sessionOf(placed.orderId)
+      // The buyer comes back late: a session with under ten minutes left is not handed out again, a new one replaces it
+      await db
+        .update(paymentSessions)
+        .set({ expiresAt: new Date(Date.now() + 5 * 60_000) })
+        .where(eq(paymentSessions.id, first.id))
+      // Both pages stay open at the provider and the buyer pays both
+      await paymentService.startPayment(SHOP, placed.orderId, { returnUrl: 'http://127.0.0.1/return' }, db)
+      const second = sessionOf(placed.orderId)
+      assert.notEqual(second.id, first.id)
+      ok(await call('POST', `/admin/payment-sessions/${first.id}/resolve`, { externalId: 'pi_first' }, auth))
+      ok(await call('POST', `/admin/payment-sessions/${second.id}/resolve`, { externalId: 'pi_second' }, auth))
+
+      const refunds: PaymentsAppRequest[] = []
+      refundResolve = async (request) => {
+        refunds.push(request)
+        ok(
+          await call(
+            'POST',
+            `/admin/payment-sessions/${request.id}/resolve`,
+            { externalId: `re_${refunds.length}` },
+            auth,
+          ),
+        )
+      }
+      await paymentService.cancelOrder(SHOP, placed.orderId, { reason: 'customer', restock: true }, db)
+      // The app answers each refund after 50ms; wait for both rather than a fixed time (rule 17 sends only one today)
+      for (let i = 0; i < 40 && refunds.length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      refundResolve = null
+
+      const perPayment = refunds.flatMap((r) =>
+        r.kind === 'refund' ? [{ externalId: r.payment.externalId, cents: r.amount.cents }] : [],
+      )
+      assert.deepEqual(
+        perPayment.sort((a, b) => String(a.externalId).localeCompare(String(b.externalId))),
+        [
+          { externalId: 'pi_first', cents: first.kind === 'payment' ? first.amount.cents : -1 },
+          { externalId: 'pi_second', cents: second.kind === 'payment' ? second.amount.cents : -1 },
+        ],
+      )
+    },
+  )
+
   test('an abandoned payment cancels the order once it expires', async () => {
     const placed = await checkout()
     const { id } = sessionOf(placed.orderId)
     await db
-      .update(schema.paymentSessions)
+      .update(paymentSessions)
       .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(schema.paymentSessions.id, id))
-    await paymentService.expireDue()
+      .where(eq(paymentSessions.id, id))
+    await paymentService.expireDue(undefined, db)
     const o = await order(placed.orderId)
     assert.ok(o.cancelledAt, 'cancelled')
     assert.equal(o.financialStatus, 'voided')
-    const [session] = await db.select().from(schema.paymentSessions).where(eq(schema.paymentSessions.id, id))
+    const [session] = await db.select().from(paymentSessions).where(eq(paymentSessions.id, id))
     assert.equal(session!.status, 'expired')
   })
 })

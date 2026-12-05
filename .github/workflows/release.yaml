@@ -40,14 +40,28 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { image: shopnex, suffix: '', file: Dockerfile, arch: amd64, runner: ubuntu-latest }
-          - { image: shopnex, suffix: '', file: Dockerfile, arch: arm64, runner: ubuntu-24.04-arm }
-          - { image: stripe, suffix: -stripe, file: Dockerfile.app, app: stripe, arch: amd64, runner: ubuntu-latest }
-          - { image: stripe, suffix: -stripe, file: Dockerfile.app, app: stripe, arch: arm64, runner: ubuntu-24.04-arm }
+          - { image: shopnex, suffix: '', file: deploy/Dockerfile, arch: amd64, runner: ubuntu-latest }
+          - { image: shopnex, suffix: '', file: deploy/Dockerfile, arch: arm64, runner: ubuntu-24.04-arm }
+          - {
+              image: stripe,
+              suffix: -stripe,
+              file: deploy/Dockerfile.app,
+              app: stripe,
+              arch: amd64,
+              runner: ubuntu-latest,
+            }
+          - {
+              image: stripe,
+              suffix: -stripe,
+              file: deploy/Dockerfile.app,
+              app: stripe,
+              arch: arm64,
+              runner: ubuntu-24.04-arm,
+            }
           - {
               image: cj-dropshipping,
               suffix: -cj-dropshipping,
-              file: Dockerfile.app,
+              file: deploy/Dockerfile.app,
               app: cj-dropshipping,
               arch: amd64,
               runner: ubuntu-latest,
@@ -55,13 +69,43 @@ jobs:
           - {
               image: cj-dropshipping,
               suffix: -cj-dropshipping,
-              file: Dockerfile.app,
+              file: deploy/Dockerfile.app,
               app: cj-dropshipping,
               arch: arm64,
               runner: ubuntu-24.04-arm,
             }
-          - { image: shippo, suffix: -shippo, file: Dockerfile.app, app: shippo, arch: amd64, runner: ubuntu-latest }
-          - { image: shippo, suffix: -shippo, file: Dockerfile.app, app: shippo, arch: arm64, runner: ubuntu-24.04-arm }
+          - {
+              image: shippo,
+              suffix: -shippo,
+              file: deploy/Dockerfile.app,
+              app: shippo,
+              arch: amd64,
+              runner: ubuntu-latest,
+            }
+          - {
+              image: shippo,
+              suffix: -shippo,
+              file: deploy/Dockerfile.app,
+              app: shippo,
+              arch: arm64,
+              runner: ubuntu-24.04-arm,
+            }
+          - {
+              image: reviews,
+              suffix: -reviews,
+              file: deploy/Dockerfile.app,
+              app: reviews,
+              arch: amd64,
+              runner: ubuntu-latest,
+            }
+          - {
+              image: reviews,
+              suffix: -reviews,
+              file: deploy/Dockerfile.app,
+              app: reviews,
+              arch: arm64,
+              runner: ubuntu-24.04-arm,
+            }
     steps:
       - uses: actions/checkout@v7
 
@@ -98,7 +142,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/digests"
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digests-${{ matrix.image }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/digests/*
@@ -116,8 +160,9 @@ jobs:
           - { image: stripe, suffix: -stripe }
           - { image: cj-dropshipping, suffix: -cj-dropshipping }
           - { image: shippo, suffix: -shippo }
+          - { image: reviews, suffix: -reviews }
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digests-${{ matrix.image }}-*
           path: ${{ runner.temp }}/digests
@@ -210,6 +255,7 @@ jobs:
           STRIPE_IMAGE: ${{ steps.image.outputs.name }}-stripe
           CJ_IMAGE: ${{ steps.image.outputs.name }}-cj-dropshipping
           SHIPPO_IMAGE: ${{ steps.image.outputs.name }}-shippo
+          REVIEWS_IMAGE: ${{ steps.image.outputs.name }}-reviews
         run: |
           gh release view "$TAG" --json body --jq .body > release-notes.md
           {
@@ -218,6 +264,7 @@ jobs:
             printf 'Stripe app: `docker pull %s:%s`\n\n' "$STRIPE_IMAGE" "$TAG"
             printf 'CJ Dropshipping app (optional): `docker pull %s:%s`\n\n' "$CJ_IMAGE" "$TAG"
             printf 'Shippo app (optional): `docker pull %s:%s`\n\n' "$SHIPPO_IMAGE" "$TAG"
+            printf 'Reviews app (optional): `docker pull %s:%s`\n\n' "$REVIEWS_IMAGE" "$TAG"
             printf 'Images are published for linux/amd64 and linux/arm64. Offline `.tar.gz` copies of both (amd64) are attached below.\n'
           } >> release-notes.md
           gh release edit "$TAG" --notes-file release-notes.md
@@ -234,3 +281,90 @@ jobs:
             exit 0
           fi
           curl --fail --silent --show-error -X POST "$HOOK"
+
+  # What `npx create-shopnex` downloads: the admin, the storefront and the migrations in one file, plain JavaScript
+  # and WebAssembly, so a single asset serves every OS and CPU (scripts/build-node-bundle.mjs).
+  node-bundle:
+    name: Attach the npx bundle
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - run: pnpm --dir templates/storefront build
+
+      - name: Build and attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/build-node-bundle.mjs "${TAG#v}" "$RUNNER_TEMP/bundle"
+          gh release upload "$TAG" "$RUNNER_TEMP"/bundle/shopnex-*-node.tgz "$RUNNER_TEMP"/bundle/shopnex-*-node.tgz.sha256 --clobber
+
+  # Publishes the two CLIs to npm once the release and its bundle are attached (each downloads the bundle of its own
+  # version, so neither may be published before that): create-shopnex (try it) and shopnex (look after a shop, see
+  # packages/cli). It uses npm trusted publishing, so there is no npm token: each package's Trusted Publisher settings
+  # on npmjs.com name this repository and this file (release.yaml). One failing does not stop the other.
+  # Pre-releases (v1.0.0-rc.1) go to the `next` dist-tag and leave `latest` alone.
+  npm:
+    name: Publish ${{ matrix.package }} to npm
+    needs: node-bundle
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: create-shopnex
+            dir: packages/create-shopnex
+          - package: shopnex
+            dir: packages/cli
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Publish
+        env:
+          TAG: ${{ github.ref_name }}
+          PACKAGE: ${{ matrix.package }}
+          DIR: ${{ matrix.dir }}
+        run: |
+          # Trusted publishing needs npm 11.5.1 or newer
+          npm --version
+          version="${TAG#v}"
+          current="$(node -p "require('./$DIR/package.json').version")"
+          if [ "$current" != "$version" ]; then
+            echo "$DIR is $current but the tag is $version: run pnpm bump before tagging" >&2
+            exit 1
+          fi
+          # A re-run of a tag that already published
+          if npm view "$PACKAGE@$version" version > /dev/null 2>&1; then
+            echo "$PACKAGE@$version is already on npm"
+            exit 0
+          fi
+          dist_tag=latest
+          if [[ "$version" == *-* ]]; then dist_tag=next; fi
+          cd "$DIR"
+          npm publish --provenance --access public --tag "$dist_tag"

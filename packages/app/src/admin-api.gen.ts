@@ -17,6 +17,22 @@ export interface paths {
         patch: operations["admin.shop.update"];
         trace?: never;
     };
+    "/products/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.products.addSamples"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/bulk": {
         parameters: {
             query?: never;
@@ -241,6 +257,70 @@ export interface paths {
         patch: operations["admin.customFields.update"];
         trace?: never;
     };
+    "/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.languages.list"];
+        put?: never;
+        post: operations["admin.languages.publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin.languages.unpublish"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.languages.translations.list"];
+        put: operations["admin.languages.translations.set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/translations/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.languages.translations.status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customers/bulk": {
         parameters: {
             query?: never;
@@ -287,6 +367,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin.customers.update"];
+        trace?: never;
+    };
+    "/customers/{id}/data-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.customers.exportData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.customers.erase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/orders/import": {
@@ -401,6 +513,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.orders.refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/overview": {
         parameters: {
             query?: never;
@@ -465,6 +593,118 @@ export interface paths {
         patch: operations["admin.discounts.update"];
         trace?: never;
     };
+    "/gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.giftCards.list"];
+        put?: never;
+        post: operations["admin.giftCards.issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-cards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.giftCards.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-cards/{id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.giftCards.adjust"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-cards/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.giftCards.disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-cards/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.giftCards.enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.storeImport.overview"];
+        put?: never;
+        post: operations["admin.storeImport.start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-import/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.storeImport.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/themes": {
         parameters: {
             query?: never;
@@ -474,7 +714,7 @@ export interface paths {
         };
         get: operations["admin.themes.list"];
         put?: never;
-        post?: never;
+        post: operations["admin.themes.add"];
         delete?: never;
         options?: never;
         head?: never;
@@ -705,6 +945,22 @@ export interface paths {
         patch: operations["admin.menus.update"];
         trace?: never;
     };
+    "/menus/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin.menus.deleteMany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pages": {
         parameters: {
             query?: never;
@@ -735,6 +991,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin.pages.update"];
+        trace?: never;
+    };
+    "/pages/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin.pages.deleteMany"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/files": {
@@ -1051,6 +1323,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.email.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.email.send"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1521,6 +1809,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.emailTemplates.list"];
+        put?: never;
+        post: operations["admin.emailTemplates.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.emailTemplates.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-templates/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.emailTemplates.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.emailTemplates.get"];
+        put?: never;
+        post?: never;
+        delete: operations["admin.emailTemplates.delete"];
+        options?: never;
+        head?: never;
+        patch: operations["admin.emailTemplates.update"];
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -1617,6 +1969,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.automations.list"];
+        put?: never;
+        post: operations["admin.automations.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.automations.get"];
+        put?: never;
+        post?: never;
+        delete: operations["admin.automations.delete"];
+        options?: never;
+        head?: never;
+        patch: operations["admin.automations.update"];
+        trace?: never;
+    };
+    "/automations/{automationId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.automations.runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.automations.fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api-tokens": {
         parameters: {
             query?: never;
@@ -1706,6 +2122,22 @@ export interface paths {
         };
         get: operations["admin.apps.catalog"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront-scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["admin.storefrontScriptsApp.configure"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1891,12 +2323,20 @@ export interface operations {
                         logo: string | null;
                         metadata: string | null;
                         currency: string;
+                        language: string;
                         storefrontUrl: string | null;
                         seoTitle: string | null;
                         seoDescription: string | null;
                         nextOrderNumber: number;
                         taxesIncluded: boolean;
                         taxShipping: boolean;
+                        unpaidOrderExpiryHours: number | null;
+                        legalName: string | null;
+                        businessAddress: string | null;
+                        taxId: string | null;
+                        cookieBanner: boolean;
+                        customerAccounts: boolean;
+                        shipToCountries: string[];
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;
@@ -1917,11 +2357,19 @@ export interface operations {
                 "application/json": {
                     name?: string;
                     currency?: string;
+                    language?: string;
                     storefrontUrl?: string | null;
                     seoTitle?: string | null;
                     seoDescription?: string | null;
                     taxesIncluded?: boolean;
                     taxShipping?: boolean;
+                    unpaidOrderExpiryHours?: (number | null) | null;
+                    legalName?: string | null;
+                    businessAddress?: string | null;
+                    taxId?: string | null;
+                    cookieBanner?: boolean;
+                    customerAccounts?: boolean;
+                    shipToCountries?: string[];
                 };
             };
         };
@@ -1939,16 +2387,44 @@ export interface operations {
                         logo: string | null;
                         metadata: string | null;
                         currency: string;
+                        language: string;
                         storefrontUrl: string | null;
                         seoTitle: string | null;
                         seoDescription: string | null;
                         nextOrderNumber: number;
                         taxesIncluded: boolean;
                         taxShipping: boolean;
+                        unpaidOrderExpiryHours: number | null;
+                        legalName: string | null;
+                        businessAddress: string | null;
+                        taxId: string | null;
+                        cookieBanner: boolean;
+                        customerAccounts: boolean;
+                        shipToCountries: string[];
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;
                     };
+                };
+            };
+        };
+    };
+    "admin.products.addSamples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
         };
@@ -2013,6 +2489,7 @@ export interface operations {
                             vendor: string;
                             fulfilledBy: string | null;
                             productType: string;
+                            isGiftCard: boolean;
                             tags: string[];
                             seoTitle: string | null;
                             seoDescription: string | null;
@@ -2092,6 +2569,7 @@ export interface operations {
                     vendor?: string;
                     fulfilledBy?: (string | null) | null;
                     productType?: string;
+                    isGiftCard?: boolean;
                     tags?: string[];
                     slug?: string;
                     seo?: {
@@ -2145,6 +2623,7 @@ export interface operations {
                         vendor: string;
                         fulfilledBy: string | null;
                         productType: string;
+                        isGiftCard: boolean;
                         tags: string[];
                         seoTitle: string | null;
                         seoDescription: string | null;
@@ -2228,6 +2707,7 @@ export interface operations {
                         vendor: string;
                         fulfilledBy: string | null;
                         productType: string;
+                        isGiftCard: boolean;
                         tags: string[];
                         seoTitle: string | null;
                         seoDescription: string | null;
@@ -2301,6 +2781,7 @@ export interface operations {
                     vendor?: string;
                     fulfilledBy?: (string | null) | null;
                     productType?: string;
+                    isGiftCard?: boolean;
                     tags?: string[];
                     slug?: string;
                     seo?: {
@@ -2340,6 +2821,7 @@ export interface operations {
                         vendor: string;
                         fulfilledBy: string | null;
                         productType: string;
+                        isGiftCard: boolean;
                         tags: string[];
                         seoTitle: string | null;
                         seoDescription: string | null;
@@ -2506,6 +2988,7 @@ export interface operations {
                         vendor: string;
                         fulfilledBy: string | null;
                         productType: string;
+                        isGiftCard: boolean;
                         tags: string[];
                         seoTitle: string | null;
                         seoDescription: string | null;
@@ -3173,6 +3656,184 @@ export interface operations {
             };
         };
     };
+    "admin.languages.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        default: string;
+                        languages: string[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.languages.publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A BCP 47 language tag, e.g. fr or pt-BR */
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        default: string;
+                        languages: string[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.languages.unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        default: string;
+                        languages: string[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.languages.translations.list": {
+        parameters: {
+            query: {
+                resource: "product" | "collection" | "page";
+                resourceId: string;
+                language?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        language: string;
+                        value: string;
+                        sourceDigest: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    }[];
+                };
+            };
+        };
+    };
+    "admin.languages.translations.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    resource: "product" | "collection" | "page";
+                    /** Format: uuid */
+                    resourceId: string;
+                    /** @description A BCP 47 language tag, e.g. fr or pt-BR */
+                    language: string;
+                    field: string;
+                    value: string;
+                    source: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        language: string;
+                        value: string;
+                        sourceDigest: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    } | null;
+                };
+            };
+        };
+    };
+    "admin.languages.translations.status": {
+        parameters: {
+            query: {
+                resource: "product" | "collection" | "page";
+                language: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        resourceId: string;
+                        field: string;
+                        sourceDigest: string;
+                    }[];
+                };
+            };
+        };
+    };
     "admin.customers.deleteMany": {
         parameters: {
             query?: never;
@@ -3376,6 +4037,95 @@ export interface operations {
             };
         };
     };
+    "admin.customers.exportData": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        schemaVersion: 1;
+                        /** Format: date-time */
+                        exportedAt: string;
+                        customer: {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            name: string | null;
+                            phone: string | null;
+                            customFields: {
+                                [key: string]: string | number | boolean;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                        loginAccount: {
+                            name: string;
+                            email: string;
+                            emailVerified: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            sessions: {
+                                [key: string]: unknown;
+                            }[];
+                        } | null;
+                        orders: {
+                            [key: string]: unknown;
+                        }[];
+                        carts: {
+                            [key: string]: unknown;
+                        }[];
+                        emails: {
+                            [key: string]: unknown;
+                        }[];
+                        unsubscribedFromReminders: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "admin.customers.erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ordersAnonymized: number;
+                        cartsCleared: number;
+                        emailsRedacted: number;
+                        webhookDeliveriesDeleted: number;
+                        loginAccountDeleted: boolean;
+                    };
+                };
+            };
+        };
+    };
     "admin.orders.importHistorical": {
         parameters: {
             query?: never;
@@ -3490,6 +4240,7 @@ export interface operations {
                                 [key: string]: unknown;
                             } | (unknown | null)[]) | null;
                             paymentGateway: string | null;
+                            languageCode: string | null;
                             paymentMethodName: string | null;
                             paymentInstructions: string | null;
                             note: string | null;
@@ -3591,6 +4342,7 @@ export interface operations {
                                 [key: string]: unknown;
                             } | (unknown | null)[]) | null;
                             paymentGateway: string | null;
+                            languageCode: string | null;
                             paymentMethodName: string | null;
                             paymentInstructions: string | null;
                             note: string | null;
@@ -3624,6 +4376,8 @@ export interface operations {
                     /** Format: email */
                     email?: string;
                     name?: string;
+                    phone?: string;
+                    note?: string;
                     items: ({
                         /** Format: uuid */
                         variantId: string;
@@ -3678,6 +4432,7 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -3770,6 +4525,7 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -3914,6 +4670,7 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -4049,6 +4806,7 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -4123,6 +4881,7 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -4197,6 +4956,80 @@ export interface operations {
                             [key: string]: unknown;
                         } | (unknown | null)[]) | null;
                         paymentGateway: string | null;
+                        languageCode: string | null;
+                        paymentMethodName: string | null;
+                        paymentInstructions: string | null;
+                        note: string | null;
+                        customFields: {
+                            [key: string]: string | number | boolean;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.orders.refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amountCents: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        orderNumber: number;
+                        /** Format: uuid */
+                        channelId: string;
+                        customerId: string | null;
+                        email: string;
+                        phone: string | null;
+                        /** @enum {string} */
+                        financialStatus: "pending" | "authorized" | "partially_paid" | "paid" | "partially_refunded" | "refunded" | "voided";
+                        /** @enum {string} */
+                        fulfillmentStatus: "unfulfilled" | "partially_fulfilled" | "fulfilled";
+                        cancelledAt: string | null;
+                        cancelReason: ("customer" | "declined" | "fraud" | "inventory" | "staff" | "other") | null;
+                        currency: string;
+                        subtotalCents: number;
+                        shippingCents: number;
+                        taxCents: number;
+                        discountCents: number;
+                        totalCents: number;
+                        taxesIncluded: boolean;
+                        taxLines: (string | number | boolean | null) | {
+                            [key: string]: unknown;
+                        } | (unknown | null)[];
+                        discountCodes: string[];
+                        shippingAddress: ((string | number | boolean | null) | {
+                            [key: string]: unknown;
+                        } | (unknown | null)[]) | null;
+                        billingAddress: ((string | number | boolean | null) | {
+                            [key: string]: unknown;
+                        } | (unknown | null)[]) | null;
+                        paymentGateway: string | null;
+                        languageCode: string | null;
                         paymentMethodName: string | null;
                         paymentInstructions: string | null;
                         note: string | null;
@@ -4524,6 +5357,422 @@ export interface operations {
             };
         };
     };
+    "admin.giftCards.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    }[];
+                };
+            };
+        };
+    };
+    "admin.giftCards.issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amountCents: number;
+                    recipientEmail?: string | null;
+                    expiresAt?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.giftCards.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        transactions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            giftCardId: string;
+                            /** @enum {string} */
+                            kind: "issue" | "redeem" | "refund" | "adjust" | "revoke";
+                            amountCents: number;
+                            balanceAfterCents: number;
+                            orderId: string | null;
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.giftCards.adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amountCents: number;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.giftCards.disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.giftCards.enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        code: string;
+                        currency: string;
+                        initialCents: number;
+                        balanceCents: number;
+                        active: boolean;
+                        expiresAt: string | null;
+                        recipientEmail: string | null;
+                        purchaseOrderId: string | null;
+                        note: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.storeImport.overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fresh: boolean;
+                        latest: {
+                            /** Format: uuid */
+                            id: string;
+                            origin: string;
+                            platform: ("shopify" | "woocommerce") | null;
+                            /** @enum {string} */
+                            status: "running" | "done" | "failed";
+                            step: string;
+                            done: number;
+                            total: number;
+                            counts: {
+                                products: number;
+                                variants: number;
+                                collections: number;
+                                pages: number;
+                                customFields?: number;
+                                skipped: number;
+                                total: number | null;
+                                currency: string;
+                                language: string | null;
+                                branded: boolean;
+                            } | null;
+                            problems: string[];
+                            error: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
+    "admin.storeImport.start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                    branding?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        origin: string;
+                        platform: ("shopify" | "woocommerce") | null;
+                        /** @enum {string} */
+                        status: "running" | "done" | "failed";
+                        step: string;
+                        done: number;
+                        total: number;
+                        counts: {
+                            products: number;
+                            variants: number;
+                            collections: number;
+                            pages: number;
+                            customFields?: number;
+                            skipped: number;
+                            total: number | null;
+                            currency: string;
+                            language: string | null;
+                            branded: boolean;
+                        } | null;
+                        problems: string[];
+                        error: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.storeImport.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        origin: string;
+                        platform: ("shopify" | "woocommerce") | null;
+                        /** @enum {string} */
+                        status: "running" | "done" | "failed";
+                        step: string;
+                        done: number;
+                        total: number;
+                        counts: {
+                            products: number;
+                            variants: number;
+                            collections: number;
+                            pages: number;
+                            customFields?: number;
+                            skipped: number;
+                            total: number | null;
+                            currency: string;
+                            language: string | null;
+                            branded: boolean;
+                        } | null;
+                        problems: string[];
+                        error: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.themes.list": {
         parameters: {
             query?: never;
@@ -4554,6 +5803,73 @@ export interface operations {
                         updatedAt: string;
                         unpublishedChanges: boolean;
                     }[];
+                };
+            };
+        };
+    };
+    "admin.themes.add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    themeId: string;
+                    name: string;
+                    document: {
+                        preset?: string;
+                        settings: {
+                            [key: string]: string | number | boolean | null;
+                        };
+                        pages: {
+                            [key: string]: {
+                                sections: {
+                                    id: string;
+                                    type: string;
+                                    disabled?: boolean;
+                                    settings: {
+                                        [key: string]: string | number | boolean | null;
+                                    };
+                                    blocks?: {
+                                        id: string;
+                                        type: string;
+                                        disabled?: boolean;
+                                        settings: {
+                                            [key: string]: string | number | boolean | null;
+                                        };
+                                    }[];
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        themeId: string;
+                        name: string;
+                        marketplaceThemeId: string | null;
+                        /** @enum {string} */
+                        role: "live" | "unpublished";
+                        publishedAt: string | null;
+                        filesVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
                 };
             };
         };
@@ -4843,6 +6159,14 @@ export interface operations {
                                     settings: {
                                         [key: string]: string | number | boolean | null;
                                     };
+                                    blocks?: {
+                                        id: string;
+                                        type: string;
+                                        disabled?: boolean;
+                                        settings: {
+                                            [key: string]: string | number | boolean | null;
+                                        };
+                                    }[];
                                 }[];
                             };
                         };
@@ -5012,6 +6336,14 @@ export interface operations {
                                     settings: {
                                         [key: string]: string | number | boolean | null;
                                     };
+                                    blocks?: {
+                                        id: string;
+                                        type: string;
+                                        disabled?: boolean;
+                                        settings: {
+                                            [key: string]: string | number | boolean | null;
+                                        };
+                                    }[];
                                 }[];
                             };
                         };
@@ -5344,6 +6676,32 @@ export interface operations {
             };
         };
     };
+    "admin.menus.deleteMany": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+        };
+    };
     "admin.pages.list": {
         parameters: {
             query?: never;
@@ -5542,6 +6900,32 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                     };
+                };
+            };
+        };
+    };
+    "admin.pages.deleteMany": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
         };
@@ -6585,6 +7969,38 @@ export interface operations {
             };
         };
     };
+    "admin.email.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    to: string;
+                    subject: string;
+                    text?: string;
+                    html?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: boolean;
+                    };
+                };
+            };
+        };
+    };
     "admin.notifications.list": {
         parameters: {
             query?: never;
@@ -6633,7 +8049,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout" | "custom";
                         orderId: string | null;
                         to: string;
                         subject: string;
@@ -8106,6 +9522,243 @@ export interface operations {
             };
         };
     };
+    "admin.emailTemplates.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        subject: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    }[];
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject?: string;
+                    body?: string;
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sample: boolean;
+                        subject: string;
+                        html: string;
+                        problem: {
+                            message: string;
+                            line: number | null;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        to: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.emailTemplates.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    subject?: string;
+                    body?: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.webhooks.list": {
         parameters: {
             query?: never;
@@ -8127,7 +9780,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -8155,7 +9808,7 @@ export interface operations {
                     /** Format: uri */
                     url: string;
                     description?: string | null;
-                    topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                    topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                     active?: boolean;
                 };
             };
@@ -8173,7 +9826,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -8209,7 +9862,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -8237,7 +9890,7 @@ export interface operations {
                     /** Format: uri */
                     url?: string;
                     description?: string | null;
-                    topics?: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                    topics?: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                     active?: boolean;
                 };
             };
@@ -8255,7 +9908,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -8291,7 +9944,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "customer.created" | "customer.updated")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -8427,6 +10080,944 @@ export interface operations {
             };
         };
     };
+    "admin.automations.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        active: boolean;
+                        /** @enum {string} */
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        steps: ({
+                            id: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "branch";
+                            conditions: {
+                                path: string;
+                                /** @enum {string} */
+                                op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                                value?: string | number | boolean;
+                            }[];
+                            then: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                            else: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    }[];
+                };
+            };
+        };
+    };
+    "admin.automations.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                    conditions: {
+                        path: string;
+                        /** @enum {string} */
+                        op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                        value?: string | number | boolean;
+                    }[];
+                    steps: ({
+                        id?: string;
+                        /** @constant */
+                        type: "wait";
+                        minutes: number;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "send_email";
+                        /** Format: uuid */
+                        templateId: string;
+                        to: string;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "http_request";
+                        /** Format: uri */
+                        url: string;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "set_field";
+                        /** @enum {string} */
+                        resource: "customer" | "order";
+                        key: string;
+                        value: string | number | boolean;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "branch";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        then: ({
+                            id?: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        })[];
+                        else: ({
+                            id?: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        })[];
+                    })[];
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        active: boolean;
+                        /** @enum {string} */
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        steps: ({
+                            id: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "branch";
+                            conditions: {
+                                path: string;
+                                /** @enum {string} */
+                                op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                                value?: string | number | boolean;
+                            }[];
+                            then: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                            else: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.automations.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        active: boolean;
+                        /** @enum {string} */
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        steps: ({
+                            id: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "branch";
+                            conditions: {
+                                path: string;
+                                /** @enum {string} */
+                                op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                                value?: string | number | boolean;
+                            }[];
+                            then: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                            else: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.automations.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        active: boolean;
+                        /** @enum {string} */
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        steps: ({
+                            id: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "branch";
+                            conditions: {
+                                path: string;
+                                /** @enum {string} */
+                                op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                                value?: string | number | boolean;
+                            }[];
+                            then: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                            else: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.automations.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @enum {string} */
+                    trigger?: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                    conditions?: {
+                        path: string;
+                        /** @enum {string} */
+                        op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                        value?: string | number | boolean;
+                    }[];
+                    steps?: ({
+                        id?: string;
+                        /** @constant */
+                        type: "wait";
+                        minutes: number;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "send_email";
+                        /** Format: uuid */
+                        templateId: string;
+                        to: string;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "http_request";
+                        /** Format: uri */
+                        url: string;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "set_field";
+                        /** @enum {string} */
+                        resource: "customer" | "order";
+                        key: string;
+                        value: string | number | boolean;
+                    } | {
+                        id?: string;
+                        /** @constant */
+                        type: "branch";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        then: ({
+                            id?: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        })[];
+                        else: ({
+                            id?: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id?: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        })[];
+                    })[];
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        shopId: string;
+                        name: string;
+                        active: boolean;
+                        /** @enum {string} */
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+                        conditions: {
+                            path: string;
+                            /** @enum {string} */
+                            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                            value?: string | number | boolean;
+                        }[];
+                        steps: ({
+                            id: string;
+                            /** @constant */
+                            type: "wait";
+                            minutes: number;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "send_email";
+                            /** Format: uuid */
+                            templateId: string;
+                            to: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "http_request";
+                            /** Format: uri */
+                            url: string;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "set_field";
+                            /** @enum {string} */
+                            resource: "customer" | "order";
+                            key: string;
+                            value: string | number | boolean;
+                        } | {
+                            id: string;
+                            /** @constant */
+                            type: "branch";
+                            conditions: {
+                                path: string;
+                                /** @enum {string} */
+                                op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+                                value?: string | number | boolean;
+                            }[];
+                            then: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                            else: ({
+                                id: string;
+                                /** @constant */
+                                type: "wait";
+                                minutes: number;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "send_email";
+                                /** Format: uuid */
+                                templateId: string;
+                                to: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "http_request";
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                id: string;
+                                /** @constant */
+                                type: "set_field";
+                                /** @enum {string} */
+                                resource: "customer" | "order";
+                                key: string;
+                                value: string | number | boolean;
+                            })[];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.automations.runs": {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            shopId: string;
+                            /** Format: uuid */
+                            automationId: string;
+                            status: string;
+                            event: (string | number | boolean | null) | {
+                                [key: string]: unknown;
+                            } | (unknown | null)[];
+                            stepId: string | null;
+                            attempts: number;
+                            /** Format: date-time */
+                            nextRunAt: string;
+                            lastError: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    "admin.automations.fields": {
+        parameters: {
+            query: {
+                trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "inventory.updated" | "customer.created" | "customer.updated";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        /** @enum {string} */
+                        type: "string" | "number" | "boolean" | "date" | "enum";
+                        values?: string[];
+                        nullable: boolean;
+                    }[];
+                };
+            };
+        };
+    };
     "admin.apiTokens.list": {
         parameters: {
             query?: never;
@@ -8447,7 +11038,7 @@ export interface operations {
                         id: string;
                         shopId: string;
                         name: string;
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         tokenPrefix: string;
                         createdById: string | null;
                         appId: string | null;
@@ -8471,7 +11062,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                    scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                 };
             };
         };
@@ -8487,7 +11078,7 @@ export interface operations {
                         id: string;
                         shopId: string;
                         name: string;
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         tokenPrefix: string;
                         createdById: string | null;
                         appId: string | null;
@@ -8523,7 +11114,7 @@ export interface operations {
                         id: string;
                         shopId: string;
                         name: string;
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         tokenPrefix: string;
                         createdById: string | null;
                         appId: string | null;
@@ -8558,7 +11149,7 @@ export interface operations {
                         appId: string;
                         shopId: string;
                         apiTokenId: string | null;
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         installedById: string | null;
                         /** Format: date-time */
                         installedAt: string;
@@ -8578,7 +11169,7 @@ export interface operations {
                             iconUrl: string | null;
                             appUrl: string;
                             redirectUrls: string[];
-                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                             clientId: string;
                             publicKey: string | null;
                             createdById: string | null;
@@ -8618,7 +11209,7 @@ export interface operations {
                         appId: string;
                         shopId: string;
                         apiTokenId: string | null;
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         installedById: string | null;
                         /** Format: date-time */
                         installedAt: string;
@@ -8685,7 +11276,7 @@ export interface operations {
                             iconUrl: string | null;
                             appUrl: string;
                             redirectUrls: string[];
-                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                             clientId: string;
                             publicKey: string | null;
                             createdById: string | null;
@@ -8699,6 +11290,34 @@ export interface operations {
                             installationId: string | null;
                             installed: boolean;
                         }[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.storefrontScriptsApp.configure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scripts: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        scripts: string[];
                     };
                 };
             };
@@ -8734,7 +11353,7 @@ export interface operations {
                         iconUrl: string | null;
                         appUrl: string;
                         redirectUrls: string[];
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         clientId: string;
                         publicKey: string | null;
                         createdById: string | null;
@@ -8764,7 +11383,7 @@ export interface operations {
                     /** Format: uri */
                     appUrl: string;
                     redirectUrls: string[];
-                    scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                    scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                 };
             };
         };
@@ -8791,7 +11410,7 @@ export interface operations {
                             iconUrl: string | null;
                             appUrl: string;
                             redirectUrls: string[];
-                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                             clientId: string;
                             publicKey: string | null;
                             createdById: string | null;
@@ -8839,7 +11458,7 @@ export interface operations {
                         iconUrl: string | null;
                         appUrl: string;
                         redirectUrls: string[];
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         clientId: string;
                         publicKey: string | null;
                         createdById: string | null;
@@ -8871,7 +11490,7 @@ export interface operations {
                     /** Format: uri */
                     appUrl?: string;
                     redirectUrls?: string[];
-                    scopes?: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                    scopes?: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                 };
             };
         };
@@ -8897,7 +11516,7 @@ export interface operations {
                         iconUrl: string | null;
                         appUrl: string;
                         redirectUrls: string[];
-                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                        scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                         clientId: string;
                         publicKey: string | null;
                         createdById: string | null;
@@ -8944,7 +11563,7 @@ export interface operations {
                             iconUrl: string | null;
                             appUrl: string;
                             redirectUrls: string[];
-                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping")[];
+                            scopes: ("read_products" | "write_products" | "read_orders" | "write_orders" | "read_customers" | "write_customers" | "read_discounts" | "write_discounts" | "read_gift_cards" | "write_gift_cards" | "read_publications" | "write_publications" | "read_payment_sessions" | "write_payment_sessions" | "read_ai_capabilities" | "write_ai_capabilities" | "read_shipping" | "write_shipping" | "write_email" | "write_storefront" | "read_translations" | "write_translations")[];
                             clientId: string;
                             publicKey: string | null;
                             createdById: string | null;

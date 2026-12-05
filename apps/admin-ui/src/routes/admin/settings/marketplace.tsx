@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/page-header'
 import { getMarketplaceInstanceUrl } from '@/screens/apps/functions'
 import { MarketplaceCard } from '@/screens/settings/marketplace-card'
 
-const DEFAULT_MARKETPLACE_URL = import.meta.env.MARKETPLACE_URL ?? 'https://apps.shopnex.com'
+const DEFAULT_MARKETPLACE_URL = import.meta.env.MARKETPLACE_URL ?? 'https://apps.shopnex.ai'
 
 export const Route = createFileRoute('/admin/settings/marketplace')({
   loader: () => getMarketplaceInstanceUrl(),
@@ -16,7 +16,7 @@ function MarketplaceSettingsPage() {
   if (!tenant?.superAdmin) return <NoAccess message="Only super admins can manage the marketplace." />
   return (
     <>
-      <PageHeader title="Marketplace" description="Connect this install to the ShopNex app marketplace." />
+      <PageHeader title="Marketplace" />
       <MarketplaceCard defaultMarketplaceUrl={DEFAULT_MARKETPLACE_URL} defaultPublicUrl={instanceUrl} />
     </>
   )

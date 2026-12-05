@@ -1,12 +1,11 @@
-'use client'
-
-import { ORPCError } from '@orpc/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useController } from 'react-hook-form'
 import { useId } from 'react'
 import { toast } from 'sonner'
-import { productFields } from '@shopnex/api/schemas'
+import { z } from 'zod'
+import { productFields } from '@shopnex/catalog/contract'
 import {
+  CheckboxField,
   FormError,
   SelectField,
   TagsField,
@@ -16,31 +15,38 @@ import {
   useZodForm,
 } from '@/components/admin/form'
 import { PageHeader } from '@/components/admin/page-header'
+import { LoadError } from '@/components/not-found'
 import { RichTextEditor } from '@/components/admin/rich-text-editor'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CustomFieldsCard } from '@/components/admin/custom-fields-card'
+import { CustomFieldsFormCard, draftOf, toValue } from '@/components/admin/custom-fields-card'
 import { orpc, type Outputs } from '@/lib/orpc'
 import { GenerateClassification, GenerateDescription, GenerateSeo } from './ai-generate'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { ProductChannelsCard } from './channels-card'
 import { MediaCard } from './media-card'
 import { VariantsCard } from './variants-card'
 
 export type Product = Outputs['admin']['products']['get']
 
-const productForm = productFields.pick({
-  title: true,
-  status: true,
-  descriptionHtml: true,
-  vendor: true,
-  productType: true,
-  tags: true,
-  slug: true,
-  seo: true,
-})
+const productForm = productFields
+  .pick({
+    title: true,
+    status: true,
+    descriptionHtml: true,
+    vendor: true,
+    productType: true,
+    isGiftCard: true,
+    tags: true,
+    slug: true,
+    seo: true,
+  })
+  .extend({
+    // The custom fields as the inputs hold them (text), by key; a field that is not set is absent
+    customFields: z.record(z.string(), z.string().optional()),
+  })
 
 const statusOptions = [
   { value: 'active', label: 'Active' },
@@ -61,21 +67,31 @@ function plainTextToHtml(text: string | null) {
     .join('')
 }
 
-const toValues = (p: Product) => ({
+type CustomFieldDefinition = Outputs['admin']['customFields']['list'][number]
+
+// Every defined custom field has a key (undefined when the product has no value), so the form's own comparison
+// with its defaults sees "not set" and "cleared" as the same thing
+const toValues = (p: Product, definitions: CustomFieldDefinition[]) => ({
   title: p.title,
   status: p.status,
   descriptionHtml: p.descriptionHtml ?? plainTextToHtml(p.description),
   vendor: p.vendor,
   productType: p.productType,
+  isGiftCard: p.isGiftCard,
   tags: p.tags,
   slug: p.slug,
   seo: { title: p.seoTitle, description: p.seoDescription },
+  customFields: Object.fromEntries(
+    definitions.map((f) => [f.key, p.customFields[f.key] === undefined ? undefined : draftOf(p.customFields[f.key]!)]),
+  ),
 })
 
 export function ProductDetail({ id, currency }: { id: string; currency: string }) {
   const product = useQuery(orpc.admin.products.get.queryOptions({ input: { id } }))
+  // Needed for the form's defaults, so the editor waits for it
+  const definitions = useQuery(orpc.admin.customFields.list.queryOptions({ input: { resource: 'product' } }))
 
-  if (product.isPending) {
+  if (product.isPending || definitions.isPending) {
     return (
       <div className="space-y-4">
         <PageHeader back={back} title={<Skeleton className="h-8 w-64" />} />
@@ -83,27 +99,30 @@ export function ProductDetail({ id, currency }: { id: string; currency: string }
       </div>
     )
   }
-  if (product.error) {
-    // BAD_REQUEST: the id in the URL isn't a valid uuid
-    const notFound =
-      product.error instanceof ORPCError && (product.error.code === 'NOT_FOUND' || product.error.code === 'BAD_REQUEST')
-    return (
-      <div className="space-y-4">
-        <PageHeader back={back} title={notFound ? 'Product not found' : 'Could not load product'} />
-        <p className="text-muted-foreground">
-          {notFound ? 'It may have been removed, or it belongs to another shop.' : product.error.message}
-        </p>
-      </div>
-    )
-  }
+  if (product.error) return <LoadError error={product.error} noun="Product" back={back} />
   // key: fresh form defaults if another product loads into this view
-  return <ProductEditor key={product.data.id} product={product.data} currency={currency} />
+  return (
+    <ProductEditor
+      key={product.data.id}
+      product={product.data}
+      definitions={definitions.data ?? []}
+      currency={currency}
+    />
+  )
 }
 
-function ProductEditor({ product, currency }: { product: Product; currency: string }) {
+function ProductEditor({
+  product,
+  definitions,
+  currency,
+}: {
+  product: Product
+  definitions: CustomFieldDefinition[]
+  currency: string
+}) {
   const queryClient = useQueryClient()
   const descriptionId = useId()
-  const form = useZodForm(productForm, { defaultValues: toValues(product) })
+  const form = useZodForm(productForm, { defaultValues: toValues(product, definitions) })
   const description = useController({ control: form.control, name: 'descriptionHtml' })
   const update = useMutation(orpc.admin.products.update.mutationOptions())
   const addToCollection = useMutation(orpc.admin.collections.addProduct.mutationOptions())
@@ -131,17 +150,26 @@ function ProductEditor({ product, currency }: { product: Product; currency: stri
     }
   }
 
-  const onSubmit = form.handleSubmit(async ({ descriptionHtml, ...values }) => {
+  const onSubmit = form.handleSubmit(async ({ descriptionHtml, customFields: drafts, ...values }) => {
+    // Only the custom fields that changed are sent (null clears one)
+    const changed = definitions.filter((f) => dirtyFields.customFields?.[f.key])
+    const badNumber = changed.find(
+      (f) => f.type === 'number' && drafts[f.key]?.trim() && !Number.isFinite(Number(drafts[f.key])),
+    )
+    if (badNumber) return void toast.error(`${badNumber.label} must be a number`)
     try {
       const saved = await update.mutateAsync({
         id: product.id,
         ...values,
+        ...(changed.length && {
+          customFields: Object.fromEntries(changed.map((f) => [f.key, toValue(f, drafts[f.key] ?? '')])),
+        }),
         // Only replace the stored description when the rich-text field was edited.
         ...(dirtyFields.descriptionHtml && { descriptionHtml: descriptionHtml || null, description: null }),
       })
       queryClient.setQueryData(orpc.admin.products.get.queryKey({ input: { id: product.id } }), saved)
       await queryClient.invalidateQueries({ queryKey: orpc.admin.products.list.key() })
-      form.reset(toValues(saved))
+      form.reset(toValues(saved, definitions))
       toast.success('Product saved')
     } catch (error) {
       setServerError(form, error, { CONFLICT: 'slug' })
@@ -163,19 +191,7 @@ function ProductEditor({ product, currency }: { product: Product; currency: stri
       />
 
       <form onSubmit={onSubmit} noValidate className="space-y-6">
-        {isDirty && (
-          <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-card/95 px-4 py-2 shadow-flyout backdrop-blur">
-            <span className="text-sm font-medium">Unsaved changes</span>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => form.reset()}>
-                Discard
-              </Button>
-              <Button data-ph-capture="save-product" type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving…' : 'Save'}
-              </Button>
-            </div>
-          </div>
-        )}
+        <UnsavedBar dirty={isDirty} saving={isSubmitting} onDiscard={() => form.reset()} capture="save-product" />
         <FormError form={form} />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -240,6 +256,7 @@ function ProductEditor({ product, currency }: { product: Product; currency: stri
                 <FieldGroup>
                   <TextField control={form.control} name="vendor" label="Vendor" />
                   <TextField control={form.control} name="productType" label="Product type" />
+                  <CheckboxField control={form.control} name="isGiftCard" label="This product is a gift card" />
                   <TagsField control={form.control} name="tags" label="Tags" description="Separate with commas" />
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Collections</p>
@@ -259,15 +276,7 @@ function ProductEditor({ product, currency }: { product: Product; currency: stri
               </CardContent>
             </Card>
 
-            <CustomFieldsCard
-              resource="product"
-              values={product.customFields}
-              save={async (customFields) => {
-                const saved = await update.mutateAsync({ id: product.id, customFields })
-                queryClient.setQueryData(orpc.admin.products.get.queryKey({ input: { id: product.id } }), saved)
-                await queryClient.invalidateQueries({ queryKey: orpc.admin.products.list.key() })
-              }}
-            />
+            <CustomFieldsFormCard resource="product" control={form.control} />
 
             <Card>
               <CardHeader>

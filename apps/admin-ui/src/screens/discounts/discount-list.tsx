@@ -1,10 +1,9 @@
-'use client'
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon, TicketPercentIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { discountCreateInput, type DiscountType } from '@shopnex/api/schemas'
+import { discountCreateInput } from '@shopnex/pricing/contract'
+import { type DiscountType } from '@shopnex/pricing/schema'
 import { describeDiscount } from '@shopnex/pricing/calculate'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
 import {
@@ -18,10 +17,10 @@ import {
   setServerError,
   useZodForm,
 } from '@/components/admin/form'
+import { EmptyState } from '@/components/admin/empty-state'
 import { PageHeader } from '@/components/admin/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -38,7 +37,6 @@ import { orpc, type Outputs } from '@/lib/orpc'
 import { client } from '@/lib/orpc'
 import { ImportDiscountsDialog } from './import-discounts'
 import { ExportDiscountsDialog } from './export-discounts'
-import { DeleteSelectedButton } from '@/components/admin/delete-selected-button'
 
 type Discount = Outputs['admin']['discounts']['list'][number]
 
@@ -59,7 +57,6 @@ function status(d: Discount): { label: string; variant: 'default' | 'secondary' 
 }
 
 export function DiscountList({ currency }: { currency: string }) {
-  const queryClient = useQueryClient()
   const { data, error, isPending } = useQuery(orpc.admin.discounts.list.queryOptions())
   const money = (cents: number) => formatMoney(cents, currency)
 
@@ -106,38 +103,36 @@ export function DiscountList({ currency }: { currency: string }) {
     <div className="space-y-4">
       <PageHeader
         title="Discounts"
-        description="Codes buyers enter at checkout. One code per order."
         actions={
           <div className="flex gap-2">
             <ImportDiscountsDialog currency={currency} />
-            <ExportDiscountsDialog />
+            <ExportDiscountsDialog currency={currency} />
             <DiscountDialog currency={currency} />
           </div>
         }
       />
-      <Card>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            data={data}
-            getRowId={(d) => d.id}
-            isPending={isPending}
-            error={error}
-            empty="No discounts yet."
-            selectionActions={(ids, clearSelection) => (
-              <DeleteSelectedButton
-                ids={ids}
-                entity={ids.length === 1 ? 'discount' : 'discounts'}
-                remove={(selected) => client.admin.discounts.deleteMany({ ids: selected })}
-                onDeleted={async () => {
-                  clearSelection()
-                  await queryClient.invalidateQueries({ queryKey: orpc.admin.discounts.key() })
-                }}
-              />
-            )}
-          />
-        </CardContent>
-      </Card>
+      <DataTable
+        countKey="discounts"
+        columns={columns}
+        data={data}
+        getRowId={(d) => d.id}
+        isPending={isPending}
+        error={error}
+        blank={
+          <EmptyState
+            icon={TicketPercentIcon}
+            title="Create your first discount"
+            action={<DiscountDialog currency={currency} />}
+          >
+            Codes that buyers enter at checkout, one code per order.
+          </EmptyState>
+        }
+        bulkDelete={{
+          entity: 'discount',
+          remove: (ids) => client.admin.discounts.deleteMany({ ids }),
+          invalidate: orpc.admin.discounts.key(),
+        }}
+      />
     </div>
   )
 }
@@ -223,7 +218,7 @@ function DiscountDialog({ discount, currency }: { discount?: Discount; currency:
         }
       }}
     >
-      <DialogTrigger render={<Button variant={discount ? 'ghost' : 'default'} size="sm" />}>
+      <DialogTrigger render={<Button variant={discount ? 'ghost' : 'default'} size={discount ? 'sm' : 'default'} />}>
         {discount ? (
           'Edit'
         ) : (

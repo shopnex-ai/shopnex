@@ -17,12 +17,17 @@ export function createAppBridge(options = {}) {
 
   /** @type {Map<string, (message: AdminMessage) => void>} */
   const waiting = new Map()
+  /** @type {Set<(theme: import('./protocol').Theme) => void>} */
+  const themeListeners = new Set()
   window.addEventListener('message', (event) => {
     // Only the admin window we're embedded in, on the instance's origin
     if (event.source !== window.parent || event.origin !== origin) return
     /** @type {AdminMessage} */
     const message = event.data
     if (message?.source !== 'shopnex-admin') return
+    // The admin's theme changed (not an answer to a request)
+    if (message.type === 'theme' && !waiting.has(message.id))
+      return themeListeners.forEach((listener) => listener(message.theme))
     waiting.get(message.id)?.(message)
   })
 
@@ -33,10 +38,14 @@ export function createAppBridge(options = {}) {
   function send(body) {
     const id = crypto.randomUUID()
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        waiting.delete(id)
-        reject(new Error(`ShopNex admin didn't answer "${body.type}"`))
-      }, timeoutMs)
+      // A dialog waits for a person, so it has no timeout
+      const timer =
+        body.type === 'confirm'
+          ? undefined
+          : setTimeout(() => {
+              waiting.delete(id)
+              reject(new Error(`ShopNex admin didn't answer "${body.type}"`))
+            }, timeoutMs)
       waiting.set(id, (message) => {
         clearTimeout(timer)
         waiting.delete(id)
@@ -60,8 +69,22 @@ export function createAppBridge(options = {}) {
       headers.set('authorization', `Bearer ${await bridge.getSessionToken()}`)
       return fetch(input, { ...init, headers })
     },
+    async getTheme() {
+      const reply = await send({ type: 'theme' })
+      if (reply.type !== 'theme') throw new Error('Unexpected reply')
+      return reply.theme
+    },
+    onThemeChange(listener) {
+      themeListeners.add(listener)
+      return () => themeListeners.delete(listener)
+    },
     async toast(message, { isError = false } = {}) {
       await send({ type: 'toast', message, isError })
+    },
+    async confirm({ title, message, label }) {
+      const reply = await send({ type: 'confirm', title, message, label })
+      if (reply.type !== 'confirm') throw new Error('Unexpected reply')
+      return reply.confirmed
     },
     async redirect(url) {
       await send({ type: 'redirect', url: new URL(url, window.location.href).toString() })

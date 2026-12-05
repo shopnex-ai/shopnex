@@ -1,9 +1,9 @@
 // Discount codes (admin: Discounts). Business logic only; every query is scoped by shopId.
 // One code per order. Usage is recorded when an order is placed (see redeem), under the discount's row lock.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
-import { db, schema, type Conn } from '@shopnex/db'
-import type { Discount, NewDiscount } from '@shopnex/db/schema'
-import { PricingError } from './errors'
+import type { Conn } from '@shopnex/db'
+import { PricingError } from './pricing.errors'
+import { discounts, type Discount, type NewDiscount } from './pricing.schema'
 
 export type DiscountInput = Pick<
   NewDiscount,
@@ -11,27 +11,23 @@ export type DiscountInput = Pick<
 >
 
 const byCode = (shopId: string, code: string) =>
-  and(eq(schema.discounts.shopId, shopId), sql`lower(${schema.discounts.code}) = ${code.trim().toLowerCase()}`)
+  and(eq(discounts.shopId, shopId), sql`lower(${discounts.code}) = ${code.trim().toLowerCase()}`)
 
-export async function list(shopId: string, conn: Conn = db) {
-  return conn
-    .select()
-    .from(schema.discounts)
-    .where(eq(schema.discounts.shopId, shopId))
-    .orderBy(desc(schema.discounts.createdAt))
+export async function list(shopId: string, conn: Conn) {
+  return conn.select().from(discounts).where(eq(discounts.shopId, shopId)).orderBy(desc(discounts.createdAt))
 }
 
-export async function getById(shopId: string, id: string, conn: Conn = db) {
+export async function getById(shopId: string, id: string, conn: Conn) {
   const [row] = await conn
     .select()
-    .from(schema.discounts)
-    .where(and(eq(schema.discounts.shopId, shopId), eq(schema.discounts.id, id)))
+    .from(discounts)
+    .where(and(eq(discounts.shopId, shopId), eq(discounts.id, id)))
   return row ?? null
 }
 
 // Case-insensitive; null when the shop has no such code
-export async function findByCode(shopId: string, code: string, conn: Conn = db) {
-  const [row] = await conn.select().from(schema.discounts).where(byCode(shopId, code))
+export async function findByCode(shopId: string, code: string, conn: Conn) {
+  const [row] = await conn.select().from(discounts).where(byCode(shopId, code))
   return row ?? null
 }
 
@@ -56,27 +52,28 @@ async function assertCodeFree(conn: Conn, shopId: string, code: string, exceptId
   }
 }
 
-export async function create(shopId: string, input: DiscountInput) {
+export async function create(shopId: string, input: DiscountInput, conn: Conn) {
   const values = normalize(input)
-  return db.transaction(async (tx) => {
+  return conn.transaction(async (tx) => {
     await assertCodeFree(tx, shopId, values.code)
     const [row] = await tx
-      .insert(schema.discounts)
+      .insert(discounts)
       .values({ ...values, shopId })
       .returning()
-    return row!
+    if (!row) throw new Error('The discount was not saved')
+    return row
   })
 }
 
 // Returns null when the discount isn't in this shop
-export async function update(shopId: string, id: string, patch: Partial<DiscountInput>) {
-  return db.transaction(async (tx) => {
+export async function update(shopId: string, id: string, patch: Partial<DiscountInput>, conn: Conn) {
+  return conn.transaction(async (tx) => {
     const current = await getById(shopId, id, tx)
     if (!current) return null
     const values = normalize({ ...current, ...patch })
     if (patch.code !== undefined) await assertCodeFree(tx, shopId, values.code, id)
     const [row] = await tx
-      .update(schema.discounts)
+      .update(discounts)
       .set({
         code: values.code,
         type: values.type,
@@ -89,27 +86,27 @@ export async function update(shopId: string, id: string, patch: Partial<Discount
         endsAt: values.endsAt,
         updatedAt: new Date(),
       })
-      .where(eq(schema.discounts.id, id))
+      .where(eq(discounts.id, id))
       .returning()
-    return row!
+    return row ?? null
   })
 }
 
 // Orders keep the code (discountCodes snapshot); their redemption rows go with the discount
-export async function remove(shopId: string, id: string) {
-  const [row] = await db
-    .delete(schema.discounts)
-    .where(and(eq(schema.discounts.shopId, shopId), eq(schema.discounts.id, id)))
+export async function remove(shopId: string, id: string, conn: Conn) {
+  const [row] = await conn
+    .delete(discounts)
+    .where(and(eq(discounts.shopId, shopId), eq(discounts.id, id)))
     .returning()
   return row ?? null
 }
 
-export async function removeMany(shopId: string, ids: string[]) {
+export async function removeMany(shopId: string, ids: string[], conn: Conn) {
   if (!ids.length) return 0
-  const deleted = await db
-    .delete(schema.discounts)
-    .where(and(eq(schema.discounts.shopId, shopId), inArray(schema.discounts.id, ids)))
-    .returning({ id: schema.discounts.id })
+  const deleted = await conn
+    .delete(discounts)
+    .where(and(eq(discounts.shopId, shopId), inArray(discounts.id, ids)))
+    .returning({ id: discounts.id })
   return deleted.length
 }
 
@@ -125,39 +122,27 @@ export function unavailableReason(d: Discount, now = new Date()): string | null 
 
 // For placing an order: locks the discount row (concurrent orders using the code queue here, so the
 // usage limit and "once per customer" hold), then checks it. Returns the discount or why it can't be used.
+// `hasRedeemed` answers "did this customer already use it": the record of a use belongs to orders, not to pricing.
 export async function checkForOrder(
   tx: Conn,
   shopId: string,
   code: string,
   customerId: string | null,
+  hasRedeemed: (discountId: string, customerId: string) => Promise<boolean>,
 ): Promise<{ discount: Discount; error: null } | { discount: null; error: string }> {
-  const [discount] = await tx.select().from(schema.discounts).where(byCode(shopId, code)).for('update')
+  const [discount] = await tx.select().from(discounts).where(byCode(shopId, code)).for('update')
   if (!discount) return { discount: null, error: `Discount code "${code.trim()}" isn't valid` }
   const reason = unavailableReason(discount)
   if (reason) return { discount: null, error: reason }
-  if (discount.oncePerCustomer && customerId) {
-    const [used] = await tx
-      .select({ id: schema.discountRedemptions.id })
-      .from(schema.discountRedemptions)
-      .where(
-        and(
-          eq(schema.discountRedemptions.discountId, discount.id),
-          eq(schema.discountRedemptions.customerId, customerId),
-        ),
-      )
-      .limit(1)
-    if (used) return { discount: null, error: `Discount code "${discount.code}" was already used` }
-  }
+  if (discount.oncePerCustomer && customerId && (await hasRedeemed(discount.id, customerId)))
+    return { discount: null, error: `Discount code "${discount.code}" was already used` }
   return { discount, error: null }
 }
 
-// Records the use, in the order's transaction (after checkForOrder locked the row)
-export async function redeem(tx: Conn, discount: Discount, order: { id: string; customerId: string | null }) {
+// Counts the use, in the order's transaction (after checkForOrder locked the row). Orders records who used it.
+export async function redeem(tx: Conn, discount: Discount) {
   await tx
-    .update(schema.discounts)
-    .set({ usageCount: sql`${schema.discounts.usageCount} + 1` })
-    .where(eq(schema.discounts.id, discount.id))
-  await tx
-    .insert(schema.discountRedemptions)
-    .values({ discountId: discount.id, orderId: order.id, customerId: order.customerId })
+    .update(discounts)
+    .set({ usageCount: sql`${discounts.usageCount} + 1` })
+    .where(eq(discounts.id, discount.id))
 }

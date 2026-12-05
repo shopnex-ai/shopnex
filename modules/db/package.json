@@ -1,11 +1,10 @@
 {
   "name": "@shopnex/db",
-  "description": "Drizzle client, schema and migrations",
+  "description": "Drizzle client and migrations",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts",
     "./secrets": "./src/secrets.ts"
   },
   "scripts": {
@@ -16,13 +15,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@shopnex/log": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
-    "dotenv": "^18.0.9",
+    "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15"
   }

@@ -1,8 +1,7 @@
-'use client'
-
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { TriangleAlertIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { PageHeader } from '@/components/admin/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +11,8 @@ import { formatDate } from '@/lib/format'
 import { orpc } from '@/lib/orpc'
 import type { Storefront } from './definition'
 import { StorefrontThumbnail } from './storefront-thumbnail'
-import type { Theme } from './theme-dialogs'
+import { useThemeDialogs, type Theme } from './theme-dialogs'
+import { ThemeMenu, copySettings } from './theme-menu'
 
 type Props = {
   /** The storefront's themes; null when it can't be reached */
@@ -27,7 +27,18 @@ function status(theme: Theme) {
 }
 
 export function CurrentTheme({ storefront, storefrontError }: Props) {
+  const queryClient = useQueryClient()
   const { data, error, isPending } = useQuery(orpc.admin.themes.list.queryOptions())
+  const { open, dialogs } = useThemeDialogs()
+  const duplicate = useMutation(
+    orpc.admin.themes.duplicate.mutationOptions({
+      onSuccess: (copy) => {
+        toast.success(`Added ${copy.name}`)
+        return queryClient.invalidateQueries({ queryKey: orpc.admin.themes.key() })
+      },
+      onError: (e) => toast.error(e.message),
+    }),
+  )
   const current = data?.find((t) => t.role === 'live')
   const theme = current && storefront?.themes.find((d) => d.id === current.themeId)
   // A live copy of a theme the storefront doesn't include: it falls back to its default theme
@@ -35,20 +46,7 @@ export function CurrentTheme({ storefront, storefrontError }: Props) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Themes"
-        description="How your online store looks"
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/admin/online-store/themes/select" />}
-          >
-            Change theme
-          </Button>
-        }
-      />
+      <PageHeader title="Online store" />
 
       {!storefront && (
         <Card>
@@ -75,7 +73,13 @@ export function CurrentTheme({ storefront, storefrontError }: Props) {
         <Card>
           <CardContent className="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-center">
             {storefront ? (
-              <StorefrontThumbnail url={storefront.url} themeId={current.id} />
+              // The live store itself (what buyers see now), not the theme's picture. Keyed by the live copy and its
+              // publish time: the iframe's URL never changes, so without it a new live theme shows the old page until a refresh
+              <StorefrontThumbnail
+                key={`${current.id}:${String(current.publishedAt)}`}
+                url={storefront.url}
+                themeId={current.id}
+              />
             ) : (
               <div className="flex aspect-[16/10] items-center justify-center rounded-md border bg-muted text-sm text-muted-foreground">
                 No preview
@@ -95,7 +99,7 @@ export function CurrentTheme({ storefront, storefrontError }: Props) {
                 {missing && (
                   <p className="text-sm text-amber-700 dark:text-amber-400">
                     Your storefront doesn’t include this theme, so buyers see {storefront.themes[0]!.name}’s defaults.
-                    Choose another one under Change theme.
+                    Choose another one under Your themes.
                   </p>
                 )}
               </div>
@@ -103,7 +107,7 @@ export function CurrentTheme({ storefront, storefrontError }: Props) {
                 {theme ? (
                   <Button
                     nativeButton={false}
-                    render={<Link to="/admin/online-store/themes/$id" params={{ id: current.id }} />}
+                    render={<Link to="/admin/online-store/editor/$id" params={{ id: current.id }} />}
                   >
                     Customize
                   </Button>
@@ -126,11 +130,20 @@ export function CurrentTheme({ storefront, storefrontError }: Props) {
                     View store
                   </Button>
                 )}
+                <ThemeMenu
+                  theme={current}
+                  onRename={() => open('rename', current)}
+                  onDuplicate={() => duplicate.mutate({ id: current.id })}
+                  onCopySettings={() => copySettings(current)}
+                  onDelete={() => open('delete', current)}
+                />
               </div>
             </div>
           </CardContent>
         </Card>
       )}
+
+      {dialogs}
     </div>
   )
 }

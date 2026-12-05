@@ -1,12 +1,12 @@
-'use client'
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { PercentIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { shopInput, taxRateInput } from '@shopnex/api/schemas'
+import { taxRateInput } from '@shopnex/pricing/contract'
+import { shopInput } from '@shopnex/tenancy/contract'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
 import { DialogDeleteButton } from '@/components/admin/dialog-delete-button'
+import { EmptyState } from '@/components/admin/empty-state'
 import {
   CheckboxField,
   FormError,
@@ -38,6 +38,7 @@ type Shop = Outputs['admin']['shop']['get']
 export function TaxesCard() {
   const { data, error, isPending } = useQuery(orpc.admin.taxRates.list.queryOptions())
   const shop = useQuery(orpc.admin.shop.get.queryOptions())
+  const [editing, setEditing] = useState<Rate | null>(null)
 
   const col = columnHelper<Rate>()
   const columns = [
@@ -51,11 +52,6 @@ export function TaxesCard() {
       header: 'Rate',
       cell: (c) => `${c.getValue()}%`,
       meta: { className: 'text-right tabular-nums' },
-    }),
-    col.display({
-      id: 'actions',
-      cell: ({ row: { original: r } }) => <RateDialog rate={r} />,
-      meta: { className: 'text-right' },
     }),
   ]
 
@@ -76,10 +72,18 @@ export function TaxesCard() {
           columns={columns}
           data={data}
           getRowId={(r) => r.id}
+          selectable={false}
+          onRowClick={setEditing}
           isPending={isPending}
           error={error}
           empty="No tax rates — checkout charges no tax."
+          blank={
+            <EmptyState icon={PercentIcon} title="Add a tax rate" action={<RateDialog size="default" />}>
+              Without a rate, checkout charges no tax. Add a rate for each country or state you charge tax in.
+            </EmptyState>
+          }
         />
+        {editing && <RateDialog key={editing.id} rate={editing} onClose={() => setEditing(null)} />}
         <Separator />
         {shop.data ? (
           <TaxSettingsForm key={shop.data.id} shop={shop.data} />
@@ -124,11 +128,16 @@ function TaxSettingsForm({ shop }: { shop: Shop }) {
         />
         <CheckboxField control={form.control} name="taxShipping" label="Charge tax on shipping" />
         <FormError form={form} />
-        <Field orientation="horizontal" className="justify-end">
-          <Button type="submit" variant="outline" disabled={isSubmitting || !isDirty}>
-            {isSubmitting ? 'Saving…' : 'Save'}
-          </Button>
-        </Field>
+        {isDirty && (
+          <Field orientation="horizontal" className="justify-end">
+            <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => form.reset()}>
+              Discard
+            </Button>
+            <Button type="submit" variant="outline" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Save'}
+            </Button>
+          </Field>
+        )}
       </FieldGroup>
     </form>
   )
@@ -137,9 +146,12 @@ function TaxSettingsForm({ shop }: { shop: Shop }) {
 const empty = { countryCode: '', province: null, name: '', ratePercent: undefined as unknown as number }
 
 // Create when `rate` is omitted, otherwise edit (or delete) it
-function RateDialog({ rate }: { rate?: Rate }) {
+function RateDialog({ rate, size = 'sm', onClose }: { rate?: Rate; size?: 'sm' | 'default'; onClose?: () => void }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  // Editing: the list opens it from a row and closes it. Creating: it has its own button
+  const editing = Boolean(rate)
+  const close = () => (editing ? onClose?.() : setOpen(false))
   const toValues = () =>
     rate
       ? { countryCode: rate.countryCode, province: rate.province, name: rate.name, ratePercent: rate.ratePercent }
@@ -156,7 +168,7 @@ function RateDialog({ rate }: { rate?: Rate }) {
       else await create.mutateAsync(values)
       await refresh()
       toast.success(rate ? 'Tax rate saved' : 'Tax rate added')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error, { CONFLICT: 'province' })
     }
@@ -167,7 +179,7 @@ function RateDialog({ rate }: { rate?: Rate }) {
       await remove.mutateAsync({ id: rate!.id })
       await refresh()
       toast.success('Tax rate deleted')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -175,22 +187,22 @@ function RateDialog({ rate }: { rate?: Rate }) {
 
   return (
     <Dialog
-      open={open}
+      open={editing || open}
       onOpenChange={(next) => {
+        if (editing) {
+          if (!next) onClose?.()
+          return
+        }
         setOpen(next)
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={rate ? 'ghost' : 'outline'} size="sm" />}>
-        {rate ? (
-          'Edit'
-        ) : (
-          <>
-            <PlusIcon />
-            Add rate
-          </>
-        )}
-      </DialogTrigger>
+      {!rate && (
+        <DialogTrigger render={<Button variant="outline" size={size} />}>
+          <PlusIcon />
+          Add rate
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{rate ? 'Edit tax rate' : 'Add tax rate'}</DialogTitle>

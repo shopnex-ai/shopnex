@@ -8,9 +8,9 @@
 //   client_credentials  shop_id of a live installation → 1-hour access token (background work)
 // Codes are only stored as SHA-256 hashes.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
-import { db, schema, type Conn } from '@shopnex/db'
-import { API_SCOPES, type ApiScope, type App, type AppInstallation } from '@shopnex/db/schema'
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm'
+import { db, type Conn } from '@shopnex/db'
+import { appUninstalled } from './apps.hooks'
 import {
   decodeJwt,
   generateKeyPair,
@@ -21,11 +21,22 @@ import {
 } from '@shopnex/marketplace-sdk/keys'
 import { APP_INSTALLED_PATH, signLifecycleRequest, type AppInstalledRequest } from '@shopnex/marketplace-sdk/lifecycle'
 import { SESSION_TOKEN_TYP, signSessionToken, type SessionTokenClaims } from '@shopnex/marketplace-sdk/session-token'
-import { mintToken, normalizeScopes, revokeTokenById, touchToken, type ApiToken } from '@shopnex/tenancy'
-import { AppError } from './errors'
+import { normalizeScopes } from '@shopnex/core/scopes'
+import { mintToken, revokeTokenById, touchToken, type ApiToken } from '@shopnex/tenancy'
+import { AppError } from './apps.errors'
 import { instanceSigner, ownKey } from './keys'
+import { callApp } from './call-app'
 import { rememberInternalUrl, serverUrl } from './internal-url'
 import { instanceUrl, reportInstallationsSoon } from './marketplace'
+import { log } from './log'
+import {
+  appAuthorizationCodes,
+  appData,
+  appInstallations,
+  appStorefrontScripts,
+  type AppInstallation,
+} from './apps.schema'
+import { API_SCOPES, type ApiScope, apiTokens, type App, apps, shops } from '@shopnex/core/schema'
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 const random = (bytes: number) => randomBytes(bytes).toString('base64url')
@@ -53,7 +64,7 @@ export function publicApp(app: App) {
 export async function registerApp(input: AppInput, createdById: string | null) {
   const { privateKey, publicKey } = await generateKeyPair()
   const [app] = await db
-    .insert(schema.apps)
+    .insert(apps)
     .values({
       ...input,
       scopes: normalizeScopes(input.scopes),
@@ -66,32 +77,28 @@ export async function registerApp(input: AppInput, createdById: string | null) {
 }
 
 // Registry functions only touch custom apps; marketplace apps are edited by their vendor on the marketplace
-const customApp = (id: string) => and(eq(schema.apps.id, id), eq(schema.apps.source, 'custom'))
+const customApp = (id: string) => and(eq(apps.id, id), eq(apps.source, 'custom'))
 
 export async function listApps() {
-  const rows = await db
-    .select()
-    .from(schema.apps)
-    .where(eq(schema.apps.source, 'custom'))
-    .orderBy(asc(schema.apps.name))
+  const rows = await db.select().from(apps).where(eq(apps.source, 'custom')).orderBy(asc(apps.name))
   return rows.map(publicApp)
 }
 
 /** The client id of an installed app by its row id (what apps call themselves), or null */
 export async function clientIdOf(id: string) {
-  const [app] = await db.select({ clientId: schema.apps.clientId }).from(schema.apps).where(eq(schema.apps.id, id))
+  const [app] = await db.select({ clientId: apps.clientId }).from(apps).where(eq(apps.id, id))
   return app?.clientId ?? null
 }
 
 export async function getApp(id: string) {
-  const [app] = await db.select().from(schema.apps).where(customApp(id))
+  const [app] = await db.select().from(apps).where(customApp(id))
   return app ? publicApp(app) : null
 }
 
 // Narrowing `scopes` doesn't touch existing installations; they keep what they were granted until re-authorized
 export async function updateApp(id: string, patch: Partial<AppInput>) {
   const [app] = await db
-    .update(schema.apps)
+    .update(apps)
     .set({ ...patch, ...(patch.scopes && { scopes: normalizeScopes(patch.scopes) }), updatedAt: new Date() })
     .where(customApp(id))
     .returning()
@@ -100,14 +107,14 @@ export async function updateApp(id: string, patch: Partial<AppInput>) {
 
 // Uninstalls it everywhere: its tokens (and their webhooks) and installations are deleted with it
 export async function deleteApp(id: string) {
-  const [app] = await db.delete(schema.apps).where(customApp(id)).returning()
+  const [app] = await db.delete(apps).where(customApp(id)).returning()
   return app ? publicApp(app) : null
 }
 
 // The old key stops working right away
 export async function rotateKey(id: string) {
   const { privateKey, publicKey } = await generateKeyPair()
-  const [app] = await db.update(schema.apps).set({ publicKey, updatedAt: new Date() }).where(customApp(id)).returning()
+  const [app] = await db.update(apps).set({ publicKey, updatedAt: new Date() }).where(customApp(id)).returning()
   return app ? { app: publicApp(app), privateKey } : null
 }
 
@@ -131,7 +138,7 @@ const covers = (granted: readonly ApiScope[], scope: ApiScope) =>
  * Without `scope`, the app gets everything it was registered with.
  */
 export async function validateAuthorizeRequest(input: { clientId: string; redirectUri?: string; scope?: string }) {
-  const [app] = await db.select().from(schema.apps).where(eq(schema.apps.clientId, input.clientId))
+  const [app] = await db.select().from(apps).where(eq(apps.clientId, input.clientId))
   if (!app) throw new AppError('invalid_client', 'Unknown app (client_id)')
   if (app.delistedAt) throw new AppError('invalid_client', 'This app is no longer available in the App Store')
   // Without redirect_uri: a managed install (the consent screen installs it, nothing is sent to the app)
@@ -154,15 +161,13 @@ export async function createAuthorizationCode(input: {
   redirectUri: string
 }) {
   const code = random(32)
-  await db.insert(schema.appAuthorizationCodes).values({
+  await db.insert(appAuthorizationCodes).values({
     ...input,
     codeHash: hash(code),
     expiresAt: new Date(Date.now() + CODE_TTL_MS),
   })
   // Housekeeping: drop codes that expired over a day ago
-  await db
-    .delete(schema.appAuthorizationCodes)
-    .where(lt(schema.appAuthorizationCodes.expiresAt, sql`now() - interval '1 day'`))
+  await db.delete(appAuthorizationCodes).where(lt(appAuthorizationCodes.expiresAt, sql`now() - interval '1 day'`))
   return code
 }
 
@@ -173,11 +178,13 @@ export async function createAuthorizationCode(input: {
  * invalid_client for unknown apps, apps without a key, and assertions that don't check out.
  */
 export async function authenticateClient(clientId: string, assertion: string) {
-  const [app] = await db.select().from(schema.apps).where(eq(schema.apps.clientId, clientId))
+  const [app] = await db.select().from(apps).where(eq(apps.clientId, clientId))
   const valid =
     app?.publicKey &&
     (await verifyClientAssertion(assertion, app.publicKey, { clientId, audience: await instanceUrl() }))
   if (!app || !valid) throw new AppError('invalid_client', 'Invalid client_id or client_assertion')
+  // Said only to a caller that proved it holds the app's key. A delisted app is not trusted with anything, installed or not
+  if (app.delistedAt) throw new AppError('invalid_client', 'This app is no longer available in the App Store')
   return app
 }
 
@@ -196,13 +203,8 @@ export async function exchangeCode(input: {
     .transaction(async (tx) => {
       const [code] = await tx
         .select()
-        .from(schema.appAuthorizationCodes)
-        .where(
-          and(
-            eq(schema.appAuthorizationCodes.codeHash, hash(input.code)),
-            eq(schema.appAuthorizationCodes.appId, app.id),
-          ),
-        )
+        .from(appAuthorizationCodes)
+        .where(and(eq(appAuthorizationCodes.codeHash, hash(input.code)), eq(appAuthorizationCodes.appId, app.id)))
         .for('update')
       if (!code || code.usedAt || code.expiresAt < new Date() || code.redirectUri !== input.redirectUri) {
         throw new AppError(
@@ -210,10 +212,7 @@ export async function exchangeCode(input: {
           'Authorization code is invalid, expired, already used, or for another redirect_uri',
         )
       }
-      await tx
-        .update(schema.appAuthorizationCodes)
-        .set({ usedAt: new Date() })
-        .where(eq(schema.appAuthorizationCodes.id, code.id))
+      await tx.update(appAuthorizationCodes).set({ usedAt: new Date() }).where(eq(appAuthorizationCodes.id, code.id))
 
       const { token, ...secret } = mintToken()
       const installation = await install(tx, {
@@ -235,17 +234,14 @@ export async function exchangeCode(input: {
 // The live installation of an app on a shop, with its (unrevoked) token
 async function liveInstallation(appId: string, shopId: string) {
   const [row] = await db
-    .select({ installation: schema.appInstallations, token: schema.apiTokens })
-    .from(schema.appInstallations)
-    .innerJoin(
-      schema.apiTokens,
-      and(eq(schema.apiTokens.id, schema.appInstallations.apiTokenId), isNull(schema.apiTokens.revokedAt)),
-    )
+    .select({ installation: appInstallations, token: apiTokens })
+    .from(appInstallations)
+    .innerJoin(apiTokens, and(eq(apiTokens.id, appInstallations.apiTokenId), isNull(apiTokens.revokedAt)))
     .where(
       and(
-        eq(schema.appInstallations.appId, appId),
-        eq(schema.appInstallations.shopId, shopId),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.appId, appId),
+        eq(appInstallations.shopId, shopId),
+        isNull(appInstallations.uninstalledAt),
       ),
     )
   return row ?? null
@@ -306,23 +302,22 @@ export async function clientCredentials(input: { clientId: string; clientAsserti
 /** Bearer access token (JWT) → the installation's API token and shop. Null if invalid, expired or uninstalled. */
 export async function resolveAccessToken(
   token: string,
-): Promise<{ token: ApiToken; shop: typeof schema.shops.$inferSelect } | null> {
+): Promise<{ token: ApiToken; shop: typeof shops.$inferSelect } | null> {
   if (decodeJwt(token)?.header.typ !== ACCESS_TOKEN_TYP) return null
   const claims = await verifyJwt<AccessTokenClaims>(token, ACCESS_TOKEN_TYP, (header) => ownKey(header.kid))
   if (!claims) return null
   const [row] = await db
-    .select({ token: schema.apiTokens, shop: schema.shops })
-    .from(schema.appInstallations)
-    .innerJoin(
-      schema.apiTokens,
-      and(eq(schema.apiTokens.id, schema.appInstallations.apiTokenId), isNull(schema.apiTokens.revokedAt)),
-    )
-    .innerJoin(schema.shops, eq(schema.shops.id, schema.appInstallations.shopId))
+    .select({ token: apiTokens, shop: shops })
+    .from(appInstallations)
+    .innerJoin(apiTokens, and(eq(apiTokens.id, appInstallations.apiTokenId), isNull(apiTokens.revokedAt)))
+    .innerJoin(shops, eq(shops.id, appInstallations.shopId))
+    .innerJoin(apps, eq(apps.id, appInstallations.appId))
     .where(
       and(
-        eq(schema.appInstallations.id, claims.sub),
-        eq(schema.appInstallations.shopId, claims.shop_id),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.id, claims.sub),
+        eq(appInstallations.shopId, claims.shop_id),
+        isNull(appInstallations.uninstalledAt),
+        isNull(apps.delistedAt),
       ),
     )
   if (!row) return null
@@ -336,7 +331,7 @@ export async function resolveAccessToken(
  */
 export async function installManaged(input: { appId: string; shopId: string; userId: string; scopes: ApiScope[] }) {
   const { installation, app } = await db.transaction(async (tx) => {
-    const [app] = await tx.select().from(schema.apps).where(eq(schema.apps.id, input.appId))
+    const [app] = await tx.select().from(apps).where(eq(apps.id, input.appId))
     if (!app) throw new AppError('APP_NOT_FOUND', 'App not found')
     const { token: _, ...secret } = mintToken()
     const installation = await install(tx, {
@@ -379,16 +374,14 @@ function notifyInstalled(app: App, installationId: string, shopId: string) {
       installationId,
     }
     const body = JSON.stringify(payload)
-    const res = await fetch(serverUrl(app.appUrl.replace(/\/$/, '')) + APP_INSTALLED_PATH, {
-      method: 'POST',
+    const res = await callApp(app.appUrl.replace(/\/$/, '') + APP_INSTALLED_PATH, {
       headers: await signLifecycleRequest(await instanceSigner(), id, body),
       body,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     })
     // 404: an app that doesn't listen for it
     if (!res.ok && res.status !== 404) throw new Error(`${res.status} ${res.statusText}`)
-  })().catch((error) => console.error(`[apps] app.installed for ${app.clientId}:`, error))
+  })().catch((error) => log.error({ err: error, clientId: app.clientId }, 'app.installed delivery failed'))
 }
 
 async function install(
@@ -402,31 +395,28 @@ async function install(
   },
 ) {
   const [existing] = await tx
-    .select({ installation: schema.appInstallations, token: schema.apiTokens })
-    .from(schema.appInstallations)
-    .leftJoin(
-      schema.apiTokens,
-      and(eq(schema.apiTokens.id, schema.appInstallations.apiTokenId), isNull(schema.apiTokens.revokedAt)),
-    )
-    .where(and(eq(schema.appInstallations.appId, input.app.id), eq(schema.appInstallations.shopId, input.shopId)))
-    .for('update', { of: schema.appInstallations })
+    .select({ installation: appInstallations, token: apiTokens })
+    .from(appInstallations)
+    .leftJoin(apiTokens, and(eq(apiTokens.id, appInstallations.apiTokenId), isNull(apiTokens.revokedAt)))
+    .where(and(eq(appInstallations.appId, input.app.id), eq(appInstallations.shopId, input.shopId)))
+    .for('update', { of: appInstallations })
 
   // Already installed: new secret and scopes on the same token row
   if (existing?.token && !existing.installation.uninstalledAt) {
     await tx
-      .update(schema.apiTokens)
+      .update(apiTokens)
       .set({ ...input.secret, scopes: input.scopes, name: input.app.name })
-      .where(eq(schema.apiTokens.id, existing.token.id))
+      .where(eq(apiTokens.id, existing.token.id))
     const [installation] = await tx
-      .update(schema.appInstallations)
+      .update(appInstallations)
       .set({ scopes: input.scopes })
-      .where(eq(schema.appInstallations.id, existing.installation.id))
+      .where(eq(appInstallations.id, existing.installation.id))
       .returning()
     return installation!
   }
 
   const [token] = await tx
-    .insert(schema.apiTokens)
+    .insert(apiTokens)
     .values({
       shopId: input.shopId,
       appId: input.app.id,
@@ -435,7 +425,7 @@ async function install(
       createdById: input.userId,
       ...input.secret,
     })
-    .returning({ id: schema.apiTokens.id })
+    .returning({ id: apiTokens.id })
   const values = {
     apiTokenId: token!.id,
     scopes: input.scopes,
@@ -444,13 +434,9 @@ async function install(
     uninstalledAt: null,
   }
   const [installation] = existing
-    ? await tx
-        .update(schema.appInstallations)
-        .set(values)
-        .where(eq(schema.appInstallations.id, existing.installation.id))
-        .returning()
+    ? await tx.update(appInstallations).set(values).where(eq(appInstallations.id, existing.installation.id)).returning()
     : await tx
-        .insert(schema.appInstallations)
+        .insert(appInstallations)
         .values({ ...values, appId: input.app.id, shopId: input.shopId })
         .returning()
   return installation!
@@ -464,18 +450,18 @@ async function install(
  */
 export async function listCatalog(shopId: string) {
   const rows = await db
-    .select({ app: schema.apps, installationId: schema.appInstallations.id })
-    .from(schema.apps)
+    .select({ app: apps, installationId: appInstallations.id })
+    .from(apps)
     .leftJoin(
-      schema.appInstallations,
+      appInstallations,
       and(
-        eq(schema.appInstallations.appId, schema.apps.id),
-        eq(schema.appInstallations.shopId, shopId),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.appId, apps.id),
+        eq(appInstallations.shopId, shopId),
+        isNull(appInstallations.uninstalledAt),
       ),
     )
-    .where(isNull(schema.apps.delistedAt))
-    .orderBy(asc(schema.apps.name))
+    .where(isNull(apps.delistedAt))
+    .orderBy(asc(apps.name))
   return rows.map((r) => ({
     ...publicApp(r.app),
     origin: r.app.source,
@@ -489,17 +475,17 @@ export async function listCatalog(shopId: string) {
 const installedApps = (shopId: string) =>
   db
     .select({
-      installation: schema.appInstallations,
-      app: schema.apps,
-      lastUsedAt: schema.apiTokens.lastUsedAt,
+      installation: appInstallations,
+      app: apps,
+      lastUsedAt: apiTokens.lastUsedAt,
     })
-    .from(schema.appInstallations)
-    .innerJoin(schema.apps, eq(schema.apps.id, schema.appInstallations.appId))
-    .leftJoin(schema.apiTokens, eq(schema.apiTokens.id, schema.appInstallations.apiTokenId))
-    .where(and(eq(schema.appInstallations.shopId, shopId), isNull(schema.appInstallations.uninstalledAt)))
+    .from(appInstallations)
+    .innerJoin(apps, eq(apps.id, appInstallations.appId))
+    .leftJoin(apiTokens, eq(apiTokens.id, appInstallations.apiTokenId))
+    .where(and(eq(appInstallations.shopId, shopId), isNull(appInstallations.uninstalledAt)))
 
 export async function listInstallations(shopId: string) {
-  const rows = (await installedApps(shopId).orderBy(desc(schema.appInstallations.installedAt))).filter(
+  const rows = (await installedApps(shopId).orderBy(desc(appInstallations.installedAt))).filter(
     ({ app }) => !isBundledAppUnavailable(app),
   )
   return rows.map(({ installation, app, lastUsedAt }) => ({
@@ -513,12 +499,12 @@ export async function listInstallations(shopId: string) {
 export async function getInstallation(shopId: string, appId: string) {
   const [row] = await db
     .select()
-    .from(schema.appInstallations)
+    .from(appInstallations)
     .where(
       and(
-        eq(schema.appInstallations.shopId, shopId),
-        eq(schema.appInstallations.appId, appId),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.shopId, shopId),
+        eq(appInstallations.appId, appId),
+        isNull(appInstallations.uninstalledAt),
       ),
     )
   return row ?? null
@@ -529,36 +515,92 @@ export async function uninstall(shopId: string, installationId: string) {
   return db.transaction(async (tx) => {
     const [installation] = await tx
       .select()
-      .from(schema.appInstallations)
+      .from(appInstallations)
       .where(
         and(
-          eq(schema.appInstallations.shopId, shopId),
-          eq(schema.appInstallations.id, installationId),
-          isNull(schema.appInstallations.uninstalledAt),
+          eq(appInstallations.shopId, shopId),
+          eq(appInstallations.id, installationId),
+          isNull(appInstallations.uninstalledAt),
         ),
       )
       .for('update')
     if (!installation) return null
     if (installation.apiTokenId) await revokeTokenById(shopId, installation.apiTokenId, tx)
-    // A payments app's method leaves checkout with it (orders keep their gateway snapshot)
+    // What other modules keep for the app goes with it: a payments app's method leaves checkout (orders keep their gateway
+    // snapshot), an AI app's capabilities stop being offered (its generations stay in the shop's history), a carrier app's service
+    // leaves checkout
+    await appUninstalled.run(tx, { shopId, appId: installation.appId })
+    // …and its scripts leave the online store
     await tx
-      .delete(schema.paymentMethods)
-      .where(and(eq(schema.paymentMethods.shopId, shopId), eq(schema.paymentMethods.appId, installation.appId)))
-    // So do an AI app's capabilities (its generations stay in the shop's history)
-    await tx
-      .delete(schema.aiProviders)
-      .where(and(eq(schema.aiProviders.shopId, shopId), eq(schema.aiProviders.appId, installation.appId)))
-    // So does a carrier app's service: its rates stop being offered at checkout
-    await tx
-      .delete(schema.carrierServices)
-      .where(and(eq(schema.carrierServices.shopId, shopId), eq(schema.carrierServices.appId, installation.appId)))
+      .delete(appStorefrontScripts)
+      .where(and(eq(appStorefrontScripts.shopId, shopId), eq(appStorefrontScripts.appId, installation.appId)))
     const [updated] = await tx
-      .update(schema.appInstallations)
+      .update(appInstallations)
       .set({ uninstalledAt: new Date(), apiTokenId: null })
-      .where(eq(schema.appInstallations.id, installationId))
+      .where(eq(appInstallations.id, installationId))
       .returning()
     return updated!
   })
+}
+
+// --- storefront scripts ---
+
+/** An app may add at most this many scripts to a shop's online store */
+export const MAX_STOREFRONT_SCRIPTS = 5
+
+/**
+ * The scripts this app adds to the shop's online store: replaces its whole set. Each address must be on the app's
+ * own origin (its registered app URL), so an app can't make ShopNex load someone else's script, and marketplace
+ * apps are refused until their listings are reviewed (a script runs on every page of the store, with the
+ * shopper's session). An empty list removes them all. Returns the set as saved.
+ */
+export async function configureStorefrontScripts(shopId: string, appId: string, scripts: string[], conn: Conn) {
+  const [app] = await conn.select().from(apps).where(eq(apps.id, appId))
+  if (!app) throw new AppError('APP_NOT_FOUND', 'App not found')
+  if (app.source === 'marketplace') {
+    throw new AppError('SCRIPTS_NOT_ALLOWED', 'Marketplace apps can not add scripts to the online store yet')
+  }
+  const appOrigin = publicOrigin(app.appUrl)
+  const wanted = [...new Set(scripts)]
+  if (wanted.length > MAX_STOREFRONT_SCRIPTS) {
+    throw new AppError('SCRIPT_URL_INVALID', `At most ${MAX_STOREFRONT_SCRIPTS} scripts`)
+  }
+  for (const src of wanted) {
+    if (!appOrigin || publicOrigin(src) !== appOrigin) {
+      throw new AppError('SCRIPT_URL_INVALID', `A script must be on the app's own origin (${appOrigin ?? app.appUrl})`)
+    }
+  }
+  await conn.transaction(async (tx) => {
+    const mine = and(eq(appStorefrontScripts.shopId, shopId), eq(appStorefrontScripts.appId, appId))
+    const have = await tx.select({ src: appStorefrontScripts.src }).from(appStorefrontScripts).where(mine)
+    for (const { src } of have) {
+      if (!wanted.includes(src))
+        await tx.delete(appStorefrontScripts).where(and(mine, eq(appStorefrontScripts.src, src)))
+    }
+    const kept = new Set(have.map((h) => h.src))
+    const added = wanted.filter((src) => !kept.has(src))
+    if (added.length) await tx.insert(appStorefrontScripts).values(added.map((src) => ({ shopId, appId, src })))
+  })
+  return wanted
+}
+
+/** What the online store loads on every page: the scripts of apps that are installed in this shop now */
+export async function storefrontScripts(shopId: string, conn: Conn) {
+  const rows = await conn
+    .select({ src: appStorefrontScripts.src })
+    .from(appStorefrontScripts)
+    .innerJoin(apps, eq(apps.id, appStorefrontScripts.appId))
+    .innerJoin(
+      appInstallations,
+      and(
+        eq(appInstallations.appId, appStorefrontScripts.appId),
+        eq(appInstallations.shopId, appStorefrontScripts.shopId),
+        isNull(appInstallations.uninstalledAt),
+      ),
+    )
+    .where(and(eq(appStorefrontScripts.shopId, shopId), isNull(apps.delistedAt), sql`${apps.source} <> 'marketplace'`))
+    .orderBy(asc(appStorefrontScripts.createdAt), asc(appStorefrontScripts.src))
+  return [...new Set(rows.map((r) => r.src))]
 }
 
 // --- embedded apps ---
@@ -566,14 +608,14 @@ export async function uninstall(shopId: string, installationId: string) {
 // A live installation of this shop, with its app (embedded app page)
 export async function getInstallationWithApp(shopId: string, installationId: string) {
   const [row] = await db
-    .select({ installation: schema.appInstallations, app: schema.apps })
-    .from(schema.appInstallations)
-    .innerJoin(schema.apps, eq(schema.apps.id, schema.appInstallations.appId))
+    .select({ installation: appInstallations, app: apps })
+    .from(appInstallations)
+    .innerJoin(apps, eq(apps.id, appInstallations.appId))
     .where(
       and(
-        eq(schema.appInstallations.shopId, shopId),
-        eq(schema.appInstallations.id, installationId),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.shopId, shopId),
+        eq(appInstallations.id, installationId),
+        isNull(appInstallations.uninstalledAt),
       ),
     )
   if (!row) return null
@@ -586,14 +628,14 @@ export async function getInstallationWithApp(shopId: string, installationId: str
  */
 export async function createSessionToken(input: { shopId: string; installationId: string; userId: string }) {
   const [row] = await db
-    .select({ installation: schema.appInstallations, clientId: schema.apps.clientId })
-    .from(schema.appInstallations)
-    .innerJoin(schema.apps, eq(schema.apps.id, schema.appInstallations.appId))
+    .select({ installation: appInstallations, clientId: apps.clientId })
+    .from(appInstallations)
+    .innerJoin(apps, eq(apps.id, appInstallations.appId))
     .where(
       and(
-        eq(schema.appInstallations.shopId, input.shopId),
-        eq(schema.appInstallations.id, input.installationId),
-        isNull(schema.appInstallations.uninstalledAt),
+        eq(appInstallations.shopId, input.shopId),
+        eq(appInstallations.id, input.installationId),
+        isNull(appInstallations.uninstalledAt),
       ),
     )
   if (!row) throw new AppError('INSTALLATION_NOT_FOUND', 'App is not installed')
@@ -615,9 +657,9 @@ const APP_DATA_MAX_KEYS = 100
 async function tokenInstallation(token: ApiToken) {
   if (!token.appId) throw new AppError('APP_NOT_FOUND', "Only an app's own token can use app data")
   const [row] = await db
-    .select({ id: schema.appInstallations.id })
-    .from(schema.appInstallations)
-    .where(and(eq(schema.appInstallations.apiTokenId, token.id), isNull(schema.appInstallations.uninstalledAt)))
+    .select({ id: appInstallations.id })
+    .from(appInstallations)
+    .where(and(eq(appInstallations.apiTokenId, token.id), isNull(appInstallations.uninstalledAt)))
   if (!row) throw new AppError('INSTALLATION_NOT_FOUND', 'App is not installed')
   return row.id
 }
@@ -625,19 +667,19 @@ async function tokenInstallation(token: ApiToken) {
 export async function listAppData(token: ApiToken) {
   const installationId = await tokenInstallation(token)
   const rows = await db
-    .select({ key: schema.appData.key, value: schema.appData.value, updatedAt: schema.appData.updatedAt })
-    .from(schema.appData)
-    .where(eq(schema.appData.installationId, installationId))
-    .orderBy(asc(schema.appData.key))
+    .select({ key: appData.key, value: appData.value, updatedAt: appData.updatedAt })
+    .from(appData)
+    .where(eq(appData.installationId, installationId))
+    .orderBy(asc(appData.key))
   return rows
 }
 
 export async function getAppData(token: ApiToken, key: string) {
   const installationId = await tokenInstallation(token)
   const [row] = await db
-    .select({ key: schema.appData.key, value: schema.appData.value, updatedAt: schema.appData.updatedAt })
-    .from(schema.appData)
-    .where(and(eq(schema.appData.installationId, installationId), eq(schema.appData.key, key)))
+    .select({ key: appData.key, value: appData.value, updatedAt: appData.updatedAt })
+    .from(appData)
+    .where(and(eq(appData.installationId, installationId), eq(appData.key, key)))
   return row ?? null
 }
 
@@ -649,21 +691,19 @@ export async function setAppData(token: ApiToken, key: string, value: unknown) {
   return db.transaction(async (tx) => {
     const [{ count }] = (await tx
       .select({ count: sql<number>`count(*)::int` })
-      .from(schema.appData)
-      .where(and(eq(schema.appData.installationId, installationId), sql`${schema.appData.key} <> ${key}`))) as [
-      { count: number },
-    ]
+      .from(appData)
+      .where(and(eq(appData.installationId, installationId), sql`${appData.key} <> ${key}`))) as [{ count: number }]
     if (count >= APP_DATA_MAX_KEYS) {
       throw new AppError('APP_DATA_TOO_LARGE', `An app can keep at most ${APP_DATA_MAX_KEYS} keys per shop`)
     }
     const [row] = await tx
-      .insert(schema.appData)
+      .insert(appData)
       .values({ installationId, key, value })
       .onConflictDoUpdate({
-        target: [schema.appData.installationId, schema.appData.key],
+        target: [appData.installationId, appData.key],
         set: { value, updatedAt: new Date() },
       })
-      .returning({ key: schema.appData.key, value: schema.appData.value, updatedAt: schema.appData.updatedAt })
+      .returning({ key: appData.key, value: appData.value, updatedAt: appData.updatedAt })
     return row!
   })
 }
@@ -671,9 +711,9 @@ export async function setAppData(token: ApiToken, key: string, value: unknown) {
 export async function deleteAppData(token: ApiToken, key: string) {
   const installationId = await tokenInstallation(token)
   const [row] = await db
-    .delete(schema.appData)
-    .where(and(eq(schema.appData.installationId, installationId), eq(schema.appData.key, key)))
-    .returning({ key: schema.appData.key })
+    .delete(appData)
+    .where(and(eq(appData.installationId, installationId), eq(appData.key, key)))
+    .returning({ key: appData.key })
   return row ?? null
 }
 
@@ -711,6 +751,16 @@ const BUNDLED_APPS = [
     name: 'Shippo',
     description: 'Live shipping rates at checkout from the carriers on your Shippo account (USPS, UPS, FedEx, DHL…).',
     scopes: ['write_shipping'] as ApiScope[],
+  },
+  {
+    clientId: 'app_reviews',
+    urlEnv: 'REVIEWS_APP_URL',
+    internalUrl: 'http://reviews:5100',
+    name: 'Reviews',
+    description:
+      'Ask buyers for product reviews after fulfillment, approve them in the admin, and show them on the storefront.',
+    // write_email: ask buyers for a review through the shop's own email settings (to its customers only)
+    scopes: ['read_orders', 'read_products', 'write_email'] as ApiScope[],
   },
 ]
 
@@ -773,9 +823,9 @@ async function syncBundledApp(bundled: BundledApp, url: string | undefined) {
     updatedAt: new Date(),
   }
   await db
-    .insert(schema.apps)
+    .insert(apps)
     .values({ ...values, clientId: bundled.clientId })
-    .onConflictDoUpdate({ target: schema.apps.clientId, set: values })
+    .onConflictDoUpdate({ target: apps.clientId, set: values })
 }
 
 /**
@@ -797,7 +847,7 @@ export function registerBundledApps() {
         failures = 0
       } catch (error) {
         if (failures === 0 && url)
-          console.warn(`[apps] ${bundled.name} not registered yet, retrying:`, (error as Error).message)
+          log.warn('%s not registered yet, retrying: %s', bundled.name, (error as Error).message)
         failingBundled.add(bundled.clientId)
         next = Math.min(5000 * 2 ** failures, 60_000)
         failures++

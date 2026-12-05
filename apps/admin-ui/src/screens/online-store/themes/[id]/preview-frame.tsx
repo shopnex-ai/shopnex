@@ -1,5 +1,3 @@
-'use client'
-
 // The real storefront in an iframe, showing the draft (preview token in the URL). After each save the
 // editor bumps `reloadKey`; the theme's preview script (`connectThemePreview` from
 // @shopnex/storefront-sdk/theme-preview) reloads in place and keeps its scroll position. A theme that never says "ready" isn't reading the draft: we
@@ -21,18 +19,37 @@ const READY_TIMEOUT_MS = 8000
 
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never
 
+const selectMessage = (sectionId: string, blockId: string | null) => ({
+  type: 'select' as const,
+  sectionId,
+  ...(blockId && { blockId }),
+})
+
 type Props = {
   storefrontUrl: string
   /** The library copy to preview (its draft) */
   copyId: string
   reloadKey: number
   selectedSectionId: string | null
+  /** The block picked inside that section, if any: the preview outlines it instead of the section */
+  selectedBlockId?: string | null
+  /** The merchant clicked a section (or a block of it) in the preview */
+  onPick?: (sectionId: string, blockId?: string) => void
   /** Which page of the storefront to show, e.g. "/collections/all" */
   path?: string
   device: 'desktop' | 'mobile'
 }
 
-export function PreviewFrame({ storefrontUrl, copyId, reloadKey, selectedSectionId, path = '/', device }: Props) {
+export function PreviewFrame({
+  storefrontUrl,
+  copyId,
+  reloadKey,
+  selectedSectionId,
+  selectedBlockId = null,
+  onPick,
+  path = '/',
+  device,
+}: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const origin = new URL(storefrontUrl).origin
   const [token, setToken] = useState<string | null>(null)
@@ -41,6 +58,10 @@ export function PreviewFrame({ storefrontUrl, copyId, reloadKey, selectedSection
   const [noBridge, setNoBridge] = useState(false)
   const selected = useRef(selectedSectionId)
   selected.current = selectedSectionId
+  const selectedBlock = useRef(selectedBlockId)
+  selectedBlock.current = selectedBlockId
+  const picked = useRef(onPick)
+  picked.current = onPick
 
   const post = (message: DistributiveOmit<ThemeEditorMessage, 'source'>) =>
     frame.current?.contentWindow?.postMessage({ source: THEME_EDITOR_SOURCE, ...message }, origin)
@@ -60,9 +81,13 @@ export function PreviewFrame({ storefrontUrl, copyId, reloadKey, selectedSection
     function onMessage(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return
       if (!isThemePreviewMessage(event.data)) return
+      if (event.data.type === 'select') {
+        picked.current?.(event.data.sectionId, event.data.blockId)
+        return
+      }
       setReady(true)
       setNoBridge(false)
-      if (selected.current) post({ type: 'select', sectionId: selected.current })
+      if (selected.current) post(selectMessage(selected.current, selectedBlock.current))
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -85,9 +110,9 @@ export function PreviewFrame({ storefrontUrl, copyId, reloadKey, selectedSection
   }, [reloadKey])
 
   useEffect(() => {
-    if (ready && selectedSectionId) post({ type: 'select', sectionId: selectedSectionId })
+    if (ready && selectedSectionId) post(selectMessage(selectedSectionId, selectedBlockId))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSectionId, ready])
+  }, [selectedSectionId, selectedBlockId, ready])
 
   const src = token
     ? `${storefrontUrl.replace(/\/$/, '')}${path}?${THEME_PREVIEW_PARAM}=${encodeURIComponent(token)}`
@@ -105,7 +130,7 @@ export function PreviewFrame({ storefrontUrl, copyId, reloadKey, selectedSection
         <div
           className={cn(
             'relative h-full overflow-hidden rounded-md border bg-white shadow-sm transition-[width]',
-            device === 'mobile' ? 'w-[390px]' : 'w-full',
+            device === 'mobile' ? 'w-[390px] max-w-full' : 'w-full',
           )}
         >
           {src && (

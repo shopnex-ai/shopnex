@@ -1,17 +1,16 @@
-'use client'
-
-import { ORPCError } from '@orpc/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CustomFieldsCard } from '@/components/admin/custom-fields-card'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
 import { OrderStatusBadges } from '@/components/admin/order-status'
 import { PageHeader } from '@/components/admin/page-header'
+import { LoadError } from '@/components/not-found'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, orderName } from '@/lib/format'
 import { formatMoney } from '@/lib/money'
 import { orpc, type Outputs } from '@/lib/orpc'
 import { CustomerForm } from '../customer-form'
+import { PrivacyCard } from './privacy-card'
 
 type Order = Outputs['admin']['orders']['list']['items'][number]
 
@@ -31,7 +30,8 @@ const orderColumns = [
 
 const back = { to: '/admin/customers', label: 'Customers' } as const
 
-export function CustomerDetail({ id }: { id: string }) {
+/** `canManage`: owners and admins, who may export and erase a customer's personal data */
+export function CustomerDetail({ id, canManage }: { id: string; canManage: boolean }) {
   const queryClient = useQueryClient()
   const customer = useQuery(orpc.admin.customers.get.queryOptions({ input: { id } }))
   const update = useMutation(orpc.admin.customers.update.mutationOptions())
@@ -47,20 +47,7 @@ export function CustomerDetail({ id }: { id: string }) {
       </div>
     )
   }
-  if (customer.error) {
-    // BAD_REQUEST: the id in the URL isn't a valid uuid
-    const notFound =
-      customer.error instanceof ORPCError &&
-      (customer.error.code === 'NOT_FOUND' || customer.error.code === 'BAD_REQUEST')
-    return (
-      <div className="space-y-4">
-        <PageHeader back={back} title={notFound ? 'Customer not found' : 'Could not load customer'} />
-        <p className="text-muted-foreground">
-          {notFound ? 'It may have been removed, or it belongs to another shop.' : customer.error.message}
-        </p>
-      </div>
-    )
-  }
+  if (customer.error) return <LoadError error={customer.error} noun="Customer" back={back} />
 
   const c = customer.data
   return (
@@ -89,6 +76,7 @@ export function CustomerDetail({ id }: { id: string }) {
               await queryClient.invalidateQueries({ queryKey: orpc.admin.customers.key() })
             }}
           />
+          {canManage && <PrivacyCard id={c.id} email={c.email} />}
         </div>
         <Card>
           <CardHeader>

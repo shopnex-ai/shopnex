@@ -1,4 +1,8 @@
+import type { Conn } from '@shopnex/db'
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
+import { createLogger } from '@shopnex/log'
+
+const log = createLogger('shopnex')
 
 type StartupGlobal = typeof globalThis & {
   shopnexBackgroundServices?: Promise<void>
@@ -10,27 +14,49 @@ const startupGlobal = globalThis as StartupGlobal
 // checkout down with it: log it instead. Registered once, also across dev reloads.
 if (!startupGlobal.shopnexRejectionLogger) {
   startupGlobal.shopnexRejectionLogger = true
-  process.on('unhandledRejection', (reason) => console.error('[shopnex] unhandled rejection:', reason))
+  process.on('unhandledRejection', (reason) => log.error({ err: reason }, 'unhandled rejection'))
 }
 
 function startBackgroundServices() {
   startupGlobal.shopnexBackgroundServices ??= (async () => {
+    // The embedded database (DATABASE_URL=pglite:…) is migrated here, before anything queries it
+    const { db, prepareDatabase } = await import('@shopnex/db')
+    await prepareDatabase()
     const [
       { startDeliveryWorker },
       { startPaymentsWorker },
-      { startEmailWorker },
+      { startAutomationsWorker },
+      { setField },
+      { startEmailWorker, customTemplateService },
+      { assertPublicHost, publicFetch },
       { isMultiTenant },
       { appService, instanceSignature, marketplaceService, serverUrl },
     ] = await Promise.all([
       import('@shopnex/webhooks/worker'),
       import('@shopnex/payments/worker'),
+      import('@shopnex/automations/worker'),
+      import('@shopnex/api/automation-actions'),
       import('@shopnex/email'),
+      import('@shopnex/webhooks/network'),
       import('@shopnex/tenancy'),
       import('@shopnex/apps'),
     ])
-    startDeliveryWorker({ allowPrivateNetworks: !isMultiTenant, instanceSignature, resolveUrl: serverUrl })
-    startPaymentsWorker()
-    startEmailWorker()
+    startDeliveryWorker({ allowPrivateNetworks: !isMultiTenant, instanceSignature, resolveUrl: serverUrl }, db)
+    startPaymentsWorker(db)
+    startAutomationsWorker(
+      {
+        sendTemplate: customTemplateService.sendTemplate,
+        setField,
+        // Same rule as webhook endpoints: a merchant-typed URL may not reach the platform's own network in multi-tenant mode
+        assertUrl: async (url) => {
+          if (isMultiTenant) await assertPublicHost(url)
+        },
+        // ... and the request connects to the address that was checked, so a DNS answer that changes cannot reach inside
+        fetch: isMultiTenant ? publicFetch : fetch,
+      },
+      db,
+    )
+    startEmailWorker(db)
     marketplaceService.startMarketplaceSync()
     appService.registerBundledApps()
   })().catch((error) => {

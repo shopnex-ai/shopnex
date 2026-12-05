@@ -1,10 +1,12 @@
 export * as orderService from './orders'
+export { orderCreditRefunded, orderEvent, orderFullyRefunded, type OrderEvent } from './orders.hooks'
 export type { CancelInput, CreateOrderInput, FulfillInput, ListOrdersInput, OrderLineInput } from './orders'
-export { OrderError, type OrderErrorCode, type OrderErrorData } from './errors'
+export { OrderError, type OrderErrorCode, type OrderErrorData } from './orders.errors'
 export {
   CANCEL_REASONS,
   FINANCIAL_STATUSES,
   FULFILLMENT_STATUSES,
+  GIFT_CARD_GATEWAY,
   type CancelReason,
   type FinancialStatus,
   type FulfillmentStatus,
@@ -12,5 +14,5 @@ export {
   type Order,
   type OrderItem,
   type TaxLine,
-} from '@shopnex/db/schema'
+} from './orders.schema'
 export * as orderAnalytics from './analytics'

@@ -2,7 +2,7 @@
 // say about it. The Configuration page is generated from this. tests/env-vars.test.ts fails when code reads a
 // variable that is not listed here, or a listed one is no longer read, so the page cannot drift from the code.
 
-export type EnvVar = {
+export interface EnvVar {
   /** Name, or a pattern like `<NAME>_APP_INTERNAL_URL` (never matched against the code) */
   name: string
   required: boolean
@@ -13,7 +13,46 @@ export type EnvVar = {
 }
 
 export const ENV_VARS: EnvVar[] = [
-  { name: 'DATABASE_URL', required: true, description: 'PostgreSQL connection string.' },
+  {
+    name: 'DATABASE_URL',
+    required: true,
+    description:
+      'PostgreSQL connection string. `pglite:<directory>` (or `pglite:memory`) runs an embedded PGlite database inside the server instead, migrated at start: for trying ShopNex out on one machine, not for production.',
+  },
+  {
+    name: 'SHOPNEX_MIGRATIONS_DIR',
+    required: false,
+    description:
+      'Folder with the database migrations (the one that holds `meta/_journal.json`). Read when the server migrates the database itself at start: the embedded database (`pglite:`), or PostgreSQL with `SHOPNEX_AUTO_MIGRATE`. Found automatically when the server runs from the repository.',
+  },
+  {
+    name: 'SHOPNEX_AUTO_MIGRATE',
+    required: false,
+    default: 'false',
+    description:
+      "Set to `true` to apply the database migrations at start on PostgreSQL, as the embedded database always does. Run one server at a time with it (there is no lock between servers). `npx create-shopnex` sets it. Otherwise migrate with `pnpm db:migrate` or the deploy's migration step.",
+  },
+  {
+    name: 'SHOPNEX_DB_GUARD',
+    required: false,
+    default: 'throw',
+    description:
+      'Only for the embedded database (`pglite:`), which has one connection. A query, or a new transaction, sent on the shared database handle while a transaction is open would wait for that transaction for ever and freeze the shop. `throw` (the default) fails it at once with an error that says where the outer transaction was opened, `warn` logs it and carries on, `off` turns the check off. Report such an error as a bug; PostgreSQL is not affected.',
+  },
+  {
+    name: 'LOG_LEVEL',
+    required: false,
+    default: 'info',
+    description:
+      'How much the server logs: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. Modules that log through `@shopnex/log` (payments and email so far) follow it; the others still write straight to the console.',
+  },
+  {
+    name: 'LOG_FORMAT',
+    required: false,
+    default: 'text',
+    description:
+      'Set to `json` to write one JSON line per log entry, with the keys of pino (`level` as a number, `time` in milliseconds, `pid`, `hostname`, `name`, `msg` and your fields), for a log collector. Otherwise entries are readable text like `[payments] ERROR message key=value`.',
+  },
   {
     name: 'SHOPNEX_SECRET',
     required: true,
@@ -95,7 +134,7 @@ export const ENV_VARS: EnvVar[] = [
   {
     name: 'MARKETPLACE_URL',
     required: false,
-    default: 'https://apps.shopnex.com',
+    default: 'https://apps.shopnex.ai',
     description: 'App Marketplace instances connect to.',
   },
   {
@@ -114,6 +153,12 @@ export const ENV_VARS: EnvVar[] = [
     name: 'SHIPPO_APP_URL',
     required: false,
     description: 'Public URL of the optional Shippo app. Set it on ShopNex to make the app installable.',
+  },
+  {
+    name: 'REVIEWS_APP_URL',
+    required: false,
+    description:
+      'Public URL of the optional Reviews app (`apps/reviews`, port 5100). Set it on ShopNex to make the app installable; under Docker set it on the `reviews` service (defaults to `https://reviews.<DOMAIN>` when `DOMAIN` is set in the deploy compose file). The app also reads `REVIEWS_APP_KEY`, `APP_DATABASE_URL` (its reviews live in a schema of their own, `app_reviews`, of that Postgres; defaults to `DATABASE_URL` when that is Postgres) and `CLIENT_IP_HEADER` (the header carrying the visitor address behind a proxy, for its rate limits).',
   },
   {
     name: 'SHOPNEX_BUNDLED_APPS',

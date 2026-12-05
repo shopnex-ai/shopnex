@@ -1,6 +1,4 @@
-'use client'
-
-// Forms validate with the same zod schemas the API uses (@shopnex/api/schemas), so the browser
+// Forms validate with the same zod schemas the API uses (each module's `contract`), so the browser
 // rejects exactly what the server would — before a round trip.
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ORPCError } from '@orpc/client'
@@ -22,7 +20,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { formatCentsInput, toCents } from '@/lib/money'
+import { formatMinorInput, toMinor } from '@/lib/money'
 import '@/lib/zod-messages'
 
 export function useZodForm<TInput extends FieldValues, TOutput extends FieldValues>(
@@ -80,6 +78,8 @@ type TextFieldProps<T extends FieldValues> = BaseFieldProps<T> & {
   nullable?: boolean
   /** A "?" inside the field that explains it on hover or focus */
   hint?: string
+  /** Called with the new text just before the form's value changes (so the old one is still readable) */
+  onValueChange?: (value: string) => void
 } & Omit<ComponentProps<'input'>, 'name' | 'value' | 'defaultValue' | 'onChange' | 'onBlur'>
 
 export function TextField<T extends FieldValues>({
@@ -90,6 +90,7 @@ export function TextField<T extends FieldValues>({
   nullable,
   required,
   hint,
+  onValueChange,
   ...inputProps
 }: TextFieldProps<T>) {
   const id = useId()
@@ -104,7 +105,10 @@ export function TextField<T extends FieldValues>({
       name={field.name}
       value={field.value ?? ''}
       onBlur={field.onBlur}
-      onChange={(e) => field.onChange(nullable && e.target.value === '' ? null : e.target.value)}
+      onChange={(e) => {
+        onValueChange?.(e.target.value)
+        field.onChange(nullable && e.target.value === '' ? null : e.target.value)
+      }}
       aria-invalid={fieldState.invalid || undefined}
     />
   )
@@ -228,7 +232,7 @@ const split = (text: string) =>
     .filter(Boolean)
 
 /**
- * Integer minor units (cents) edited as a decimal amount ("19.99").
+ * Integer minor units edited as a decimal amount in the currency's own digits ("19.99", "1000" for yen).
  * `nullable`: empty means null (e.g. no compare-at price).
  */
 export function MoneyField<T extends FieldValues>({
@@ -245,12 +249,12 @@ export function MoneyField<T extends FieldValues>({
   // number is formatted back into the input, otherwise "abc" would be overwritten with "NaN".
   const value = field.value as number | string | null | undefined
   const cents = typeof value === 'number' && Number.isFinite(value) ? value : null
-  const formatted = formatCentsInput(cents)
+  const formatted = formatMinorInput(cents, currency)
   const [text, setText] = useState(formatted)
   useEffect(() => {
     if (typeof value === 'string') return
-    setText((current) => (toCents(current) === cents ? current : formatted))
-  }, [value, cents, formatted])
+    setText((current) => (toMinor(current, currency) === cents ? current : formatted))
+  }, [value, cents, formatted, currency])
   return (
     <FieldShell id={id} label={label} description={description} error={fieldState.error}>
       <div className="relative">
@@ -265,7 +269,7 @@ export function MoneyField<T extends FieldValues>({
           className="pl-12 tabular-nums"
           onChange={(e) => {
             setText(e.target.value)
-            const next = toCents(e.target.value)
+            const next = toMinor(e.target.value, currency)
             if (next === null)
               field.onChange(nullable ? null : undefined) // empty: null, or "required"
             else if (Number.isNaN(next))
@@ -273,7 +277,7 @@ export function MoneyField<T extends FieldValues>({
             else field.onChange(next)
           }}
           onBlur={() => {
-            if (Number.isFinite(toCents(text)) && toCents(text) !== null) setText(formatted)
+            if (Number.isFinite(toMinor(text, currency)) && toMinor(text, currency) !== null) setText(formatted)
             field.onBlur()
           }}
           aria-invalid={fieldState.invalid || undefined}
@@ -285,7 +289,7 @@ export function MoneyField<T extends FieldValues>({
 
 /** Whole number; `nullable`: empty means null (e.g. stock not tracked) */
 export function IntegerField<T extends FieldValues>(
-  props: BaseFieldProps<T> & { nullable?: boolean } & Pick<ComponentProps<'input'>, 'placeholder' | 'min'>,
+  props: BaseFieldProps<T> & { nullable?: boolean } & Pick<ComponentProps<'input'>, 'placeholder' | 'min' | 'disabled'>,
 ) {
   return <NumberField {...props} step={1} />
 }
@@ -299,7 +303,10 @@ export function NumberField<T extends FieldValues>({
   nullable,
   step = 'any',
   ...props
-}: BaseFieldProps<T> & { nullable?: boolean } & Pick<ComponentProps<'input'>, 'placeholder' | 'min' | 'max' | 'step'>) {
+}: BaseFieldProps<T> & { nullable?: boolean } & Pick<
+    ComponentProps<'input'>,
+    'placeholder' | 'min' | 'max' | 'step' | 'disabled'
+  >) {
   const id = useId()
   const { field, fieldState } = useController({ control, name })
   return (
@@ -348,7 +355,13 @@ function toLocalInput(d: Date) {
 }
 
 /** boolean as a checkbox, label beside it */
-export function CheckboxField<T extends FieldValues>({ control, name, label, description }: BaseFieldProps<T>) {
+export function CheckboxField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  description,
+  disabled,
+}: BaseFieldProps<T> & { disabled?: boolean }) {
   const id = useId()
   const { field, fieldState } = useController({ control, name })
   return (
@@ -360,6 +373,7 @@ export function CheckboxField<T extends FieldValues>({ control, name, label, des
           type="checkbox"
           name={field.name}
           checked={Boolean(field.value)}
+          disabled={disabled}
           onBlur={field.onBlur}
           onChange={(e) => field.onChange(e.target.checked)}
           className="size-4 accent-brand"

@@ -12,12 +12,18 @@ The `x-shopnex-key` header selects that key's shop (an invalid or revoked key re
 ## Catalog
 
 ```ts setup=storefront
-const shop = await shopnex.shop.get() // { name, handle, currencyCode }
+const shop = await shopnex.shop.get() // { name, handle, currencyCode, languageCode, languages, seo, cookieBanner, shipToCountries }
 const page = await shopnex.products.list({ first: 20, collection: 'summer', sortKey: 'PRICE' })
 const next = await shopnex.products.list({ first: 20, after: page.pageInfo.endCursor! })
 ```
 
 Only `active` products are visible; `draft` and `archived` are admin-only. Prices are `{ amountMinor, currencyCode }`. `customFields` carries the [custom fields](/docs/api/custom-fields) the shop shows on the storefront.
+
+## Languages
+
+`shop.get()` returns `languageCode` (the shop's own language, the text on every product, collection and page) and `languages`, the other languages the merchant publishes (Settings → Languages). To read the store in one of them, set the `language` option of `createStorefrontClient`, or send the `x-shopnex-language` header (a BCP 47 tag such as `fr`). Products, collections and pages then come back with their translated `title`, `description` and `descriptionHtml` (pages: `title`, `body`, `bodySummary`), field by field: a field with no translation keeps the shop's own text. A product's options are translated too (each option's `name` and `optionValues`), and its variants follow: a variant's `selectedOptions` and its `title` (the option values joined) are made of the translated ones, so picking a variant by matching them still works. A language the shop doesn't publish, or one that isn't a language tag, is ignored and the shop's own language is used.
+
+Translations are written through the Admin API (`/admin/languages`, `/admin/translations`) with the `write_translations` scope. A translated description or page body is HTML, sanitized when it is read.
 
 ## Cart and checkout
 
@@ -60,7 +66,7 @@ await me.customer.signOut()
 
 - Without the SDK, send the token in the `x-shopnex-customer-token` header.
 - A customer only ever sees their own orders (someone else's order id is `NOT_FOUND`). A token only ever resolves to the customer record of the shop it is used in, and reaches nothing in the admin API.
-- A code has <Value name="loginCodeLength" /> digits and is valid for <Value name="loginCodeMinutes" /> minutes. Codes are limited per address and per shop (`TOO_MANY_REQUESTS`), and each code allows <Value name="loginCodeAttempts" /> attempts and works once.
+- A code has <Value name="loginCodeLength" /> digits and is valid for <Value name="loginCodeMinutes" /> minutes. Each code allows <Value name="loginCodeAttempts" /> attempts and works once. On top of that, every 15 minutes: `requestCode` is limited to 4 per email address, 20 per visitor and 200 per shop, and `signIn` to 10 attempts per email address and 30 per visitor, right or wrong. Past a limit both answer `TOO_MANY_REQUESTS` (HTTP 429). The counters are kept in the database, so they hold across restarts and several server replicas. The visitor is told apart by the address in `CLIENT_IP_HEADER` (see the sign-up limits); without one only the per-address and per-shop limits apply.
 - An address that belongs to a staff account gets no code: staff sign in to the admin. Use another address to try the storefront login.
 - The email is the "Customer sign-in code" notification (Settings → Notifications). Without email set up, `requestCode` fails with `CUSTOMER_LOGIN_UNAVAILABLE`.
 - The bundled storefront has the pages: `/account/login`, `/account` (orders, details) and `/account/orders/{id}`, shown in the live theme's layout. Themes link to them with `{{ routes.account_url }}`.

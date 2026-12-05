@@ -1,6 +1,3 @@
-'use client'
-
-import { ORPCError } from '@orpc/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { PlusIcon, XIcon } from 'lucide-react'
@@ -9,6 +6,8 @@ import { toast } from 'sonner'
 import { ChannelPicker } from '@/components/admin/channel-picker'
 import { FormError, setServerError } from '@/components/admin/form'
 import { PageHeader } from '@/components/admin/page-header'
+import { LoadError } from '@/components/not-found'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { SearchInput } from '@/components/admin/search-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,20 +49,7 @@ export function CollectionDetail({ id }: { id: string }) {
       </div>
     )
   }
-  if (collection.error) {
-    // BAD_REQUEST: the id in the URL isn't a valid uuid
-    const notFound =
-      collection.error instanceof ORPCError &&
-      (collection.error.code === 'NOT_FOUND' || collection.error.code === 'BAD_REQUEST')
-    return (
-      <div className="space-y-4">
-        <PageHeader back={back} title={notFound ? 'Collection not found' : 'Could not load collection'} />
-        <p className="text-muted-foreground">
-          {notFound ? 'It may have been removed, or it belongs to another shop.' : collection.error.message}
-        </p>
-      </div>
-    )
-  }
+  if (collection.error) return <LoadError error={collection.error} noun="Collection" back={back} />
   // key: fresh form defaults if another collection loads into this view
   return <CollectionEditor key={collection.data.id} collection={collection.data} />
 }
@@ -96,19 +82,7 @@ function CollectionEditor({ collection }: { collection: Collection }) {
       />
 
       <form onSubmit={onSubmit} noValidate className="space-y-6">
-        {isDirty && (
-          <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-card/95 px-4 py-2 shadow-flyout backdrop-blur">
-            <span className="text-sm font-medium">Unsaved changes</span>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => form.reset()}>
-                Discard
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving…' : 'Save'}
-              </Button>
-            </div>
-          </div>
-        )}
+        <UnsavedBar dirty={isDirty} saving={isSubmitting} onDiscard={() => form.reset()} />
         <FormError form={form} />
         <Card>
           <CardContent>
@@ -119,7 +93,9 @@ function CollectionEditor({ collection }: { collection: Collection }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <CollectionProducts collectionId={collection.id} />
-        <CollectionChannels collection={collection} />
+        <div className="space-y-6">
+          <CollectionChannels collection={collection} />
+        </div>
       </div>
     </div>
   )

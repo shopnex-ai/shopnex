@@ -1,9 +1,7 @@
-'use client'
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { shopInput } from '@shopnex/api/schemas'
+import { shopInput } from '@shopnex/tenancy/contract'
 import { FormError, SelectField, TextField, TextareaField, setServerError, useZodForm } from '@/components/admin/form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +9,7 @@ import { Field, FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { clearAdminContext } from '@/lib/admin-context'
 import { currencyOptions } from '@/lib/currency'
+import { languageOptions } from '@/lib/languages'
 import { orpc, type Outputs } from '@/lib/orpc'
 
 type Shop = Outputs['admin']['shop']['get']
@@ -18,6 +17,7 @@ type Shop = Outputs['admin']['shop']['get']
 const toValues = (shop: Shop) => ({
   name: shop.name,
   currency: shop.currency,
+  language: shop.language,
   storefrontUrl: shop.storefrontUrl,
   seoTitle: shop.seoTitle,
   seoDescription: shop.seoDescription,
@@ -78,6 +78,13 @@ function ShopForm({ shop }: { shop: Shop }) {
           description="Existing prices are not converted. Orders already placed keep their currency."
           options={currencyOptions}
         />
+        <SelectField
+          control={form.control}
+          name="language"
+          label="Language"
+          description="The language of your storefront: prices and dates are written the way it writes them, and pages carry it as their language. Theme text stays English until a theme has a translation for it."
+          options={languageOptions(shop.language)}
+        />
         <TextField
           control={form.control}
           name="storefrontUrl"
@@ -111,16 +118,16 @@ function ShopForm({ shop }: { shop: Shop }) {
           description="A sentence or two about your store, shown under its title in search results."
         />
         <FormError form={form} />
-        <Field orientation="horizontal" className="justify-end">
-          {isDirty && (
-            <Button type="button" variant="ghost" onClick={() => form.reset()}>
+        {isDirty && (
+          <Field orientation="horizontal" className="justify-end">
+            <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => form.reset()}>
               Discard
             </Button>
-          )}
-          <Button type="submit" disabled={isSubmitting || !isDirty}>
-            {isSubmitting ? 'Saving…' : 'Save'}
-          </Button>
-        </Field>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Save'}
+            </Button>
+          </Field>
+        )}
       </FieldGroup>
     </form>
   )

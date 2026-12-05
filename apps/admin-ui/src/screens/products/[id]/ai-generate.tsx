@@ -1,8 +1,6 @@
-'use client'
-
 // ✨ Generate for products: description, search listing, image alt text and organization. Each opens the shared dialog
 // (components/admin/ai-dialog); "Use" puts the suggestion into the product form as an unsaved change.
-import { aiCapabilities, AI_LENGTHS, AI_TONES } from '@shopnex/api/schemas'
+import { AI_LENGTHS, AI_TONES, aiCapabilities } from '@shopnex/marketplace-sdk/ai'
 import { AiDialog, options } from '@/components/admin/ai-dialog'
 import { CheckboxField, SelectField, TextareaField, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
@@ -131,7 +129,12 @@ export function GenerateImageAlt({
         <ul className="space-y-3">
           {output.images.map(({ position, alt }) => (
             <li key={position} className="flex items-start gap-3">
-              <img src={images[position]?.url} alt="" className="size-14 shrink-0 rounded-md border object-cover" />
+              <img
+                src={images[position]?.url}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-14 shrink-0 rounded-md border object-cover"
+              />
               <p>{alt}</p>
             </li>
           ))}

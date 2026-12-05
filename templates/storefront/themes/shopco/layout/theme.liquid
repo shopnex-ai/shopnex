@@ -56,7 +56,7 @@
   {%- assign title = shop.name -%}
 {%- endif -%}
 <!doctype html>
-<html lang="en">
+<html lang="{{ localization.language.iso_code }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -72,7 +72,11 @@
     {%- if page_image != blank %}
     <meta property="og:image" content="{{ page_image }}" />
     {%- endif %}
+    {%- if settings.favicon != blank %}
+    <link rel="icon" href="{{ settings.favicon }}" />
+    {%- else %}
     <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | asset_url }}" />
+    {%- endif %}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -91,11 +95,12 @@
     {{ settings.head_html }}
   </head>
   <body class="flex min-h-screen flex-col bg-page font-sans text-ink antialiased">
+    {% section 'announcement-bar' %}
     {% render 'header' %}
     <div class="grow">
       {{ content_for_layout }}
     </div>
-    {% render 'footer' %}
+    {% section 'footer' %}
     {% render 'cart-drawer' %}
     {{ 'theme.js' | asset_url | script_tag }}
   </body>

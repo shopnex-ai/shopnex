@@ -2,9 +2,12 @@
 // provider. Only what the copy needs, nothing about orders or customers.
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import { htmlToText, productService, type ProductWithDetails } from '@shopnex/catalog'
-import { db, schema } from '@shopnex/db'
+import type { Conn } from '@shopnex/db'
 import type { AiCollection, AiPage, AiProduct, AiRunRequest } from '@shopnex/marketplace-sdk/ai'
-import { AiError } from './errors'
+import { AiError } from './ai.errors'
+import { pages } from '@shopnex/content/schema'
+import { collections as collectionsTable, productCollections } from '@shopnex/catalog/schema'
+import { products as productsTable } from '@shopnex/catalog/schema'
 
 const MAX_VARIANTS = 50
 const MAX_COLLECTION_PRODUCTS = 30
@@ -30,32 +33,33 @@ export const toAiProduct = (p: ProductWithDetails, currency: string): AiProduct 
   collections: p.collectionSlugs,
 })
 
-export async function product(shopId: string, id: string, currency: string): Promise<AiProduct> {
-  const row = await productService.getById(shopId, id)
+export async function product(shopId: string, id: string, currency: string, conn: Conn): Promise<AiProduct> {
+  const row = await productService.getById(shopId, id, conn)
   if (!row) throw new AiError('SUBJECT_NOT_FOUND', 'Product not found')
-  const [details] = await productService.withDetails([row])
-  return toAiProduct(details!, currency)
+  const [details] = await productService.withDetails([row], conn)
+  if (!details) throw new AiError('SUBJECT_NOT_FOUND', 'Product not found')
+  return toAiProduct(details, currency)
 }
 
-export async function collection(shopId: string, id: string): Promise<AiCollection> {
-  const [row] = await db
+export async function collection(shopId: string, id: string, conn: Conn): Promise<AiCollection> {
+  const [row] = await conn
     .select()
-    .from(schema.collections)
-    .where(and(eq(schema.collections.shopId, shopId), eq(schema.collections.id, id)))
+    .from(collectionsTable)
+    .where(and(eq(collectionsTable.shopId, shopId), eq(collectionsTable.id, id)))
   if (!row) throw new AiError('SUBJECT_NOT_FOUND', 'Collection not found')
   const [members, [total]] = await Promise.all([
-    db
+    conn
       .select({
-        title: schema.products.title,
-        productType: schema.products.productType,
-        tags: schema.products.tags,
+        title: productsTable.title,
+        productType: productsTable.productType,
+        tags: productsTable.tags,
       })
-      .from(schema.productCollections)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productCollections.productId))
-      .where(eq(schema.productCollections.collectionId, id))
-      .orderBy(asc(schema.productCollections.position))
+      .from(productCollections)
+      .innerJoin(productsTable, eq(productsTable.id, productCollections.productId))
+      .where(eq(productCollections.collectionId, id))
+      .orderBy(asc(productCollections.position))
       .limit(MAX_COLLECTION_PRODUCTS),
-    db.select({ n: count() }).from(schema.productCollections).where(eq(schema.productCollections.collectionId, id)),
+    conn.select({ n: count() }).from(productCollections).where(eq(productCollections.collectionId, id)),
   ])
   return {
     id: row.id,
@@ -69,45 +73,45 @@ export async function collection(shopId: string, id: string): Promise<AiCollecti
 }
 
 /** null when no page is given: the page is still being written */
-export async function page(shopId: string, id: string | undefined): Promise<AiPage | null> {
+export async function page(shopId: string, id: string | undefined, conn: Conn): Promise<AiPage | null> {
   if (!id) return null
-  const [row] = await db
+  const [row] = await conn
     .select()
-    .from(schema.pages)
-    .where(and(eq(schema.pages.shopId, shopId), eq(schema.pages.id, id)))
+    .from(pages)
+    .where(and(eq(pages.shopId, shopId), eq(pages.id, id)))
   if (!row) throw new AiError('SUBJECT_NOT_FOUND', 'Page not found')
   return { id: row.id, title: row.title, handle: row.handle, body: htmlToText(row.bodyHtml) }
 }
 
 /** What the shop sells: its collections, the product types and tags in use (most used first), a sample of products */
-export async function catalog(shopId: string): Promise<NonNullable<AiRunRequest['shop']['catalog']>> {
-  const mine = eq(schema.products.shopId, shopId)
+export async function catalog(shopId: string, conn: Conn): Promise<NonNullable<AiRunRequest['shop']['catalog']>> {
+  const mine = eq(productsTable.shopId, shopId)
   const [collections, types, tags, products] = await Promise.all([
-    db
-      .select({ handle: schema.collections.slug, title: schema.collections.title })
-      .from(schema.collections)
-      .where(eq(schema.collections.shopId, shopId))
-      .orderBy(asc(schema.collections.createdAt))
+    conn
+      .select({ handle: collectionsTable.slug, title: collectionsTable.title })
+      .from(collectionsTable)
+      .where(eq(collectionsTable.shopId, shopId))
+      .orderBy(asc(collectionsTable.createdAt))
       .limit(CATALOG_LISTED),
-    db
-      .select({ value: schema.products.productType, n: count() })
-      .from(schema.products)
-      .where(and(mine, sql`${schema.products.productType} <> ''`))
-      .groupBy(schema.products.productType)
+    conn
+      .select({ value: productsTable.productType, n: count() })
+      .from(productsTable)
+      .where(and(mine, sql`${productsTable.productType} <> ''`))
+      .groupBy(productsTable.productType)
       .orderBy(desc(count()))
       .limit(CATALOG_LISTED),
-    db
-      .select({ value: sql<string>`unnest(${schema.products.tags})`, n: count() })
-      .from(schema.products)
+    conn
+      .select({ value: sql<string>`unnest(${productsTable.tags})`, n: count() })
+      .from(productsTable)
       .where(mine)
       .groupBy(sql`1`)
       .orderBy(desc(count()))
       .limit(CATALOG_LISTED),
-    db
-      .select({ title: schema.products.title, productType: schema.products.productType })
-      .from(schema.products)
-      .where(and(mine, eq(schema.products.status, 'active')))
-      .orderBy(desc(schema.products.createdAt))
+    conn
+      .select({ title: productsTable.title, productType: productsTable.productType })
+      .from(productsTable)
+      .where(and(mine, eq(productsTable.status, 'active')))
+      .orderBy(desc(productsTable.createdAt))
       .limit(CATALOG_SAMPLE),
   ])
   return {

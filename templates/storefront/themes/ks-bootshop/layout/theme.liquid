@@ -34,7 +34,7 @@
   {%- assign title = shop.name -%}
 {%- endif -%}
 <!doctype html>
-<html lang="en">
+<html lang="{{ localization.language.iso_code }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -51,7 +51,11 @@
     {%- if page_image != blank %}
     <meta property="og:image" content="{{ page_image }}">
     {%- endif %}
+    {%- if settings.favicon != blank %}
+    <link rel="icon" href="{{ settings.favicon }}">
+    {%- else %}
     <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | asset_url }}">
+    {%- endif %}
     {%- if font_families != blank %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,13 +72,13 @@
     {{ settings.head_html }}
   </head>
   <body class="ks-page-{{ request.page_type }}">
-    <a class="visually-hidden-focusable" href="#main">Skip to content</a>
-    {% render 'announcement-bar' %}
+    <a class="visually-hidden-focusable" href="#main">{{ 'general.skip_to_content' | t }}</a>
+    {% section 'announcement-bar' %}
     {% render 'header' %}
     <main id="main">
       {{ content_for_layout }}
     </main>
-    {% render 'footer' %}
+    {% section 'footer' %}
     {% render 'cart-drawer' %}
     <script src="{{ 'vendor-bootstrap.bundle.min.js' | asset_url }}" defer></script>
     {{ 'theme.js' | asset_url | script_tag }}

@@ -31,17 +31,17 @@
                 type="email"
                 name="{{ settings.newsletter_field | default: 'email' }}"
                 required
-                placeholder="Enter your email address"
+                placeholder="{{ 'general.enter_your_email_address' | t }}"
                 class="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint"
               />
             </label>
             <button type="submit" class="cursor-pointer rounded-full bg-page px-4 py-3 text-[16px] font-medium text-ink transition hover:opacity-85">
-              Subscribe to newsletter
+              {{ 'general.subscribe_to_newsletter' | t }}
             </button>
           </form>
         {%- else %}
           <p class="m-0 max-w-[349px] text-[14px] opacity-80">
-            Add your email tool’s form URL under Theme settings → Newsletter form URL to show the signup form.
+            {{ 'general.add_your_email_tools_form_url' | t }}
           </p>
         {%- endif %}
       </div>
@@ -52,7 +52,13 @@
     <div class="mx-auto max-w-[1240px]">
       <div class="flex flex-wrap justify-between gap-x-10 gap-y-8 border-b border-line pb-12">
         <div class="flex max-w-[248px] flex-[1_1_248px] flex-col gap-6">
-          <a href="/" class="font-display text-[29px] md:text-[33px]">{{ shop.name }}</a>
+          <a href="/" class="font-display text-[29px] md:text-[33px]">
+            {%- if settings.logo != blank -%}
+              <img src="{{ settings.logo }}" alt="{{ shop.name }}" style="width: {{ settings.logo_width }}px" class="block h-auto max-w-full" />
+            {%- else -%}
+              {{ shop.name }}
+            {%- endif -%}
+          </a>
           {%- if settings.footer_text != blank %}
             <p class="m-0 text-[14px] leading-[22px] whitespace-pre-line text-soft">{{ settings.footer_text }}</p>
           {%- endif %}
@@ -61,6 +67,8 @@
             {%- if settings.facebook_url != blank %}<a href="{{ settings.facebook_url }}" aria-label="Facebook" rel="noopener" target="_blank" class="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-page transition hover:bg-acc hover:text-on-acc">{% render 'icon', name: 'facebook', class: 'ico-sm' %}</a>{% endif -%}
             {%- if settings.instagram_url != blank %}<a href="{{ settings.instagram_url }}" aria-label="Instagram" rel="noopener" target="_blank" class="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-page transition hover:bg-acc hover:text-on-acc">{% render 'icon', name: 'instagram', class: 'ico-sm' %}</a>{% endif -%}
             {%- if settings.tiktok_url != blank %}<a href="{{ settings.tiktok_url }}" aria-label="TikTok" rel="noopener" target="_blank" class="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-page transition hover:bg-acc hover:text-on-acc">{% render 'icon', name: 'tiktok', class: 'ico-sm' %}</a>{% endif -%}
+            {%- if settings.youtube_url != blank %}<a href="{{ settings.youtube_url }}" aria-label="YouTube" rel="noopener" target="_blank" class="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-page transition hover:bg-acc hover:text-on-acc">{% render 'icon', name: 'youtube', class: 'ico-sm' %}</a>{% endif -%}
+            {%- if settings.pinterest_url != blank %}<a href="{{ settings.pinterest_url }}" aria-label="Pinterest" rel="noopener" target="_blank" class="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-page transition hover:bg-acc hover:text-on-acc">{% render 'icon', name: 'pinterest', class: 'ico-sm' %}</a>{% endif -%}
           {%- endcapture -%}
           {%- if socials != blank %}
             <div class="flex gap-3">{{ socials }}</div>
@@ -68,7 +76,26 @@
         </div>
 
         <div class="grid flex-[999_1_560px] grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
-          {%- if menu and menu.links.size > 0 -%}
+          {%- if blocks.size > 0 -%}
+            {%- for block in blocks %}
+              <div {{ block.shopify_attributes }} class="flex flex-col gap-4">
+                {%- if block.settings.heading != blank %}
+                  <span class="text-[14px] font-medium tracking-[3px] uppercase">{{ block.settings.heading }}</span>
+                {%- endif %}
+                {%- case block.type %}
+                  {%- when 'text' %}
+                    {%- if block.settings.text != blank %}
+                      <p class="m-0 text-[14px] leading-[22px] whitespace-pre-line text-soft md:text-[16px]">{{ block.settings.text }}</p>
+                    {%- endif %}
+                  {%- when 'menu' %}
+                    {%- assign block_menu = linklists[block.settings.menu] %}
+                    {%- for link in block_menu.links %}
+                      <a href="{{ link.url }}" class="text-[14px] text-soft transition hover:text-ink md:text-[16px]">{{ link.title }}</a>
+                    {%- endfor %}
+                {%- endcase %}
+              </div>
+            {%- endfor %}
+          {%- elsif menu and menu.links.size > 0 -%}
             {%- for link in menu.links %}
               {%- if link.links.size > 0 %}
                 <div class="flex flex-col gap-4">
@@ -88,15 +115,15 @@
             {%- endcapture -%}
             {%- if loose_links != blank %}
               <div class="flex flex-col gap-4">
-                <span class="text-[14px] font-medium tracking-[3px] uppercase">Links</span>
+                <span class="text-[14px] font-medium tracking-[3px] uppercase">{{ 'general.links' | t }}</span>
                 {{ loose_links }}
               </div>
             {%- endif %}
           {%- else -%}
             {%- comment %} No footer menu yet: the catalog and its collections {% endcomment %}
             <div class="flex flex-col gap-4">
-              <span class="text-[14px] font-medium tracking-[3px] uppercase">Shop</span>
-              <a href="/products" class="text-[14px] text-soft transition hover:text-ink md:text-[16px]">All products</a>
+              <span class="text-[14px] font-medium tracking-[3px] uppercase">{{ 'general.shop' | t }}</span>
+              <a href="/products" class="text-[14px] text-soft transition hover:text-ink md:text-[16px]">{{ 'collection.all_products' | t }}</a>
               {%- for c in collections limit: 4 %}
                 <a href="{{ c.url }}" class="text-[14px] text-soft transition hover:text-ink md:text-[16px]">{{ c.title }}</a>
               {%- endfor %}

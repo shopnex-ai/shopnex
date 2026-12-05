@@ -75,12 +75,17 @@ const formatSeconds = (s: number) => (s >= 3600 ? `${s / 3600}h` : `${s / 60}m`)
 
 // One package.json `description` per module (tests/modules.test.ts requires it)
 const modulesDir = '../../modules'
-const modules = await Promise.all(
-  (await readdir(modulesDir)).sort().map(async (dir) => {
-    const pkg = JSON.parse(await readFile(`${modulesDir}/${dir}/package.json`, 'utf8')) as { description?: string }
-    return { dir, description: pkg.description ?? '' }
-  }),
-)
+// Only folders that are packages: after switching branches, an untracked folder (its node_modules) of a module the branch
+// does not have is still there, and must not break the build
+const modules = (
+  await Promise.all(
+    (await readdir(modulesDir)).sort().map(async (dir) => {
+      const text = await readFile(`${modulesDir}/${dir}/package.json`, 'utf8').catch(() => null)
+      if (text === null) return null
+      return { dir, description: (JSON.parse(text) as { description?: string }).description ?? '' }
+    }),
+  )
+).filter((m) => m !== null)
 
 const reference = {
   modules,
