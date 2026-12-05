@@ -5,7 +5,7 @@
 // the delivery is PayPal's.
 import { Hono } from 'hono'
 import { ShopnexError, type ShopContext } from '@shopnex/app'
-import type { Capture, Order, PayPalClient, Refund } from './client'
+import { PayPalError, type Capture, type Order, type PayPalClient, type Refund } from './client'
 import { readRef } from './identity'
 import { log } from './log'
 import { captureApproved, settleCapture, settleRefund } from './settle'
@@ -29,6 +29,26 @@ export const WEBHOOK_EVENTS = [
 ] as const
 
 type Event = { id?: string; event_type?: string; resource?: Record<string, unknown> }
+
+/**
+ * The reference of a capture event. PayPal's webhook payloads are not always complete: one without our `custom_id`
+ * still names its order (`supplementary_data.related_ids.order_id`), and the order has the `custom_id` we gave it. So
+ * look there before deciding an event is not ours, instead of dropping a payment. An order PayPal does not know is
+ * not ours; PayPal being unreachable throws, so the delivery is sent again.
+ */
+async function captureRef(client: PayPalClient, capture: Capture) {
+  const direct = readRef(capture.custom_id)
+  if (direct) return direct
+  const orderId = (capture as { supplementary_data?: { related_ids?: { order_id?: string } } }).supplementary_data
+    ?.related_ids?.order_id
+  if (!orderId) return null
+  try {
+    return readRef((await client.getOrder(orderId)).purchase_units?.[0]?.custom_id)
+  } catch (error) {
+    if (error instanceof PayPalError && error.status === 404) return null
+    throw error
+  }
+}
 
 export function webhookRoutes({ forShop, connection }: WebhookDeps) {
   const app = new Hono()
@@ -91,7 +111,7 @@ export function webhookRoutes({ forShop, connection }: WebhookDeps) {
         case 'PAYMENT.CAPTURE.DENIED':
         case 'PAYMENT.CAPTURE.DECLINED': {
           const capture = resource as unknown as Capture
-          const ref = readRef(capture.custom_id)
+          const ref = await captureRef(saved.client, capture)
           if (!ref || ref.shopId !== shop.shopId) break
           sessionId = ref.sessionId
           // The event says what happened even where the capture's own status lags

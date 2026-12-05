@@ -288,6 +288,13 @@ describe('refund', () => {
     assert.equal(sx.sessions.get('rf_1')!.externalId, 'REF1')
   })
 
+  test('refunds the whole payment when the amount is all of it', async () => {
+    await run({ amount: { cents: 2500, currency: 'USD' } })
+    const body = pp.state.calls.find((c) => c.path.endsWith('/refund'))!.body as { amount: unknown }
+    assert.deepEqual(body.amount, { currency_code: 'USD', value: '25.00' })
+    assert.equal(sx.sessions.get('rf_1')!.status, 'resolved')
+  })
+
   test('retrying the same refund asks PayPal for the same refund', async () => {
     await run()
     await run()

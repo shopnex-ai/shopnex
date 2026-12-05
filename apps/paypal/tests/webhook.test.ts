@@ -165,6 +165,68 @@ describe('a captured payment', () => {
   })
 })
 
+describe('a capture event that does not carry our custom_id', () => {
+  /** What PayPal sends when the resource is minimal: the capture and the order it belongs to, nothing of ours */
+  const bare = (orderId: string, extra: Record<string, unknown> = {}) =>
+    event('PAYMENT.CAPTURE.COMPLETED', {
+      id: 'CAP_1',
+      status: 'COMPLETED',
+      amount: { currency_code: 'USD', value: '25.00' },
+      supplementary_data: { related_ids: { order_id: orderId } },
+      ...extra,
+    })
+  const orderWith = async (customId: string) =>
+    (
+      await pp.client.createOrder(
+        {
+          purchase_units: [
+            { custom_id: customId, invoice_id: 'SNX-1-aa', amount: { currency_code: 'USD', value: '25.00' } },
+          ],
+        },
+        `rid-${++seq}`,
+      )
+    ).id
+
+  test('is found through its order: the order has the custom_id we gave it, so the payment is not dropped', async () => {
+    const id = await orderWith(PAID_REF())
+    assert.equal((await deliver(bare(id))).status, 204)
+    assert.deepEqual(state(), { status: 'resolved', externalId: 'CAP_1' })
+  })
+
+  test('the amount is still checked against what the order asked for', async () => {
+    const id = await orderWith(PAID_REF())
+    const wrong = bare(id, { amount: { currency_code: 'USD', value: '1.00' } })
+    assert.equal((await deliver(wrong)).status, 500)
+    assert.equal(state().status, 'pending')
+  })
+
+  test("an order of another system's, or of another shop, is not ours", async () => {
+    assert.equal((await deliver(bare(await orderWith('order-1042')))).status, 204)
+    assert.equal((await deliver(bare(await orderWith(paymentRef('shop_2', 'ps_1', 2500, 'USD'))))).status, 204)
+    assert.deepEqual(sx.calls, [])
+  })
+
+  test('an order PayPal does not know is acknowledged, and one it cannot look up is sent again', async () => {
+    assert.equal((await deliver(bare('NO_SUCH_ORDER'))).status, 204)
+    const id = await orderWith(PAID_REF())
+    pp.state.orderLookupDown = true
+    assert.equal((await deliver(bare(id))).status, 503)
+    pp.state.orderLookupDown = false
+    assert.equal((await deliver(bare(id))).status, 204)
+    assert.equal(state().status, 'resolved')
+  })
+
+  test('with neither a custom_id nor an order id there is nothing to look up', async () => {
+    const before = pp.state.calls.length
+    assert.equal((await deliver(event('PAYMENT.CAPTURE.COMPLETED', { id: 'CAP_1', status: 'COMPLETED' }))).status, 204)
+    assert.equal(
+      pp.state.calls.slice(before).some((c) => c.path.startsWith('/v2/checkout/orders')),
+      false,
+    )
+    assert.deepEqual(sx.calls, [])
+  })
+})
+
 describe('paid amount', () => {
   test('less, more, another currency or no amount at all is refused: nothing resolves and the endpoint fails', async () => {
     for (const amount of [

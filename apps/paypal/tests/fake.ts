@@ -31,6 +31,7 @@ export function fakePayPal() {
     refundError: null as null | { status: number; name: string; issue: string; description: string },
     verifyResult: 'SUCCESS' as string,
     verifyDown: false,
+    orderLookupDown: false,
     tokensIssued: 0,
     authRejected: false,
     seq: 0,
@@ -78,7 +79,10 @@ export function fakePayPal() {
           message: 'not found',
           details: [{ issue: 'INVALID_RESOURCE_ID' }],
         })
-      if (!orderPath[2]) return json(200, orderJson(order))
+      if (!orderPath[2])
+        return state.orderLookupDown
+          ? json(500, { name: 'INTERNAL_SERVER_ERROR', message: 'down' })
+          : json(200, orderJson(order))
       if (order.status === 'COMPLETED')
         return json(422, {
           name: 'UNPROCESSABLE_ENTITY',
