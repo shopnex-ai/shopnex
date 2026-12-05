@@ -1,0 +1,38 @@
+---
+title: Compatibility
+description: What keeps working across releases, and what does not.
+---
+
+An app, an integration or a storefront should keep working when you update ShopNex. This page says what we promise and what we don't.
+
+## What stays the same
+
+For the **Admin API** (`/api/v1/admin`), the **Storefront API** (`/api/v1/storefront`) and **webhooks**, changes are additive:
+
+- New routes, new optional request fields, new response fields, new webhook topics and new payload fields can appear in any release.
+- A route, a field or a topic is never removed, renamed or given a narrower type. A different shape is a new name, as with [AI capabilities](/docs/apps/ai), and the old one is deprecated first.
+- A new value can appear in a response enum or a webhook field (a new status, a new topic). Your code must ignore a value it does not know.
+
+A pull request that breaks the Admin API contract fails the **No breaking API changes** check in CI (`.github/workflows/api-compat.yaml`), which compares the OpenAPI specs of the pull request and of `main`. Adding a value to a response enum is a warning there, not a failure.
+
+## Deprecation
+
+A deprecated route, field or topic:
+
+- keeps working for **at least 6 months** after the release that deprecates it;
+- is listed under **Deprecations** in that release's notes, with what to use instead;
+- is removed only in a later release, which lists the removal under **Breaking changes**.
+
+## What is not guaranteed
+
+- **Delivery order.** Webhooks can arrive out of order. Compare `data.updatedAt` and keep the newest.
+- **Exactly-once delivery.** A delivery is retried until your endpoint answers, so you can get the same event twice. Dedupe on `webhook-id`, which stays the same across retries.
+- **Anything outside the OpenAPI spec** at `/api/v1/openapi.json`: the admin's own `/api/rpc` routes, `/api/auth`, the database schema, module internals, the admin's screens and the text of error messages.
+
+## Before 1.0
+
+ShopNex is at 0.x, and the rules above already apply to the APIs listed. While it is pre-1.0 we can still make a break that cannot wait, for example a security fix, or a route that never worked as documented. When we do, a maintainer adds the `breaking-api-change` label to the pull request, so the check passes on purpose, and the release notes list it under **Breaking changes**. Read the notes before you update an instance that apps depend on.
+
+## Not covered yet
+
+Dated API versions, sunset headers and version negotiation. A written rule is enough for now.
