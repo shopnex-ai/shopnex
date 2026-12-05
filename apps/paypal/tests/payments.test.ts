@@ -196,6 +196,20 @@ describe('the buyer returns from PayPal', () => {
     assert.equal(sx.sessions.get('ps_1')!.status, 'pending')
   })
 
+  test('an order PayPal voided or let expire is not captured: the buyer is sent on and the session stays open', async () => {
+    const { order, returnUrl } = await start()
+    pp.state.orders.get(order.id)!.status = 'VOIDED'
+    const res = await comeBack(returnUrl, order.id)
+    assert.equal(res.status, 302)
+    assert.equal(res.headers.get('location'), RETURN)
+    assert.equal(
+      pp.state.calls.some((c) => c.path.endsWith('/capture')),
+      false,
+    )
+    assert.deepEqual(sx.calls, [])
+    assert.equal(sx.sessions.get('ps_1')!.status, 'pending')
+  })
+
   test('a link that was altered, or not made by this app, is refused', async () => {
     const { order, returnUrl } = await start()
     const [base, t] = returnUrl.split('?t=')
