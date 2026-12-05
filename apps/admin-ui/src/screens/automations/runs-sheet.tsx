@@ -75,7 +75,7 @@ export function RunsSheet({ automation }: { automation: Automation }) {
   })
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger render={<Button variant="ghost" size="sm" />}>Runs</SheetTrigger>
+      <SheetTrigger render={<Button variant="outline" />}>Runs</SheetTrigger>
       <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>Recent runs</SheetTitle>

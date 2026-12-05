@@ -252,7 +252,7 @@ function DeleteAutomation({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)}>
         Delete
       </Button>
       <Dialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
