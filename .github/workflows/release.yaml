@@ -106,6 +106,22 @@ jobs:
               arch: arm64,
               runner: ubuntu-24.04-arm,
             }
+          - {
+              image: paypal,
+              suffix: -paypal,
+              file: deploy/Dockerfile.app,
+              app: paypal,
+              arch: amd64,
+              runner: ubuntu-latest,
+            }
+          - {
+              image: paypal,
+              suffix: -paypal,
+              file: deploy/Dockerfile.app,
+              app: paypal,
+              arch: arm64,
+              runner: ubuntu-24.04-arm,
+            }
     steps:
       - uses: actions/checkout@v7
 
@@ -161,6 +177,7 @@ jobs:
           - { image: cj-dropshipping, suffix: -cj-dropshipping }
           - { image: shippo, suffix: -shippo }
           - { image: reviews, suffix: -reviews }
+          - { image: paypal, suffix: -paypal }
     steps:
       - uses: actions/download-artifact@v8
         with:

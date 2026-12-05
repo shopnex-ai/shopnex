@@ -1,0 +1,58 @@
+---
+title: PayPal
+description: Take PayPal, Pay Later and card payments with the bundled PayPal app.
+---
+
+PayPal is a bundled payments app. It offers **PayPal** at checkout: the buyer pays on PayPal's page with their PayPal balance, bank or card, and comes back to your shop. ShopNex never calls PayPal itself: the app starts the payment, captures it, receives PayPal's events and tells ShopNex when an order is paid.
+
+## Turn it on
+
+The app runs as its own process next to ShopNex and is off by default.
+
+- **Docker:** `docker compose --profile paypal up` (Dokploy and similar: `COMPOSE_PROFILES=paypal`). Set `PAYPAL_APP_KEY` in `.env` (a `snxk_…` key, made the same way as the Stripe app's, see the top of the compose file).
+- **Local development:** set `PAYPAL_APP_URL=http://localhost:5300` and `PAYPAL_APP_KEY` in `.env`, then `pnpm dev`. Skip it with `PAYPAL=none pnpm dev`.
+- Set `PAYPAL_APP_URL` to the app's public origin (for example `https://paypal.example.com`) and route that domain to port `5300` of the `paypal` service. PayPal calls this address for every payment and refund event, so on a real shop it must be reachable from the internet over https.
+
+Install it from **Admin → Apps** or **Settings → Payments**. "PayPal" is listed right away as _Setup needed_ until you connect your account.
+
+## Connect PayPal
+
+1. In the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/applications), open **Apps & Credentials** and create an app. Use the **Sandbox** tab to try checkout without real money and the **Live** tab when you are ready to sell.
+2. Copy the app's **Client ID** and **Secret**.
+3. In the PayPal app's settings in ShopNex, pick the account (Sandbox or Live), paste both and save. The app checks them with PayPal. The secret is stored encrypted in your shop.
+
+Sandbox and Live keys are different accounts: to switch, enter the other pair and save.
+
+## Webhook
+
+PayPal has to tell the app about payments and refunds, otherwise some orders are never marked paid. The badge reads **Almost there** until this is set up.
+
+- **Public https URL:** the app creates the webhook in your PayPal app by itself (or reuses the one already pointing at it) and keeps its id.
+- **Local or non-https URL:** PayPal can't reach the app. Put it behind a tunnel, add a webhook in your PayPal app pointing at the URL shown in the settings page for the events `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.DECLINED`, `PAYMENT.CAPTURE.REFUNDED` and `PAYMENT.REFUND.FAILED`, then paste its **Webhook ID**.
+
+When the keys and the webhook are set, the badge turns to **Taking payments**.
+
+## How a payment works
+
+1. The buyer picks **PayPal** and ShopNex asks the app to start a payment session.
+2. The app creates a PayPal order and sends the buyer to PayPal to approve it.
+3. PayPal sends the buyer back to the app, which captures the payment and sends them on to their order page. If the buyer approves but never comes back, PayPal's `CHECKOUT.ORDER.APPROVED` event makes the app capture it anyway.
+4. The app checks that the amount and currency PayPal captured match what the order needed, then marks the order paid. A payment under review stays unpaid until PayPal says it completed.
+5. Refunds from the admin go through the app to PayPal. A refund PayPal reports as pending is not shown as refunded until PayPal confirms it.
+
+PayPal accepts one payment per invoice id, and the app uses one per order, so a buyer who approves an older attempt as well is not charged twice.
+
+## Good to know
+
+- PayPal takes a fixed list of currencies. An order in another currency fails with PayPal's message.
+- TWD is sent in whole units; an amount PayPal can't take (for example a fraction of a New Taiwan dollar) is refused before PayPal is called.
+- PayPal refunds are limited to 180 days after the payment, and never more than was captured.
+
+## Troubleshooting
+
+- **"PayPal rejected these keys":** the Client ID and secret must be from the same app and the same account (Sandbox or Live).
+- **"Almost there":** the webhook is missing. Use a public https `PAYPAL_APP_URL`, or add the webhook yourself and paste its id.
+- **Orders stay unpaid after paying:** the webhook isn't reaching the app, or the buyer left PayPal before approving. Check `PAYPAL_APP_URL` and the webhook's recent deliveries in the PayPal Developer Dashboard.
+- **A refund stays pending:** PayPal hasn't confirmed it yet. The order is marked refunded when it does.
+
+See the source in `apps/paypal` if you are building your own payment app.

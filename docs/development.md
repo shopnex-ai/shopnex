@@ -40,6 +40,7 @@ Bundled apps (`apps/<name>` built on `@shopnex/app`, e.g. `apps/stripe`) start w
 | 4600 | stripe (bundled app)                      |
 | 4700 | cj-dropshipping (bundled app)             |
 | 4900 | shippo (bundled app)                      |
+| 5300 | paypal (bundled app)                      |
 
 A new bundled app takes the next free port (5000, 5100…) in its `<NAME>_APP_URL`; an app listens on that URL's port unless `PORT` is set.
 Ports are a local-dev convention only. Core knows an app by its URL (`<NAME>_APP_URL`, the App URL); in production

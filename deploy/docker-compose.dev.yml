@@ -1,6 +1,6 @@
 # ShopNex with its database and the Stripe app, each in its own container:
 #
-#   docker compose -f deploy/docker-compose.dev.yml up --build   # --profile cj / --profile shippo adds those apps
+#   docker compose -f deploy/docker-compose.dev.yml up --build   # --profile cj / --profile shippo / --profile paypal adds those apps
 #
 # (run from the repo root)
 # For contributors who build from source; to just run ShopNex use
@@ -9,7 +9,7 @@
 # The apps are separate containers on their own public URL (a subdomain each), because browsers and Stripe
 # reach them directly. Put a reverse proxy / platform routing in front of 3000 (ShopNex) and 4600 (Stripe).
 # Each app has its own private key: set STRIPE_APP_KEY=snxk_… in .env (CJ_DROPSHIPPING_APP_KEY and
-# SHIPPO_APP_KEY for those profiles). Make one with:
+# SHIPPO_APP_KEY, PAYPAL_APP_KEY for those profiles). Make one with:
 #   node -e "crypto.subtle.generateKey('Ed25519',true,['sign']).then(async k=>console.log('snxk_'+Buffer.from(await crypto.subtle.exportKey('pkcs8',k.privateKey)).toString('base64url')))"
 # Keep it with your other secrets: it seals the keys merchants save in the app (ShopNex stores them sealed, so a copy of
 # its database alone cannot unseal them), and a new key makes it a new app, so merchants reconnect. Only CJ
@@ -44,7 +44,7 @@ services:
       APP_URL: '${APP_URL:-http://localhost:3000}'
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       SHOPNEX_SECRET: ${SHOPNEX_SECRET:-}
-      # Look for the bundled apps (stripe, cj-dropshipping, shippo) at their service names on this network
+      # Look for the bundled apps (stripe, cj-dropshipping, shippo, paypal) at their service names on this network
       SHOPNEX_BUNDLED_APPS: docker
 
   stripe:
@@ -107,6 +107,20 @@ services:
       APP_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/shopnex
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       REVIEWS_APP_KEY: ${REVIEWS_APP_KEY:-}
+
+  paypal:
+    profiles: [paypal]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.app
+      args: { APP: paypal }
+    ports:
+      - '5300:5300'
+    environment:
+      PAYPAL_APP_URL: '${PAYPAL_APP_URL:-http://localhost:5300}'
+      SHOPNEX_INTERNAL_URL: http://admin:3000
+      PORT: 5300
+      PAYPAL_APP_KEY: ${PAYPAL_APP_KEY:-}
 
 volumes:
   db:
