@@ -3,8 +3,11 @@ name: API compatibility
 # Apps, SDKs and storefronts depend on the public API (/api/v1). This builds the OpenAPI spec of the pull request and of
 # its base branch from their routers (no database or running shop needed) and fails when the pull request breaks the
 # contract: a removed or renamed endpoint, a removed response field, a new required parameter, a narrowed type.
-# Adding endpoints and optional fields is fine. For a break that is intended, add the `breaking-api-change` label: the
-# check then passes, and the diff stays in the job summary for the release notes.
+# Adding endpoints and optional fields is fine, and so is a new value in a response's enum (a new webhook topic, a new
+# status): that is a warning (.github/oasdiff-levels.txt), not a failure, as it is for most public APIs. A client has to
+# tolerate a value it does not know; the warning stays in the log and the job summary. Removing a value from what a
+# request accepts, or any other break, still fails. For a break that is intended, add the `breaking-api-change` label:
+# the check then passes, and the diff stays in the job summary for the release notes.
 # It runs on every pull request, with its steps skipped for docs-only ones, so it can be a required check: a workflow
 # that never starts would leave a required check pending forever.
 on:
@@ -92,7 +95,7 @@ jobs:
           {
             echo '## API changes against `${{ github.base_ref }}`'
             echo '```'
-            oasdiff changelog "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" || true
+            oasdiff changelog "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --severity-levels head/.github/oasdiff-levels.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -101,7 +104,7 @@ jobs:
         env:
           ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api-change') }}
         run: |
-          if oasdiff breaking "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --fail-on ERR --format githubactions; then
+          if oasdiff breaking "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --severity-levels head/.github/oasdiff-levels.txt --fail-on ERR --format githubactions; then
             exit 0
           fi
           if [ "$ALLOWED" = true ]; then
