@@ -1,10 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { NoAccess } from '@/components/admin/no-access'
 import { managerAccess } from '@/lib/admin-access'
-import { PreviewLoader } from '@/screens/online-store/themes/preview-loader'
+import { AppLoading } from '@/screens/apps/[id]/app-loading'
 import { EmbeddedApp } from '@/screens/apps/[id]/embedded-app'
 import { getEmbeddedApp } from '@/screens/apps/functions'
-import { Workspace } from '@/components/admin/workspace'
 import { NotFound } from '@/components/not-found'
 
 export const Route = createFileRoute('/admin/apps/$id')({
@@ -16,14 +15,7 @@ export const Route = createFileRoute('/admin/apps/$id')({
     return getEmbeddedApp({ data: { id: params.id } })
   },
   pendingMs: 0,
-  // Same box as the embedded app's loader, so the logo does not move when the page takes over
-  pendingComponent: () => (
-    <Workspace>
-      <div className="relative flex-1">
-        <PreviewLoader />
-      </div>
-    </Workspace>
-  ),
+  pendingComponent: AppLoading,
   component: EmbeddedAppPage,
 })
 function EmbeddedAppPage() {

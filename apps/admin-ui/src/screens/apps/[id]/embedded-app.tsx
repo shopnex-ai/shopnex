@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { AdminMessage, AppMessage } from '@shopnex/app-bridge'
 import { PageHeader } from '@/components/admin/page-header'
-import { Workspace } from '@/components/admin/workspace'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,8 +15,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { client } from '@/lib/orpc'
-import { PreviewLoader } from '@/screens/online-store/themes/preview-loader'
 import { AppIcon, UninstallButton } from '../installed-apps-card'
+import { AppLoading } from './app-loading'
 
 // A question from the app, waiting for the person's answer
 type Question = { title: string; message?: string; label: string; answer: (confirmed: boolean) => void }
@@ -124,56 +123,57 @@ export function EmbeddedApp({ installationId, src, name, iconUrl }: Props) {
   }
 
   return (
-    <Workspace>
-      <PageHeader
-        back={{ to: '/admin/apps', label: 'Apps' }}
-        title={
-          <span className="flex items-center gap-2">
-            <AppIcon url={iconUrl} className="size-5 rounded border-0" />
-            {name}
-          </span>
-        }
-        actions={
-          <UninstallButton
-            installation={{ id: installationId, app: { name } }}
-            onUninstalled={() => void navigate({ to: '/admin/apps' })}
-          />
-        }
-      />
-      <div className="relative flex-1">
-        {mounted && (
-          <>
-            <iframe
-              ref={frame}
-              src={src}
-              title={name}
-              className="h-full w-full border-0 bg-background"
-              onLoad={() => setLoaded(true)}
-              // Its own origin, so allow-same-origin lets it keep its storage without reaching the admin's
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
-              allow="clipboard-write"
-              referrerPolicy="no-referrer"
+    <AppLoading
+      loading={!loaded}
+      header={
+        <PageHeader
+          back={{ to: '/admin/apps', label: 'Apps' }}
+          title={
+            <span className="flex items-center gap-2">
+              <AppIcon url={iconUrl} className="size-5 rounded border-0" />
+              {name}
+            </span>
+          }
+          actions={
+            <UninstallButton
+              installation={{ id: installationId, app: { name } }}
+              onUninstalled={() => void navigate({ to: '/admin/apps' })}
             />
-            <Dialog open={question !== null} onOpenChange={(open) => !open && answer(false)}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{question?.title}</DialogTitle>
-                  {question?.message && <DialogDescription>{question.message}</DialogDescription>}
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="ghost" onClick={() => answer(false)}>
-                    Cancel
-                  </Button>
-                  <Button variant="destructive" onClick={() => answer(true)}>
-                    {question?.label}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </>
-        )}
-        {!loaded && <PreviewLoader />}
-      </div>
-    </Workspace>
+          }
+        />
+      }
+    >
+      {mounted && (
+        <>
+          <iframe
+            ref={frame}
+            src={src}
+            title={name}
+            className="h-full w-full border-0 bg-background"
+            onLoad={() => setLoaded(true)}
+            // Its own origin, so allow-same-origin lets it keep its storage without reaching the admin's
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+            allow="clipboard-write"
+            referrerPolicy="no-referrer"
+          />
+          <Dialog open={question !== null} onOpenChange={(open) => !open && answer(false)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{question?.title}</DialogTitle>
+                {question?.message && <DialogDescription>{question.message}</DialogDescription>}
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => answer(false)}>
+                  Cancel
+                </Button>
+                <Button variant="destructive" onClick={() => answer(true)}>
+                  {question?.label}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+    </AppLoading>
   )
 }
