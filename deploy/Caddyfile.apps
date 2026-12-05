@@ -11,3 +11,7 @@ cj.{$DOMAIN} {
 shippo.{$DOMAIN} {
 	reverse_proxy shippo:4900
 }
+
+paypal.{$DOMAIN} {
+	reverse_proxy paypal:5300
+}
