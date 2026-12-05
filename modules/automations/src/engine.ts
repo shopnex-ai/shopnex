@@ -24,6 +24,12 @@ export type EmailOutcome =
 
 export type FieldOutcome = { status: 'set' | 'unchanged' | 'missing' } | { status: 'invalid'; message: string }
 
+/** What the engine asks of `fetch` (the server gives the global one, or one that connects only to checked addresses) */
+export type HttpFetch = (
+  url: URL,
+  init: { method: string; headers: Record<string, string>; body: string; redirect: 'manual'; signal: AbortSignal },
+) => Promise<Response>
+
 export interface Deps {
   /** Queues one of the shop's custom emails for `to`, with the event to fill in (the email module renders it) */
   sendTemplate: (
@@ -39,7 +45,7 @@ export interface Deps {
   ) => Promise<FieldOutcome>
   /** Throws for an address a step must not call (the platform's own network in multi-tenant mode) */
   assertUrl: (url: URL) => Promise<void>
-  fetch: typeof fetch
+  fetch: HttpFetch
 }
 
 /** A failure that another try cannot fix (no address to write to): the run stops there */
@@ -94,14 +100,41 @@ async function runStep(step: ActionStep, run: AutomationRun, automation: Automat
   }
 }
 
+// Round-robin over shops: the first due run of every shop, then the second of every shop, and so on, up to BATCH. One shop
+// that queues thousands of runs takes its share of each pass, not all of it. A lone shop still gets the whole batch.
 async function claim(conn: Conn): Promise<AutomationRun[]> {
   return conn.transaction(async (tx) => {
+    const ranked = tx
+      .select({
+        id: automationRuns.id,
+        nextRunAt: automationRuns.nextRunAt,
+        rank: sql<number>`row_number() over (partition by ${automationRuns.shopId} order by ${automationRuns.nextRunAt})`.as(
+          'rank',
+        ),
+      })
+      .from(automationRuns)
+      .where(and(eq(automationRuns.status, 'pending'), lte(automationRuns.nextRunAt, sql`now()`)))
+      .as('ranked')
+    const candidates = await tx
+      .select({ id: ranked.id })
+      .from(ranked)
+      .orderBy(ranked.rank, ranked.nextRunAt)
+      .limit(BATCH)
+    if (candidates.length === 0) return []
+    // Locked only now (a window cannot be locked), and checked again: another worker may have taken some meanwhile
     const due = await tx
       .select({ id: automationRuns.id })
       .from(automationRuns)
-      .where(and(eq(automationRuns.status, 'pending'), lte(automationRuns.nextRunAt, sql`now()`)))
-      .orderBy(automationRuns.nextRunAt)
-      .limit(BATCH)
+      .where(
+        and(
+          inArray(
+            automationRuns.id,
+            candidates.map((c) => c.id),
+          ),
+          eq(automationRuns.status, 'pending'),
+          lte(automationRuns.nextRunAt, sql`now()`),
+        ),
+      )
       .for('update', { skipLocked: true })
     if (due.length === 0) return []
     return tx

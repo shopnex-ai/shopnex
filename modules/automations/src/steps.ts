@@ -7,6 +7,8 @@ export const MAX_STEPS = 20
 export const MAX_CONDITIONS = 10
 export const MAX_WAIT_MINUTES = 30 * 24 * 60
 export const MAX_AUTOMATIONS_PER_SHOP = 50
+/** More runs than this started by one automation within a minute is a loop or a flood: the automation is paused */
+export const MAX_STARTS_PER_MINUTE = 300
 
 export const TRIGGER_TOPICS = WEBHOOK_TOPICS
 // `customer.erased` is how a shop deletes someone's data: nothing may react to it by writing that data somewhere else

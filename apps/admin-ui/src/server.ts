@@ -28,7 +28,7 @@ function startBackgroundServices() {
       { startAutomationsWorker },
       { setField },
       { startEmailWorker, customTemplateService },
-      { assertPublicHost },
+      { assertPublicHost, publicFetch },
       { isMultiTenant },
       { appService, instanceSignature, marketplaceService, serverUrl },
     ] = await Promise.all([
@@ -51,7 +51,8 @@ function startBackgroundServices() {
         assertUrl: async (url) => {
           if (isMultiTenant) await assertPublicHost(url)
         },
-        fetch,
+        // ... and the request connects to the address that was checked, so a DNS answer that changes cannot reach inside
+        fetch: isMultiTenant ? publicFetch : fetch,
       },
       db,
     )

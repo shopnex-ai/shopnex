@@ -13,6 +13,7 @@ const { eq, inArray, sql } = await import('drizzle-orm')
 const { emit } = await import('@shopnex/webhooks')
 const { automationRuns, automations } = await import('../src/automations.schema')
 const { RETRY_DELAYS_S, processDue } = await import('../src/engine')
+const { MAX_STARTS_PER_MINUTE } = await import('../src/steps')
 await import('../src/automations.hooks')
 type Deps = import('../src/engine').Deps
 type Step = import('../src/steps').Step
@@ -58,6 +59,12 @@ const makeDue = (id: string) =>
     .update(automationRuns)
     .set({ nextRunAt: sql`now() - interval '1 second'` })
     .where(eq(automationRuns.id, id))
+
+const makeDueAll = (automationId: string) =>
+  db
+    .update(automationRuns)
+    .set({ nextRunAt: sql`now() - interval '1 second'` })
+    .where(eq(automationRuns.automationId, automationId))
 
 // Fakes for what the server gives the engine
 const emails: { templateId: string; to: string; event: unknown }[] = []
@@ -141,6 +148,82 @@ describe('starting runs', () => {
     let built = 0
     await emit(db, SHOP, 'order.created', () => ++built && event)
     assert.equal(built, 1)
+  })
+})
+
+describe('limits', () => {
+  const fill = (a: { id: string; shopId: string }, n: number) =>
+    db.insert(automationRuns).values(
+      Array.from({ length: n }, () => ({
+        shopId: a.shopId,
+        automationId: a.id,
+        event,
+        status: 'succeeded' as const,
+      })),
+    )
+
+  test('an automation that starts more than the limit within a minute is paused, with the reason in its runs', async () => {
+    const looping = await automation([mail])
+    const fine = await automation([mail])
+    await fill(looping, MAX_STARTS_PER_MINUTE)
+    await emit1()
+    const [row] = await db.select().from(automations).where(eq(automations.id, looping.id))
+    assert.equal(row!.active, false)
+    const runs = await runsOf(looping.id)
+    assert.equal(runs.filter((r) => r.status === 'pending').length, 0, 'it started nothing more')
+    assert.match(runs.find((r) => r.status === 'failed')!.lastError ?? '', /^Paused: /)
+    // another automation on the same event is not held back by it
+    assert.equal((await runsOf(fine.id)).filter((r) => r.status === 'pending').length, 1)
+  })
+
+  test('just under the limit still starts runs', async () => {
+    const a = await automation([mail])
+    await fill(a, MAX_STARTS_PER_MINUTE - 1)
+    await emit1()
+    const [row] = await db.select().from(automations).where(eq(automations.id, a.id))
+    assert.equal(row!.active, true)
+    assert.equal((await runsOf(a.id)).filter((r) => r.status === 'pending').length, 1)
+  })
+
+  test('runs from before the last minute do not count', async () => {
+    const a = await automation([mail])
+    await fill(a, MAX_STARTS_PER_MINUTE)
+    await db
+      .update(automationRuns)
+      .set({ createdAt: sql`now() - interval '2 minutes'` })
+      .where(eq(automationRuns.automationId, a.id))
+    await emit1()
+    assert.equal((await runsOf(a.id)).filter((r) => r.status === 'pending').length, 1)
+  })
+
+  test('a shop with a long queue does not keep another shop waiting: each pass takes turns between shops', async () => {
+    const busy = await automation([hook()])
+    const quiet = await automation([hook()], { shopId: OTHER })
+    // The busy shop's runs are all older than the quiet shop's
+    await db.insert(automationRuns).values(
+      Array.from({ length: 40 }, () => ({
+        shopId: busy.shopId,
+        automationId: busy.id,
+        event,
+        stepId: 's0',
+        nextRunAt: sql`now() - interval '1 hour'` as unknown as Date,
+      })),
+    )
+    await db
+      .insert(automationRuns)
+      .values(Array.from({ length: 3 }, () => ({ shopId: quiet.shopId, automationId: quiet.id, event, stepId: 's0' })))
+    await makeDueAll(quiet.id)
+    assert.equal(await processDue(deps, db), 10)
+    assert.equal((await runsOf(quiet.id)).filter((r) => r.status === 'succeeded').length, 3)
+    assert.equal((await runsOf(busy.id)).filter((r) => r.status === 'succeeded').length, 7)
+  })
+
+  test('a shop alone still gets the whole pass', async () => {
+    const a = await automation([hook()])
+    await db
+      .insert(automationRuns)
+      .values(Array.from({ length: 25 }, () => ({ shopId: a.shopId, automationId: a.id, event, stepId: 's0' })))
+    assert.equal(await processDue(deps, db), 10)
   })
 })
 
