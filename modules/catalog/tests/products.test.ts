@@ -4,6 +4,7 @@ import type { Conn } from '@shopnex/db'
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import * as fx from './fixtures'
+import { hasTrigram } from '../src/search'
 import { productImages } from '../src/catalog.schema'
 import { productVariants } from '../src/catalog.schema'
 
@@ -431,6 +432,61 @@ describe('listing, counting and filtering', () => {
     assert.equal(await productService.count(SHOP, { search: 'shirt' }, db), 1)
   })
 
+  test('every word must match, in any order, each in any field', async () => {
+    await seed()
+    const found = async (search: string) =>
+      titles(await productService.list(SHOP, { ...page, search, sortKey: 'TITLE' }, db))
+    assert.deepEqual(await found('mug red'), ['Red Mug'], 'the title words in the other order')
+    assert.deepEqual(await found('acme summer'), ['Blue Shirt', 'Green Hat'], 'vendor and tag')
+    assert.deepEqual(await found('hat acme'), ['Green Hat'])
+    assert.deepEqual(await found('acme mug'), [], 'one word without a match is no match')
+    assert.deepEqual(
+      await found('   '),
+      ['Blue Shirt', 'Green Hat', 'Other 100% Cotton_x', 'Red Mug'],
+      'blank is no search',
+    )
+    assert.equal(await productService.count(SHOP, { search: 'acme summer' }, db), 2)
+    assert.deepEqual((await productService.facets(SHOP, { search: 'acme hat' }, db)).productTypes, [
+      { value: 'Hats', count: 1 },
+    ])
+  })
+
+  test('the best match comes first unless a sort is asked for: title, then SKU or vendor, then tag', async () => {
+    const mk = (input: Parameters<typeof productService.create>[1]) => productService.create(SHOP, input, db)
+    await mk({ title: 'Summer Dress', priceCents: 5000 })
+    await mk({ title: 'Plain Tee', priceCents: 1000, tags: ['summer'] })
+    await mk({ title: 'Linen Pants', priceCents: 3000, vendor: 'Summer Co' })
+    const found = (opts: object) => productService.list(SHOP, { ...page, search: 'summer', ...opts }, db)
+    assert.deepEqual(titles(await found({})), ['Summer Dress', 'Linen Pants', 'Plain Tee'])
+    assert.deepEqual(titles(await found({ sortKey: 'CREATED_AT' })), ['Summer Dress', 'Plain Tee', 'Linen Pants'])
+    assert.deepEqual(titles(await found({ sortKey: 'TITLE' })), ['Linen Pants', 'Plain Tee', 'Summer Dress'])
+    // A title that starts with the whole query goes before one that only has the words
+    await mk({ title: 'Red Summer Hat', priceCents: 1 })
+    assert.equal(titles(await productService.list(SHOP, { ...page, search: 'summer dress' }, db))[0], 'Summer Dress')
+    assert.equal(titles(await productService.list(SHOP, { ...page, search: 'summer' }, db))[0], 'Summer Dress')
+  })
+
+  test('a misspelled or pluralised word still finds its product when the database has pg_trgm; exact words always do', async () => {
+    const mk = (input: Parameters<typeof productService.create>[1]) => productService.create(SHOP, input, db)
+    await mk({ title: 'Red Sneakers', priceCents: 1, vendor: 'Acme' })
+    await mk({ title: 'Wool Rugs', priceCents: 1 })
+    await mk({ title: 'Winter Jacket', priceCents: 1 })
+    const found = async (search: string) =>
+      titles(await productService.list(SHOP, { ...page, search, sortKey: 'TITLE' }, db))
+    assert.deepEqual(await found('sneakers'), ['Red Sneakers'])
+    const fuzzy = await hasTrigram(db)
+    assert.deepEqual(await found('sneekers'), fuzzy ? ['Red Sneakers'] : [])
+    assert.deepEqual(await found('jackt'), fuzzy ? ['Winter Jacket'] : [])
+    assert.deepEqual(
+      await found('red sneeker'),
+      fuzzy ? ['Red Sneakers'] : [],
+      'every word has to match, the misspelled one too',
+    )
+    assert.deepEqual(await found('mugs'), [], 'a different word is not matched ("mugs" is not "rugs")')
+    assert.deepEqual(await found('mug'), [], 'a short word is only matched as written')
+    assert.deepEqual(await found('zzzz'), [])
+  })
+
   test('a price range matches when some variant is inside it', async () => {
     await seed()
     const within = async (min?: number, max?: number) =>
@@ -546,6 +602,33 @@ describe('what a write tells webhooks', () => {
     const created = sent.find((d) => d.topic === 'product.created')!.data
     assert.deepEqual([created.id, created.title, created.priceCents], [p.id, 'Hooked', 700])
     assert.equal((sent.find((d) => d.topic === 'product.updated')!.data as { title: string }).title, 'Hooked 2')
+  })
+
+  test('removeMany queues one product.deleted for each product it removed, with its id, slug and title', async () => {
+    const hook = await fx.endpoint(['product.deleted'])
+    const a = await productService.create(SHOP, { title: 'Gone One', priceCents: 1 }, db)
+    const b = await productService.create(SHOP, { title: 'Gone Two', priceCents: 1 }, db)
+    const kept = await productService.create(SHOP, { title: 'Kept', priceCents: 1 }, db)
+    const other = await productService.create(OTHER_SHOP, { title: 'Theirs', priceCents: 1 }, db)
+    assert.deepEqual(await fx.deliveries(hook.id), [], 'nothing before the delete')
+    assert.equal(await productService.removeMany(SHOP, [a.id, b.id, other.id, MISSING], db), 2)
+    const sent = await fx.deliveries(hook.id)
+    assert.deepEqual(
+      sent.map((d) => d.topic),
+      ['product.deleted', 'product.deleted'],
+    )
+    assert.deepEqual(
+      sent
+        .map((d) => d.data as { id: string; slug: string; title: string })
+        .sort((x, y) => x.title.localeCompare(y.title)),
+      [
+        { id: a.id, slug: 'gone-one', title: 'Gone One' },
+        { id: b.id, slug: 'gone-two', title: 'Gone Two' },
+      ],
+    )
+    assert.equal(await productService.removeMany(SHOP, [MISSING], db), 0)
+    assert.equal((await fx.deliveries(hook.id)).length, 2, 'nothing removed, nothing queued')
+    assert.ok(await productService.getById(SHOP, kept.id, db))
   })
 
   test('nothing is queued for an endpoint not subscribed to the topic, and a write that fails queues nothing', async () => {

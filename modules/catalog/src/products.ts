@@ -27,6 +27,7 @@ import { languageService } from '@shopnex/languages'
 import { emit } from '@shopnex/webhooks'
 import { CatalogError } from './catalog.errors'
 import { sanitizeHtml } from './html'
+import { canMatchFuzzy, hasTrigram, searchWords, similar } from './search'
 import { isSlugTaken, nextFreeSlug, slugify } from './slug'
 import {
   collections,
@@ -131,7 +132,10 @@ export type ListOptions = {
   reverse?: boolean
   /** Storefronts pass 'active' */
   status?: ProductStatus
-  /** Matches (case-insensitive, substring) the title, vendor, product type, a tag or a variant SKU */
+  /**
+   * Words that must each match (case-insensitive, any order) in the title, vendor, product type, a tag or a variant SKU;
+   * with pg_trgm installed, a misspelled word matches too. Unless `sortKey` is given, the best matches come first.
+   */
   search?: string
   /** Any of these vendors / product types / tags */
   vendors?: string[]
@@ -148,8 +152,11 @@ export type ListOptions = {
   customFields?: Record<string, string>
 }
 
-function ordering(opts: ListOptions): SQL[] {
+function ordering(opts: ListOptions, fuzzy: boolean): SQL[] {
   const dir = (col: Parameters<typeof asc>[0], descending: boolean) => (descending ? desc(col) : asc(col))
+  if (!opts.sortKey && searchWords(opts.search).length) {
+    return [desc(relevance(opts.search!, fuzzy)), desc(products.createdAt), desc(products.id)]
+  }
   if (!opts.sortKey) {
     return opts.collection
       ? [asc(productCollections.position), desc(products.createdAt), asc(products.id)]
@@ -182,7 +189,42 @@ export type FilterOptions = Pick<
   | 'customFields'
 >
 
-const likeAny = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`
+const escapeLike = (term: string) => term.replace(/[\\%_]/g, '\\$&')
+const likeAny = (term: string) => `%${escapeLike(term)}%`
+
+// Whether the search also matches misspelled words: it has words and the database can
+const fuzzyFor = async (opts: { search?: string }, conn: Conn) =>
+  searchWords(opts.search).length > 0 && (await hasTrigram(conn))
+
+// A word is on the product when it is in one of the searched fields
+function wordMatch(word: string, fuzzy: boolean): SQL {
+  const like = likeAny(word)
+  return or(
+    ilike(products.title, like),
+    ilike(products.vendor, like),
+    ilike(products.productType, like),
+    sql`array_to_string(${products.tags}, ' ') ilike ${like}`,
+    someVariant(ilike(productVariants.sku, like)),
+    fuzzy && canMatchFuzzy(word)
+      ? or(similar(word, products.title), similar(word, products.vendor), similar(word, products.productType))
+      : undefined,
+  )!
+}
+
+// How well a product matches, to sort by: a word in the title counts most, then SKU, vendor or type, then a tag; the
+// title starting with the whole query counts too; a misspelled word adds how close it is to the title
+function relevance(term: string, fuzzy: boolean): SQL {
+  const parts = searchWords(term).map((word) => {
+    const like = likeAny(word)
+    return sql`(case when ${products.title} ilike ${like} then 4 else 0 end
+      + case when ${someVariant(ilike(productVariants.sku, like))} then 3 else 0 end
+      + case when ${products.vendor} ilike ${like} or ${products.productType} ilike ${like} then 2 else 0 end
+      + case when array_to_string(${products.tags}, ' ') ilike ${like} then 1 else 0 end
+      ${fuzzy && canMatchFuzzy(word) ? sql`+ word_similarity(${word}, ${products.title})` : sql``})`
+  })
+  const starts = sql`case when ${products.title} ilike ${`${escapeLike(term.trim())}%`} then 3 else 0 end`
+  return sql.join([...parts, starts], sql` + `)
+}
 
 // A variant of the product that satisfies `conditions`
 const someVariant = (...conditions: (SQL | undefined)[]) =>
@@ -194,23 +236,15 @@ const someVariant = (...conditions: (SQL | undefined)[]) =>
   )
 
 // The collection filter needs the collection join (see list / count)
-function filters(shopId: string, opts: FilterOptions) {
-  const term = opts.search?.trim()
+function filters(shopId: string, opts: FilterOptions, fuzzy: boolean) {
+  const words = searchWords(opts.search)
   const priced = opts.minPriceCents !== undefined || opts.maxPriceCents !== undefined
   return and(
     eq(products.shopId, shopId),
     opts.status ? eq(products.status, opts.status) : undefined,
     opts.collection ? eq(collections.slug, opts.collection) : undefined,
     opts.channelId ? publicationService.liveOn('product', opts.channelId, products.id) : undefined,
-    term
-      ? or(
-          ilike(products.title, likeAny(term)),
-          ilike(products.vendor, likeAny(term)),
-          ilike(products.productType, likeAny(term)),
-          sql`array_to_string(${products.tags}, ' ') ilike ${likeAny(term)}`,
-          someVariant(ilike(productVariants.sku, likeAny(term))),
-        )
-      : undefined,
+    words.length ? and(...words.map((word) => wordMatch(word, fuzzy))) : undefined,
     opts.vendors?.length ? inArray(products.vendor, opts.vendors) : undefined,
     opts.productTypes?.length ? inArray(products.productType, opts.productTypes) : undefined,
     opts.tags?.length ? arrayOverlaps(products.tags, opts.tags) : undefined,
@@ -230,7 +264,8 @@ function filters(shopId: string, opts: FilterOptions) {
 }
 
 export async function list(shopId: string, opts: ListOptions, conn: Conn) {
-  const where = filters(shopId, opts)
+  const fuzzy = await fuzzyFor(opts, conn)
+  const where = filters(shopId, opts, fuzzy)
   if (opts.collection) {
     const rows = await conn
       .select({ product: productsTable })
@@ -238,7 +273,7 @@ export async function list(shopId: string, opts: ListOptions, conn: Conn) {
       .innerJoin(productCollections, eq(productCollections.productId, productsTable.id))
       .innerJoin(collections, eq(collections.id, productCollections.collectionId))
       .where(where)
-      .orderBy(...ordering(opts))
+      .orderBy(...ordering(opts, fuzzy))
       .limit(opts.limit)
       .offset(opts.offset)
     return rows.map((r) => r.product)
@@ -247,7 +282,7 @@ export async function list(shopId: string, opts: ListOptions, conn: Conn) {
     .select()
     .from(productsTable)
     .where(where)
-    .orderBy(...ordering(opts))
+    .orderBy(...ordering(opts, fuzzy))
     .limit(opts.limit)
     .offset(opts.offset)
 }
@@ -265,13 +300,14 @@ export async function countUpTo(shopId: string, cap: number, conn: Conn) {
 
 // Total for the same filters as `list` (admin pagination)
 export async function count(shopId: string, opts: FilterOptions, conn: Conn) {
+  const fuzzy = await fuzzyFor(opts, conn)
   const query = conn.select({ total: sqlCount() }).from(productsTable)
   const [row] = await (opts.collection
     ? query
         .innerJoin(productCollections, eq(productCollections.productId, productsTable.id))
         .innerJoin(collections, eq(collections.id, productCollections.collectionId))
-        .where(filters(shopId, opts))
-    : query.where(filters(shopId, opts)))
+        .where(filters(shopId, opts, fuzzy))
+    : query.where(filters(shopId, opts, fuzzy)))
   return row?.total ?? 0
 }
 
@@ -297,7 +333,7 @@ const tally = (values: string[]) => {
 // What a filter UI can offer for the products matching `opts` (its own selections included, so a facet
 // keeps listing the values the shopper hasn't picked)
 export async function facets(shopId: string, opts: FilterOptions, conn: Conn): Promise<Facets> {
-  const where = filters(shopId, opts)
+  const where = filters(shopId, opts, await fuzzyFor(opts, conn))
   const base = conn
     .select({ id: products.id, vendor: products.vendor, productType: products.productType, tags: products.tags })
     .from(products)
@@ -336,16 +372,20 @@ export async function getById(shopId: string, id: string, conn: Conn) {
   return row ?? null
 }
 
+// Queues one product.deleted per product that was there, in the same transaction as the delete
 export async function removeMany(shopId: string, ids: string[], conn: Conn) {
   if (!ids.length) return 0
-  const deleted = await conn
-    .delete(productsTable)
-    .where(and(eq(productsTable.shopId, shopId), inArray(productsTable.id, ids)))
-    .returning({ id: productsTable.id })
-  const deletedIds = deleted.map((p) => p.id)
-  await publicationService.removeFor(shopId, 'product', deletedIds, conn)
-  await languageService.removeFor(shopId, 'product', deletedIds, conn)
-  return deleted.length
+  return conn.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(productsTable)
+      .where(and(eq(productsTable.shopId, shopId), inArray(productsTable.id, ids)))
+      .returning({ id: productsTable.id, slug: productsTable.slug, title: productsTable.title })
+    const deletedIds = deleted.map((p) => p.id)
+    await publicationService.removeFor(shopId, 'product', deletedIds, tx)
+    await languageService.removeFor(shopId, 'product', deletedIds, tx)
+    for (const product of deleted) await emit(tx, shopId, 'product.deleted', () => product)
+    return deleted.length
+  })
 }
 
 export async function getBySlug(shopId: string, slug: string, conn: Conn) {

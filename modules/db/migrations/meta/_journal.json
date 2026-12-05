@@ -393,6 +393,13 @@
       "when": 1796299563806,
       "tag": "0055_custom_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796460145454,
+      "tag": "0056_trigram_search",
+      "breakpoints": true
     }
   ]
 }

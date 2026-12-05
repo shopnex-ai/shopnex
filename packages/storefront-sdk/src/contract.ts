@@ -42,7 +42,10 @@ export const storefrontErrorMap = {
 
 // Narrow a product listing. Values within one filter match any; different filters all apply.
 const ProductFilterArgs = {
-  /** Words in the title, vendor, product type, tags or a variant's SKU (case-insensitive substring) */
+  /**
+   * Words in the title, vendor, product type, tags or a variant's SKU: each word must match (case-insensitive, in any
+   * order), a misspelled word too when the shop's database supports it. Best matches first unless a sort is given.
+   */
   query: z.string().trim().max(200).optional(),
   vendor: z.array(z.string()).max(50).optional(),
   productType: z.array(z.string()).max(50).optional(),
