@@ -2,7 +2,7 @@
 import { isDefinedError, safe } from '@shopnex/storefront-sdk'
 import { accountsEnabled, messageFor, safeNext, session, startSession } from '../../core/account'
 import { loginCodeForm, loginEmailForm } from '../../core/account-pages'
-import type { Say } from '../../core/account-text'
+import type { AccountKey, Say } from '../../core/account-text'
 import { loadTheme, render } from '../../core/theme'
 import { shopnex, shopnexFor } from '../../core/shopnex'
 
@@ -10,7 +10,7 @@ const { cookies, url } = Astro
 if (!(await accountsEnabled())) return render(await loadTheme(url), url, { template: '404' })
 const next = safeNext(url.searchParams.get('next'))
 // `build` is given the visitor's language: the title is the key of a text, and the form is made in it
-const page = async (title: string, html: (say: Say, language: string) => string, status = 200) =>
+const page = async (title: AccountKey, html: (say: Say, language: string) => string, status = 200) =>
   render(await loadTheme(url), url, {
     template: 'account',
     build: (say, language) => ({ title: say(title), html: html(say, language) }),

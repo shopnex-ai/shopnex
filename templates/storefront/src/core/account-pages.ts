@@ -3,7 +3,7 @@
 // follow the theme (currentColor, inherit), so it fits any theme without its CSS.
 import { formatMoney } from '@shopnex/storefront-sdk/money'
 import type { Customer, CustomerOrder } from '@shopnex/storefront-sdk'
-import type { Say } from './account-text'
+import type { AccountErrorKey, Say } from './account-text'
 
 export const esc = (value: string | number | null | undefined) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -37,7 +37,7 @@ const wrap = (inner: string) => `${STYLE}<div class="sx-account">${inner}</div>`
 const error = (message: string | null) => (message ? `<p class="sx-error" role="alert">${esc(message)}</p>` : '')
 
 // `error` is a key of the `customer.errors` texts
-export function loginEmailForm(opts: { email?: string; next: string; error?: string | null }, say: Say) {
+export function loginEmailForm(opts: { email?: string; next: string; error?: AccountErrorKey | null }, say: Say) {
   return wrap(`<h1>${esc(say('customer.login.title'))}</h1>
 <p>${esc(say('customer.login.intro'))}</p>
 ${error(opts.error ? say(opts.error) : null)}
@@ -50,7 +50,7 @@ ${error(opts.error ? say(opts.error) : null)}
 </form>`)
 }
 
-export function loginCodeForm(opts: { email: string; next: string; error?: string | null }, say: Say) {
+export function loginCodeForm(opts: { email: string; next: string; error?: AccountErrorKey | null }, say: Say) {
   // The address stands out in bold: it goes in after the sentence is escaped
   const sent = esc(say('customer.code.sent', { email: '\u0001' })).replace(
     '\u0001',
@@ -76,7 +76,23 @@ ${error(opts.error ? say(opts.error) : null)}
 </form>`)
 }
 
-// The text of a status (customer.status.paid…); one we have no text for shows as the shop's system names it
+// The statuses that have a text (customer.status.*); any other shows as the shop's system names it
+const STATUSES = [
+  'pending',
+  'authorized',
+  'partially_paid',
+  'paid',
+  'partially_refunded',
+  'refunded',
+  'voided',
+  'unfulfilled',
+  'partially_fulfilled',
+  'fulfilled',
+  'cancelled',
+] as const
+const hasText = (status: string): status is (typeof STATUSES)[number] =>
+  (STATUSES as readonly string[]).includes(status)
+
 function statusOf(order: CustomerOrder, say: Say) {
   // Once it's paid, what the customer waits for is the shipment
   const status = order.cancelledAt
@@ -84,9 +100,7 @@ function statusOf(order: CustomerOrder, say: Say) {
     : order.financialStatus === 'paid' || order.financialStatus === 'partially_refunded'
       ? order.fulfillmentStatus
       : order.financialStatus
-  const key = `customer.status.${status}`
-  const text = say(key)
-  return text === key ? status : text
+  return hasText(status) ? say(`customer.status.${status}`) : status
 }
 
 const date = (iso: string, language: string) => {
@@ -103,9 +117,8 @@ export function accountPage(
     customer: Customer
     orders: CustomerOrder[]
     nextCursor: string | null
-    /** A key of the texts: `customer.account.saved` */
-    notice?: string | null
-    error?: string | null
+    notice?: 'customer.account.saved' | null
+    error?: AccountErrorKey | null
   },
   say: Say,
   language: string,

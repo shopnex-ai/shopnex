@@ -1,6 +1,7 @@
 ---
 import { safe } from '@shopnex/storefront-sdk'
 import { accountsEnabled, messageFor, session } from '../../core/account'
+import type { AccountErrorKey } from '../../core/account-text'
 import { accountPage } from '../../core/account-pages'
 import { loadTheme, render } from '../../core/theme'
 
@@ -10,8 +11,8 @@ const { client, customer: current } = await session(cookies)
 if (!current) return Astro.redirect('/account/login?next=/account')
 let customer = current
 
-let notice: string | null = null
-let error: string | null = null
+let notice: 'customer.account.saved' | null = null
+let error: AccountErrorKey | null = null
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const name = String(form.get('name') ?? '').trim()

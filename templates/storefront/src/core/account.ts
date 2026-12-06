@@ -2,6 +2,7 @@
 // cookie; pages send it back with every Storefront API call made for the customer (shopnexFor).
 import type { AstroCookies } from 'astro'
 import { ORPCError, isDefinedError, safe, type Customer } from '@shopnex/storefront-sdk'
+import type { AccountErrorKey } from './account-text'
 import { shopnex, shopnexFor } from './shopnex'
 
 const COOKIE = 'shopnex_customer'
@@ -49,7 +50,7 @@ export const safeNext = (value: string | null | undefined) =>
   value && /^\/account(\/[\w\-./]*)?$/.test(value) ? value : '/account'
 
 /** What a failed customer call tells the shopper: the key of its text (customer.errors.*, see account-text) */
-export function messageFor(error: unknown) {
+export function messageFor(error: unknown): AccountErrorKey {
   if (error instanceof ORPCError) {
     if (error.code === 'INVALID_CODE') return 'customer.errors.invalidCode'
     // Asking for codes and trying them are limited separately; either way the shopper just waits
