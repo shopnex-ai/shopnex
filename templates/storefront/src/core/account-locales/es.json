@@ -1,0 +1,74 @@
+{
+  "customer": {
+    "login": {
+      "title": "Iniciar sesión",
+      "intro": "Introduce tu correo y te enviaremos un código para iniciar sesión. Sin contraseña, y tu cuenta se crea la primera vez que inicias sesión.",
+      "email": "Correo electrónico",
+      "sendCode": "Enviarme un código por correo"
+    },
+    "code": {
+      "title": "Revisa tu correo",
+      "sent": "Hemos enviado un código de 6 dígitos a {{ email }}. Caduca en 10 minutos.",
+      "label": "Código",
+      "signIn": "Iniciar sesión",
+      "resend": "Enviar un código nuevo",
+      "wrongAddress": "¿dirección equivocada?",
+      "startOver": "Empezar de nuevo"
+    },
+    "account": {
+      "title": "Tu cuenta",
+      "signOut": "Cerrar sesión",
+      "orders": "Pedidos",
+      "noOrders": "Todavía no has hecho ningún pedido.",
+      "startShopping": "Empezar a comprar",
+      "older": "Pedidos anteriores",
+      "details": "Datos",
+      "signedInAs": "Sesión iniciada como {{ email }}",
+      "name": "Nombre",
+      "phone": "Teléfono",
+      "save": "Guardar",
+      "saved": "Tus datos se han guardado."
+    },
+    "orders": {
+      "order": "Pedido",
+      "date": "Fecha",
+      "status": "Estado",
+      "total": "Total"
+    },
+    "order": {
+      "title": "Pedido n.º {{ number }}",
+      "placedOn": "Realizado el {{ date }}",
+      "howToPay": "Cómo pagar",
+      "howToPayWith": "Cómo pagar ({{ method }})",
+      "tracking": "Seguimiento",
+      "trackPackage": "Seguir tu paquete",
+      "items": "Artículos",
+      "subtotal": "Subtotal",
+      "discounts": "Descuentos",
+      "shipping": "Envío",
+      "tax": "Impuestos",
+      "total": "Total",
+      "shippingAddress": "Dirección de envío"
+    },
+    "status": {
+      "pending": "Pago pendiente",
+      "authorized": "Pago autorizado",
+      "partially_paid": "Pagado parcialmente",
+      "paid": "Pagado",
+      "partially_refunded": "Reembolsado parcialmente",
+      "refunded": "Reembolsado",
+      "voided": "Anulado",
+      "unfulfilled": "Aún no enviado",
+      "partially_fulfilled": "Enviado parcialmente",
+      "fulfilled": "Enviado",
+      "cancelled": "Cancelado"
+    },
+    "errors": {
+      "invalidCode": "Ese código es incorrecto o ha caducado. Compruébalo o pide uno nuevo.",
+      "tooMany": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+      "unavailable": "Iniciar sesión no está disponible ahora mismo. Inténtalo más tarde.",
+      "invalidEmail": "Introduce una dirección de correo válida.",
+      "generic": "Algo salió mal. Inténtalo de nuevo."
+    }
+  }
+}

@@ -12,3 +12,17 @@ export const countryName = (code: string) => names.of(code) ?? code
 export const countryOptions = CODES.map((code) => ({ value: code, label: countryName(code) })).sort((a, b) =>
   a.label.localeCompare(b.label),
 )
+
+/** The same list with names in a language (English where Intl has none), sorted by those names */
+export function countryOptionsIn(language: string) {
+  if (language === 'en') return countryOptions
+  let display: Intl.DisplayNames
+  try {
+    display = new Intl.DisplayNames([language, 'en'], { type: 'region' })
+  } catch {
+    return countryOptions
+  }
+  return CODES.map((code) => ({ value: code, label: display.of(code) ?? code })).sort((a, b) =>
+    a.label.localeCompare(b.label, language),
+  )
+}

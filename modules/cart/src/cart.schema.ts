@@ -32,6 +32,8 @@ export const carts = pgTable(
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
     // Entered by the buyer; may not be applicable (checked when the cart is shown and at checkout)
     discountCode: text('discount_code'),
+    // The language the buyer shops in (a language the shop publishes, or its own), so the hosted checkout speaks it too
+    language: text('language'),
     expiresAt: timestamp('expires_at').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),

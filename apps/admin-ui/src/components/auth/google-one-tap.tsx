@@ -36,6 +36,8 @@ export function GoogleOneTap({
       // signing in here signs in everywhere.
       const client = createOneTapClient(clientId)
       await client.oneTap({
+        // Stay open when they click elsewhere on the page; the X still closes it
+        cancelOnTapOutside: false,
         // Google offers the invited address first
         additionalOptions: invitedEmail ? { login_hint: invitedEmail } : undefined,
         fetchOptions: {
@@ -58,6 +60,8 @@ export function GoogleOneTap({
     })().catch(() => {})
     return () => {
       cancelled = true
+      // It no longer closes on outside clicks, so close it when this page goes away
+      ;(window as { google?: { accounts?: { id?: { cancel?: () => void } } } }).google?.accounts?.id?.cancel?.()
     }
   }, [intent, callbackURL, invitationId, invitedEmail, navigate, router])
 

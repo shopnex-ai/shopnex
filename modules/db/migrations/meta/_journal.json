@@ -400,6 +400,20 @@
       "when": 1796460145454,
       "tag": "0056_trigram_search",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796554445083,
+      "tag": "0057_cart_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796558081731,
+      "tag": "0058_checkout_texts",
+      "breakpoints": true
     }
   ]
 }
