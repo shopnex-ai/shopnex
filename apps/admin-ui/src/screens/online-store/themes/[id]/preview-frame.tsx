@@ -87,6 +87,9 @@ export function PreviewFrame({
       }
       setReady(true)
       setNoBridge(false)
+      // The demo's session replay (lib/analytics.ts) records the preview too, if the page in it takes part
+      const replay = (window as { shopnexReplay?: { key: string; host: string } }).shopnexReplay
+      if (replay) post({ type: 'record', key: replay.key, host: replay.host })
       if (selected.current) post(selectMessage(selected.current, selectedBlock.current))
     }
     window.addEventListener('message', onMessage)
