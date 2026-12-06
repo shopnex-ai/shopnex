@@ -32,3 +32,21 @@ test('the packaged build runs in production mode, on this machine only, with its
   assert.equal(storefront.env.PORT, '4400')
   assert.equal(storefront.env.SHOPNEX_URL, 'http://localhost:3100')
 })
+
+test('the admin is told which version it is, and a trial install does not look for releases', () => {
+  const input = {
+    root: '/app/0.14.0',
+    shopDir: '/data',
+    databaseUrl: 'pglite:/data/shop',
+    env: {},
+    extras: [],
+    port: 3100,
+    storefrontPort: 4400,
+    secret: 's3cret',
+  }
+  const [admin] = planFromBundle({ ...input, version: '0.14.0' }).processes
+  assert.equal(admin?.env.APP_VERSION, 'v0.14.0', 'the same form as the Docker image')
+  assert.equal(admin?.env.SHOPNEX_UPDATE_CHECK, 'false')
+  const [dry] = planFromBundle(input).processes
+  assert.equal(dry?.env.APP_VERSION, undefined, 'a dry run has no build on disk to ask')
+})
