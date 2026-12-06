@@ -1,5 +1,6 @@
 import { useRouter, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { createOneTapClient } from '@shopnex/auth/client'
 import { getGoogleClientId } from '@/lib/session.functions'
 import { clearAdminContext } from '@/lib/admin-context'
@@ -23,6 +24,10 @@ export function GoogleOneTap({ callbackURL }: { callbackURL: string }) {
       const client = createOneTapClient(clientId)
       await client.oneTap({
         fetchOptions: {
+          // E.g. "Sign-up is by invitation only" for a Google account with no account or invitation here
+          onError: (ctx) => {
+            toast.error(ctx.error.message || 'Could not sign in with Google')
+          },
           onSuccess: async () => {
             clearAdminContext(router)
             await navigate({ href: callbackURL, replace: true })
