@@ -1,5 +1,5 @@
 import { PlusIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { useController, useWatch } from 'react-hook-form'
 import { FormError, REQUIRED_MARK, TextareaField, TextField, useZodForm } from '@/components/admin/form'
 import { Button } from '@/components/ui/button'
@@ -13,8 +13,9 @@ import {
   FieldSet,
 } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
-import { buyer, postalCodeRequired, regionRequired } from './buyer-schema'
+import { buyerIn, postalCodeRequired, regionRequired } from './buyer-schema'
 import { placeOrder, quoteRates, saveReminderContact, type CheckoutFields } from './functions'
+import { useSay } from './say-context'
 import { useCheckoutTotals } from './totals'
 
 export type ShippingRateView = {
@@ -49,7 +50,9 @@ export function CheckoutForm({
   defaultCountry: string
   countries: { value: string; label: string }[]
 }) {
+  const { language, say } = useSay()
   // The server's schema, so the browser rejects exactly what `placeOrder` would. Values stay the raw strings typed
+  const buyer = useMemo(() => buyerIn(say), [say])
   const form = useZodForm(buyer, {
     mode: 'onTouched',
     defaultValues: {
@@ -144,17 +147,17 @@ export function CheckoutForm({
     if (needsRate && !form.getValues('shippingRateId')) {
       form.setError('root', {
         message: ratesPending
-          ? 'Still getting shipping rates, try again in a moment.'
+          ? say('form.stillGetting')
           : rates.length === 0 && quoted
-            ? "We can't ship to this address. Check it, or try another one."
-            : 'Enter your address to choose a shipping method.',
+            ? say('form.cantShip')
+            : say('form.chooseMethod'),
       })
       return
     }
     try {
       // The raw strings: the server parses them with the same schema
       const result = await placeOrder({
-        data: { token, values: form.getValues() as CheckoutFields, giftCardCode: giftCard?.code },
+        data: { token, values: form.getValues() as CheckoutFields, giftCardCode: giftCard?.code, language },
       })
       if (result.redirectTo) {
         window.location.assign(result.redirectTo)
@@ -163,9 +166,9 @@ export function CheckoutForm({
       // Refused by the server: its messages go on the fields they belong to
       for (const [name, message] of Object.entries(result.fieldErrors ?? {}))
         form.setError(name as keyof typeof buyer.shape, { message })
-      form.setError('root', { message: result.error ?? 'Could not place the order.' })
+      form.setError('root', { message: result.error ?? say('form.couldNotPlace') })
     } catch (error) {
-      form.setError('root', { message: error instanceof Error ? error.message : 'Could not place the order.' })
+      form.setError('root', { message: error instanceof Error ? error.message : say('form.couldNotPlace') })
     }
   })
 
@@ -189,12 +192,16 @@ export function CheckoutForm({
     )
   }
 
-  const label = formState.isSubmitting ? 'Placing order…' : method?.offsite ? 'Continue to payment' : 'Place order'
+  const label = formState.isSubmitting
+    ? say('form.placing')
+    : method?.offsite
+      ? say('form.continueToPayment')
+      : say('form.placeOrder')
 
   const optionalAddressFields: OptionalField[] = [
-    { name: 'address2', label: 'Apartment, suite, etc.', props: { autoComplete: 'address-line2' } },
-    { name: 'company', label: 'Company', props: { autoComplete: 'organization' } },
-    { name: 'phone', label: 'Phone', props: { type: 'tel', autoComplete: 'tel' } },
+    { name: 'address2', label: say('form.address2'), props: { autoComplete: 'address-line2' } },
+    { name: 'company', label: say('form.company'), props: { autoComplete: 'organization' } },
+    { name: 'phone', label: say('form.phone'), props: { type: 'tel', autoComplete: 'tel' } },
   ]
 
   return (
@@ -209,26 +216,26 @@ export function CheckoutForm({
       className="space-y-8"
     >
       <FieldSet>
-        <FieldLegend>Contact</FieldLegend>
+        <FieldLegend>{say('form.contact')}</FieldLegend>
         <FieldGroup>
           <TextField
             control={control}
             name="email"
-            label="Email"
+            label={say('form.email')}
             type="email"
             autoComplete="email"
             required
-            hint={offerReminder ? 'Used for your order confirmation and cart reminders' : undefined}
+            hint={offerReminder ? say('form.emailHint') : undefined}
           />
         </FieldGroup>
       </FieldSet>
 
       <FieldSet>
-        <FieldLegend>Shipping address</FieldLegend>
+        <FieldLegend>{say('form.shippingAddress')}</FieldLegend>
         <FieldGroup>
           <Field data-invalid={countryField.fieldState.error ? true : undefined}>
             <FieldLabel htmlFor="countryCode" className={REQUIRED_MARK}>
-              Country / region
+              {say('form.country')}
             </FieldLabel>
             <select
               id="countryCode"
@@ -254,23 +261,35 @@ export function CheckoutForm({
             <FieldError errors={[countryField.fieldState.error]} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField control={control} name="firstName" label="First name" autoComplete="given-name" />
-            <TextField control={control} name="lastName" label="Last name" autoComplete="family-name" required />
+            <TextField control={control} name="firstName" label={say('form.firstName')} autoComplete="given-name" />
+            <TextField
+              control={control}
+              name="lastName"
+              label={say('form.lastName')}
+              autoComplete="family-name"
+              required
+            />
           </div>
-          <TextField control={control} name="address1" label="Address" autoComplete="address-line1" required />
+          <TextField
+            control={control}
+            name="address1"
+            label={say('form.address')}
+            autoComplete="address-line1"
+            required
+          />
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
               control={control}
               name="zip"
-              label="Postal code"
+              label={say(country === 'US' ? 'form.zip' : 'form.postalCode')}
               required={postalCodeRequired(country)}
               autoComplete="postal-code"
             />
-            <TextField control={control} name="city" label="City" autoComplete="address-level2" required />
+            <TextField control={control} name="city" label={say('form.city')} autoComplete="address-level2" required />
             <TextField
               control={control}
               name="province"
-              label="State / region"
+              label={say('form.state')}
               required={regionRequired(country)}
               autoComplete="address-level1"
             />
@@ -282,14 +301,10 @@ export function CheckoutForm({
 
       {(rates.length > 0 || options.liveRates) && (
         <FieldSet>
-          <FieldLegend>Shipping method</FieldLegend>
+          <FieldLegend>{say('form.shippingMethod')}</FieldLegend>
           {rates.length === 0 && (
             <FieldDescription>
-              {ratesPending
-                ? 'Getting shipping rates…'
-                : quoted
-                  ? "We can't ship to this address. Check it, or try another one."
-                  : 'Enter your address to see shipping methods.'}
+              {ratesPending ? say('form.gettingRates') : quoted ? say('form.cantShip') : say('form.seeMethods')}
             </FieldDescription>
           )}
           <Choices
@@ -299,10 +314,10 @@ export function CheckoutForm({
             choices={rates.map((r) => ({
               id: r.id,
               label: r.title,
-              aside: r.priceCents === 0 ? 'Free' : money(r.priceCents),
+              aside: r.priceCents === 0 ? say('free') : money(r.priceCents),
               hint:
                 r.freeAboveCents != null && r.priceCents > 0
-                  ? `Free on orders from ${money(r.freeAboveCents)}`
+                  ? say('form.freeFrom', { amount: money(r.freeAboveCents) })
                   : (r.description ?? undefined),
             }))}
           />
@@ -310,12 +325,8 @@ export function CheckoutForm({
       )}
 
       <FieldSet>
-        <FieldLegend>Payment</FieldLegend>
-        <FieldDescription>
-          {method?.offsite
-            ? "You'll pay securely on the next page."
-            : "You'll get payment instructions after placing the order."}
-        </FieldDescription>
+        <FieldLegend>{say('form.payment')}</FieldLegend>
+        <FieldDescription>{method?.offsite ? say('form.payOnNextPage') : say('form.payInstructions')}</FieldDescription>
         <Choices
           name="paymentMethodId"
           value={methodId}
@@ -331,9 +342,9 @@ export function CheckoutForm({
       </FieldSet>
 
       {isOpen('note') ? (
-        <TextareaField control={control} name="note" label="Order note" rows={2} autoFocus />
+        <TextareaField control={control} name="note" label={say('form.note')} rows={2} autoFocus />
       ) : (
-        addLinks([{ name: 'note', label: 'Order note' }])
+        addLinks([{ name: 'note', label: say('form.note') }])
       )}
 
       <div className="space-y-3">

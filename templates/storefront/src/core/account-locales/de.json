@@ -1,0 +1,74 @@
+{
+  "customer": {
+    "login": {
+      "title": "Anmelden",
+      "intro": "Geben Sie Ihre E-Mail-Adresse ein und wir senden Ihnen einen Code zur Anmeldung. Kein Passwort nötig, und Ihr Konto wird bei der ersten Anmeldung angelegt.",
+      "email": "E-Mail",
+      "sendCode": "Code per E-Mail senden"
+    },
+    "code": {
+      "title": "Prüfen Sie Ihre E-Mails",
+      "sent": "Wir haben einen 6-stelligen Code an {{ email }} gesendet. Er läuft in 10 Minuten ab.",
+      "label": "Code",
+      "signIn": "Anmelden",
+      "resend": "Neuen Code senden",
+      "wrongAddress": "falsche Adresse?",
+      "startOver": "Neu beginnen"
+    },
+    "account": {
+      "title": "Ihr Konto",
+      "signOut": "Abmelden",
+      "orders": "Bestellungen",
+      "noOrders": "Sie haben noch keine Bestellungen aufgegeben.",
+      "startShopping": "Jetzt einkaufen",
+      "older": "Ältere Bestellungen",
+      "details": "Angaben",
+      "signedInAs": "Angemeldet als {{ email }}",
+      "name": "Name",
+      "phone": "Telefon",
+      "save": "Speichern",
+      "saved": "Ihre Angaben wurden gespeichert."
+    },
+    "orders": {
+      "order": "Bestellung",
+      "date": "Datum",
+      "status": "Status",
+      "total": "Gesamtsumme"
+    },
+    "order": {
+      "title": "Bestellung Nr. {{ number }}",
+      "placedOn": "Aufgegeben am {{ date }}",
+      "howToPay": "So bezahlen Sie",
+      "howToPayWith": "So bezahlen Sie ({{ method }})",
+      "tracking": "Sendungsverfolgung",
+      "trackPackage": "Paket verfolgen",
+      "items": "Artikel",
+      "subtotal": "Zwischensumme",
+      "discounts": "Rabatte",
+      "shipping": "Versand",
+      "tax": "Steuern",
+      "total": "Gesamtsumme",
+      "shippingAddress": "Lieferadresse"
+    },
+    "status": {
+      "pending": "Zahlung ausstehend",
+      "authorized": "Zahlung autorisiert",
+      "partially_paid": "Teilweise bezahlt",
+      "paid": "Bezahlt",
+      "partially_refunded": "Teilweise erstattet",
+      "refunded": "Erstattet",
+      "voided": "Storniert",
+      "unfulfilled": "Noch nicht versendet",
+      "partially_fulfilled": "Teilweise versendet",
+      "fulfilled": "Versendet",
+      "cancelled": "Storniert"
+    },
+    "errors": {
+      "invalidCode": "Dieser Code ist falsch oder abgelaufen. Prüfen Sie ihn oder fordern Sie einen neuen an.",
+      "tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es erneut.",
+      "unavailable": "Die Anmeldung ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.",
+      "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+    }
+  }
+}

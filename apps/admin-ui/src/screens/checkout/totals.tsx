@@ -5,6 +5,7 @@ import { Fragment, createContext, useContext, useMemo, useState, type ReactNode 
 import { calculate, taxRateFor, type PricingDiscount, type PricingTaxRate } from '@shopnex/pricing/calculate'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
+import { useSay } from './say-context'
 
 export type TaxContextView = { taxesIncluded: boolean; taxShipping: boolean; taxRates: PricingTaxRate[] }
 
@@ -95,20 +96,23 @@ export function TotalsProvider({
 /** Subtotal → total, with whatever shipping and tax are known so far */
 export function TotalsBreakdown() {
   const { totals, currency, discountCode, shippingUnknown, giftCard, creditCents, dueCents } = useCheckoutTotals()
+  const { say } = useSay()
   const money = (cents: number) => formatMoney(cents, currency)
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm tabular-nums">
-      <dt className="text-muted-foreground">Subtotal</dt>
+      <dt className="text-muted-foreground">{say('subtotal')}</dt>
       <dd className="text-right">{money(totals.subtotalCents)}</dd>
       {totals.discountCents > 0 && (
         <>
-          <dt className="text-muted-foreground">Discount · {discountCode}</dt>
+          <dt className="text-muted-foreground">
+            {say('discount')} · {discountCode}
+          </dt>
           <dd className="text-right">−{money(totals.discountCents)}</dd>
         </>
       )}
-      <dt className="text-muted-foreground">Shipping</dt>
+      <dt className="text-muted-foreground">{say('shipping')}</dt>
       <dd className={shippingUnknown ? 'text-right text-muted-foreground' : 'text-right'}>
-        {shippingUnknown ? 'Enter address' : totals.shippingCents === 0 ? 'Free' : money(totals.shippingCents)}
+        {shippingUnknown ? say('enterAddress') : totals.shippingCents === 0 ? say('free') : money(totals.shippingCents)}
       </dd>
       {!totals.taxesIncluded &&
         totals.taxLines.map((t) => (
@@ -119,20 +123,20 @@ export function TotalsBreakdown() {
             <dd className="text-right">{money(t.amountCents)}</dd>
           </Fragment>
         ))}
-      <dt className="border-t pt-2 text-base font-semibold">Total</dt>
+      <dt className="border-t pt-2 text-base font-semibold">{say('total')}</dt>
       <dd className="border-t pt-2 text-right text-base font-semibold">{money(totals.totalCents)}</dd>
       {giftCard && creditCents > 0 && (
         <>
-          <dt className="text-muted-foreground">Gift card</dt>
+          <dt className="text-muted-foreground">{say('giftCard')}</dt>
           <dd className="text-right">−{money(creditCents)}</dd>
-          <dt className="font-semibold">Due today</dt>
+          <dt className="font-semibold">{say('dueToday')}</dt>
           <dd className="text-right font-semibold">{money(dueCents)}</dd>
         </>
       )}
       {totals.taxesIncluded &&
         totals.taxLines.map((t) => (
           <dd key={t.title} className="col-span-2 text-right text-muted-foreground">
-            Including {money(t.amountCents)} {t.title}
+            {say('including', { amount: money(t.amountCents), title: t.title })}
           </dd>
         ))}
     </dl>
@@ -145,6 +149,7 @@ export function TotalsBreakdown() {
  */
 export function SummaryToggle({ children }: { children: ReactNode }) {
   const { totals, currency } = useCheckoutTotals()
+  const { say } = useSay()
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -157,7 +162,7 @@ export function SummaryToggle({ children }: { children: ReactNode }) {
       >
         <span className="flex items-center gap-2">
           <ShoppingBagIcon className="size-4" />
-          {open ? 'Hide' : 'Show'} order summary
+          {open ? say('hideSummary') : say('showSummary')}
           <ChevronDownIcon className={cn('size-4 transition-transform', open && 'rotate-180')} />
         </span>
         <span className="font-medium tabular-nums">{formatMoney(totals.totalCents, currency)}</span>

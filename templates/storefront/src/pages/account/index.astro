@@ -20,23 +20,19 @@ if (Astro.request.method === 'POST') {
   if (failed) error = messageFor(failed)
   else {
     customer = updated
-    notice = 'Your details were saved.'
+    notice = 'customer.account.saved'
   }
 }
 
 const after = url.searchParams.get('after') ?? undefined
 const orders = await client.customer.orders({ first: 10, after })
-const html = accountPage({
-  customer,
-  orders: orders.nodes,
-  nextCursor: orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null,
-  notice,
-  error,
-})
+const nextCursor = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null
 return render(await loadTheme(url), url, {
   template: 'account',
-  title: 'Your account',
-  html,
+  build: (say, language) => ({
+    title: say('customer.account.title'),
+    html: accountPage({ customer, orders: orders.nodes, nextCursor, notice, error }, say, language),
+  }),
   status: error ? 400 : 200,
 })
 ---

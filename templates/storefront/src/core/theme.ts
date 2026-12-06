@@ -55,6 +55,7 @@ import { appHeaderTags } from './app-scripts'
 import { localizationObject } from './localization'
 import { messagesFor, scriptMessages, translateKey } from './locales'
 import type { Messages } from '@shopnex/storefront-sdk/i18n'
+import { accountText, type Say as AccountSay } from './account-text'
 import { browserBaseUrl, browserConfig, requestContext, shopnex } from './shopnex'
 
 const dev = import.meta.env.DEV
@@ -215,10 +216,15 @@ export type ThemePage =
   | { template: 'page'; page: Page }
   | { template: '404' }
   /**
-   * A page the storefront builds itself (customer account), shown in the theme's layout. `html` is trusted
-   * markup from core/account-pages; themes don't have to provide a template for it.
+   * A page the storefront builds itself (customer account), shown in the theme's layout. `build` makes its title and
+   * trusted markup (core/account-pages) in the visitor's language, which is known only here; themes don't have to provide
+   * a template for it.
    */
-  | { template: 'account'; title: string; html: string; status?: number }
+  | {
+      template: 'account'
+      build: (say: AccountSay, language: string) => { title: string; html: string }
+      status?: number
+    }
 
 type PageMeta = { title: string | null; description: string | null; image: string | null }
 
@@ -309,8 +315,6 @@ function templateObjects(
           image: null,
         },
       ]
-    case 'account':
-      return [{}, { title: page.title, description: null, image: null }]
     default:
       return [{}, { title: null, description: null, image: null }]
   }
@@ -408,6 +412,9 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
   const say = (key: string, vars?: Record<string, string>) =>
     key in messages ? translateKey(theme.dir, language, key, vars) : undefined
   const [objects, meta] = templateObjects(page, url, loader, say)
+  // The account pages' words: core's, or the theme's own `customer.*` text
+  const account = page.template === 'account' ? page.build(accountText(language, messages), language) : null
+  if (account) meta.title = account.title
   // The homepage's title and description are the shop's (Settings → General)
   if (page.template === 'index' && shop) Object.assign(meta, shop.seo)
 
@@ -473,8 +480,7 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
 
   const scope = { ...objects, page_title: meta.title, page_description: meta.description, page_image: meta.image }
   const context = new Context(scope, liquid.options, { globals })
-  const content =
-    page.template === 'account' ? page.html : await liquid.renderFile(`templates/${page.template}`, context)
+  const content = account ? account.html : await liquid.renderFile(`templates/${page.template}`, context)
   context.push({ content_for_layout: new SafeHtml(content) })
   const html = await liquid.renderFile('layout/theme', context)
 

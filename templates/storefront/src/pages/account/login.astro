@@ -2,18 +2,24 @@
 import { isDefinedError, safe } from '@shopnex/storefront-sdk'
 import { accountsEnabled, messageFor, safeNext, session, startSession } from '../../core/account'
 import { loginCodeForm, loginEmailForm } from '../../core/account-pages'
+import type { Say } from '../../core/account-text'
 import { loadTheme, render } from '../../core/theme'
 import { shopnex, shopnexFor } from '../../core/shopnex'
 
 const { cookies, url } = Astro
 if (!(await accountsEnabled())) return render(await loadTheme(url), url, { template: '404' })
 const next = safeNext(url.searchParams.get('next'))
-const page = async (title: string, html: string, status = 200) =>
-  render(await loadTheme(url), url, { template: 'account', title, html, status })
+// `build` is given the visitor's language: the title is the key of a text, and the form is made in it
+const page = async (title: string, html: (say: Say, language: string) => string, status = 200) =>
+  render(await loadTheme(url), url, {
+    template: 'account',
+    build: (say, language) => ({ title: say(title), html: html(say, language) }),
+    status,
+  })
 
 if (Astro.request.method !== 'POST') {
   if ((await session(cookies)).customer) return Astro.redirect(next)
-  return page('Sign in', loginEmailForm({ next }))
+  return page('customer.login.title', (say) => loginEmailForm({ next }, say))
 }
 
 // The same page handles both steps: ask for the code, then check it
@@ -29,8 +35,8 @@ if (field('step') === 'code') {
   if (error) {
     const code = isDefinedError(error) ? error.code : null
     return page(
-      'Check your email',
-      loginCodeForm({ email, next: target, error: messageFor(error) }),
+      'customer.code.title',
+      (say) => loginCodeForm({ email, next: target, error: messageFor(error) }, say),
       code === 'INVALID_CODE' ? 400 : code === 'TOO_MANY_REQUESTS' ? 429 : 503,
     )
   }
@@ -42,7 +48,11 @@ const [error] = await safe(shopnex.customer.requestCode({ email }))
 if (error) {
   // A malformed address is a validation error from the API; the rest are the defined ones
   const tooMany = isDefinedError(error) && error.code === 'TOO_MANY_REQUESTS'
-  return page('Sign in', loginEmailForm({ email, next: target, error: messageFor(error) }), tooMany ? 429 : 400)
+  return page(
+    'customer.login.title',
+    (say) => loginEmailForm({ email, next: target, error: messageFor(error) }, say),
+    tooMany ? 429 : 400,
+  )
 }
-return page('Check your email', loginCodeForm({ email, next: target }))
+return page('customer.code.title', (say) => loginCodeForm({ email, next: target }, say))
 ---

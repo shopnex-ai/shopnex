@@ -11,11 +11,21 @@ import type { CheckoutBranding } from './branding'
 import { CheckoutForm } from './checkout-form'
 import { CodeForm } from './code-form'
 import { OffsitePayment } from './offsite-payment'
+import { SayProvider, useSay } from './say-context'
 import { SummaryToggle, TotalsBreakdown, TotalsProvider } from './totals'
 
 export type CheckoutView = Exclude<Awaited<ReturnType<typeof getCheckout>>, null>
 
 export function CheckoutPage({ data }: { data: CheckoutView }) {
+  return (
+    <SayProvider language={data.language}>
+      <Page data={data} />
+    </SayProvider>
+  )
+}
+
+function Page({ data }: { data: CheckoutView }) {
+  const { say } = useSay()
   if (data.kind === 'confirmation')
     return (
       <Confirmation
@@ -47,15 +57,13 @@ export function CheckoutPage({ data }: { data: CheckoutView }) {
         <div className="grid gap-10 md:grid-cols-[1fr_380px] md:items-start">
           <section className="order-2 md:order-1">
             {cart.lines.length === 0 ? (
-              <p className="text-muted-foreground">Your cart is empty.</p>
+              <p className="text-muted-foreground">{say('cartEmpty')}</p>
             ) : unavailable ? (
-              <p className="text-muted-foreground">Some items are out of stock. Update your cart to continue.</p>
+              <p className="text-muted-foreground">{say('outOfStock')}</p>
             ) : cart.discountCode && !cart.discountCode.applicable ? (
-              <p className="text-muted-foreground">Remove the discount code that no longer applies to continue.</p>
+              <p className="text-muted-foreground">{say('discountGone')}</p>
             ) : options.paymentMethods.length === 0 ? (
-              <p className="text-muted-foreground">
-                This store isn&apos;t accepting orders yet. Please check back soon.
-              </p>
+              <p className="text-muted-foreground">{say('notAccepting')}</p>
             ) : (
               <CheckoutForm
                 token={cart.token}
@@ -70,7 +78,7 @@ export function CheckoutPage({ data }: { data: CheckoutView }) {
 
           <aside className="order-1 rounded-lg border bg-muted/30 p-4 md:order-2 md:sticky md:top-6">
             <SummaryToggle>
-              <h2 className="mb-3 hidden font-medium md:block">Order summary</h2>
+              <h2 className="mb-3 hidden font-medium md:block">{say('orderSummary')}</h2>
               <LineList
                 lines={cart.lines.map((l) => ({
                   key: l.lineId,
@@ -79,7 +87,7 @@ export function CheckoutPage({ data }: { data: CheckoutView }) {
                   imageUrl: l.imageUrl,
                   quantity: l.quantity,
                   total: money(l.lineTotalCents),
-                  warning: l.available ? null : 'Not enough stock',
+                  warning: l.available ? null : say('notEnoughStock'),
                 }))}
               />
               {cart.lines.length > 0 && (
@@ -118,6 +126,7 @@ function Confirmation({
   order: Order
   payment: Confirmed['payment']
 }) {
+  const { say } = useSay()
   const money = (cents: number) => formatMoney(cents, order.currency)
   const awaitingPayment = order.financialStatus === 'pending' && !order.cancelledAt
   // Paid through a payments app (card…) rather than outside ShopNex
@@ -127,18 +136,24 @@ function Confirmation({
     <Shell shopName={shopName} storefrontUrl={storefrontUrl} branding={branding}>
       <div className="mx-auto max-w-xl space-y-6">
         <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">Order {orderName(order.orderNumber)}</p>
+          <p className="text-sm text-muted-foreground">
+            {say('confirmation.order', { name: orderName(order.orderNumber) })}
+          </p>
           <h1 className="text-2xl font-semibold">
-            {awaitingPayment && offsite ? 'Complete your payment' : `Thank you${firstName ? `, ${firstName}` : ''}!`}
+            {awaitingPayment && offsite
+              ? say('confirmation.completePayment')
+              : firstName
+                ? say('confirmation.thanksName', { name: firstName })
+                : say('confirmation.thanks')}
           </h1>
           <p className="text-muted-foreground">
             {order.cancelledAt
               ? offsite && payment && payment.status !== 'resolved'
-                ? "This order was cancelled because payment wasn't completed."
-                : 'This order was cancelled.'
+                ? say('confirmation.cancelledUnpaid')
+                : say('confirmation.cancelled')
               : awaitingPayment && offsite
-                ? `Your order is reserved and ships once payment is received. Total due: ${money(order.totalCents)}.`
-                : `Your order is confirmed. We'll send updates to ${order.email}.`}
+                ? say('confirmation.reserved', { total: money(order.totalCents) })
+                : say('confirmation.confirmed', { email: order.email })}
           </p>
         </div>
 
@@ -148,13 +163,16 @@ function Confirmation({
 
         {awaitingPayment && !offsite && (
           <section className="space-y-2 rounded-lg border p-4">
-            <h2 className="font-medium">Payment{order.paymentMethodName ? `: ${order.paymentMethodName}` : ''}</h2>
+            <h2 className="font-medium">
+              {order.paymentMethodName
+                ? say('confirmation.paymentMethod', { method: order.paymentMethodName })
+                : say('confirmation.payment')}
+            </h2>
             <p className="whitespace-pre-wrap text-sm">
-              {order.paymentInstructions ||
-                `The shop will contact you about payment. Total due: ${money(order.totalCents)}.`}
+              {order.paymentInstructions || say('confirmation.contactYou', { total: money(order.totalCents) })}
             </p>
             <p className="text-sm text-muted-foreground">
-              Use {orderName(order.orderNumber)} as the payment reference. Your order ships once payment is received.
+              {say('confirmation.reference', { name: orderName(order.orderNumber) })}
             </p>
           </section>
         )}
@@ -171,20 +189,22 @@ function Confirmation({
             }))}
           />
           <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 border-t pt-3 text-sm tabular-nums">
-            <dt className="text-muted-foreground">Subtotal</dt>
+            <dt className="text-muted-foreground">{say('subtotal')}</dt>
             <dd className="text-right">{money(order.subtotalCents)}</dd>
             {order.discountCents > 0 && (
               <>
                 <dt className="text-muted-foreground">
-                  Discount{order.discountCodes.length ? ` · ${order.discountCodes.join(', ')}` : ''}
+                  {say('discount')}
+                  {order.discountCodes.length ? ` · ${order.discountCodes.join(', ')}` : ''}
                 </dt>
                 <dd className="text-right">−{money(order.discountCents)}</dd>
               </>
             )}
             <dt className="text-muted-foreground">
-              Shipping{order.shippingLines[0] ? ` · ${order.shippingLines[0].title}` : ''}
+              {say('shipping')}
+              {order.shippingLines[0] ? ` · ${order.shippingLines[0].title}` : ''}
             </dt>
-            <dd className="text-right">{order.shippingCents === 0 ? 'Free' : money(order.shippingCents)}</dd>
+            <dd className="text-right">{order.shippingCents === 0 ? say('free') : money(order.shippingCents)}</dd>
             {!order.taxesIncluded &&
               order.taxLines.map((t) => (
                 <Fragment key={t.title}>
@@ -194,12 +214,12 @@ function Confirmation({
                   <dd className="text-right">{money(t.amountCents)}</dd>
                 </Fragment>
               ))}
-            <dt className="font-semibold">Total</dt>
+            <dt className="font-semibold">{say('total')}</dt>
             <dd className="text-right font-semibold">{money(order.totalCents)}</dd>
             {order.taxesIncluded &&
               order.taxLines.map((t) => (
                 <dd key={t.title} className="col-span-2 text-right text-muted-foreground">
-                  Including {money(t.amountCents)} {t.title}
+                  {say('including', { amount: money(t.amountCents), title: t.title })}
                 </dd>
               ))}
           </dl>
@@ -207,14 +227,14 @@ function Confirmation({
 
         {order.shippingAddress && (
           <section className="space-y-2">
-            <h2 className="font-medium">Shipping to</h2>
+            <h2 className="font-medium">{say('confirmation.shippingTo')}</h2>
             <AddressLines address={order.shippingAddress} />
           </section>
         )}
 
         {storefrontUrl && (
           <Button size="lg" render={<a href={storefrontUrl} />}>
-            Continue shopping
+            {say('confirmation.continueShopping')}
           </Button>
         )}
       </div>
@@ -233,6 +253,7 @@ function Shell({
   branding: CheckoutBranding | null
   children: ReactNode
 }) {
+  const { say } = useSay()
   const name = branding?.logoUrl ? (
     <img src={branding.logoUrl} alt={shopName} className="h-8 w-auto max-w-48 object-contain" />
   ) : (
@@ -252,7 +273,11 @@ function Shell({
       <header className="border-b">
         <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6">
           {storefrontUrl ? (
-            <a href={storefrontUrl} aria-label={`Back to ${shopName}`} title={`Back to ${shopName}`}>
+            <a
+              href={storefrontUrl}
+              aria-label={say('backTo', { shop: shopName })}
+              title={say('backTo', { shop: shopName })}
+            >
               {name}
             </a>
           ) : (
