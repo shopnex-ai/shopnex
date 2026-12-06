@@ -8,7 +8,7 @@ import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { nameOf, type TranslatableField } from '@/components/admin/translations-card'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { OriginalBox, TranslationBox } from './text-box'
 import { bundledCheckoutText, checkoutKeys } from '@/screens/checkout/i18n'
 import { client, orpc } from '@/lib/orpc'
 
@@ -26,6 +26,16 @@ const groupOf = (key: string) => {
   return key.includes('.') && GROUPS.some(([id]) => id === first) ? first : 'general'
 }
 
+/** form.placeOrder → Place order, hideSummary → Hide summary */
+const inWords = (key: string) => {
+  const words = key
+    .split('.')
+    .pop()!
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** The groups as records of the workspace; a field's `source` is our text in the language */
 export function checkoutRecords(language: string) {
   return GROUPS.map(([id, title]) => ({
@@ -35,8 +45,8 @@ export function checkoutRecords(language: string) {
       .filter((key) => groupOf(key) === id)
       .map((key): TranslatableField => ({
         key,
-        // The English sentence says which text this is; in English the key does
-        label: language === 'en' ? key : bundledCheckoutText('en', key),
+        // The English sentence says which text this is; in English that is the box beside it, so the key in words does
+        label: language === 'en' ? inWords(key) : bundledCheckoutText('en', key),
         kind: 'text',
         source: bundledCheckoutText(language, key),
       })),
@@ -105,15 +115,12 @@ export function CheckoutEditor({
                     {field.label}
                   </FieldLabel>
                   <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-                    <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
-                      {field.source}
-                    </p>
-                    <Input
+                    <OriginalBox value={field.source} />
+                    <TranslationBox
                       id={id}
                       value={valueOf(field.key)}
-                      maxLength={1000}
                       placeholder="Same as ours"
-                      onChange={(e) => setDrafts((d) => ({ ...d, [field.key]: e.target.value }))}
+                      onChange={(value) => setDrafts((d) => ({ ...d, [field.key]: value }))}
                     />
                   </div>
                 </Field>
