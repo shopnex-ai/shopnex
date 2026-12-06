@@ -43,7 +43,7 @@ describe('the account pages', () => {
     assert.match(email, /Saisissez une adresse e-mail valide\./)
     const code = loginCodeForm({ email: '<b>a@b.c</b>', next: '/account' }, say)
     assert.match(code, /à <strong>&#60;b&#62;a@b\.c&#60;\/b&#62;<\/strong>\./)
-    assert.doesNotMatch(code, /\u0001/)
+    assert.ok(!code.includes('\u0001'))
   })
 
   const order = {
