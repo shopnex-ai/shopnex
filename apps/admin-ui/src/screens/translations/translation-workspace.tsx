@@ -7,10 +7,9 @@ import { CheckIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { sourceDigest } from '@shopnex/languages/contract'
 import { PageHeader } from '@/components/admin/page-header'
-import { RichTextEditor } from '@/components/admin/rich-text-editor'
+import { RichTextEditor, RichTextView } from '@/components/admin/rich-text-editor'
 import {
   nameOf,
-  plain,
   translatableProductFields,
   useTranslationDrafts,
   type Resource,
@@ -420,11 +419,30 @@ function RecordFields({
                       <div className="flex items-center gap-2">
                         <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
                         {t.isOutdated(field) && <Badge variant="outline">Outdated</Badge>}
+                        {/* The original's headings, paragraphs and bullets to overwrite one by one, in the same order */}
+                        {field.kind === 'html' && field.source.trim() && !(t.drafts[field.key] ?? '').trim() && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="ml-auto"
+                            onClick={() => t.setDraft(field.key, field.source)}
+                          >
+                            Copy original
+                          </Button>
+                        )}
                       </div>
                       <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-                        <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
-                          {(field.kind === 'html' ? plain(field.source) : field.source) || 'Nothing to translate yet'}
-                        </p>
+                        {field.kind === 'html' && field.source.trim() ? (
+                          <RichTextView
+                            value={field.source}
+                            className="self-start rounded-md bg-muted text-muted-foreground"
+                          />
+                        ) : (
+                          <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
+                            {field.source || 'Nothing to translate yet'}
+                          </p>
+                        )}
                         {field.kind === 'html' ? (
                           <RichTextEditor
                             key={t.version}

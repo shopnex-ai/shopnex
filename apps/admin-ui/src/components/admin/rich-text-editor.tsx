@@ -36,6 +36,26 @@ const contentClass = cn(
 
 type Prompt = 'link' | 'image' | null
 
+const extensions = [
+  StarterKit.configure({
+    heading: { levels: [2, 3] },
+    link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'] },
+  }),
+  Image,
+]
+
+/** The same content, read-only: what a description looks like formatted (it goes through the editor's own schema, so nothing else is rendered) */
+export function RichTextView({ value, className }: { value: string; className?: string }) {
+  const editor = useEditor({
+    extensions,
+    content: value,
+    editable: false,
+    immediatelyRender: false,
+    editorProps: { attributes: { class: cn(contentClass, 'h-auto max-h-80 outline-none', className) } },
+  })
+  return <EditorContent editor={editor} />
+}
+
 export function RichTextEditor({
   id,
   value,
@@ -55,13 +75,7 @@ export function RichTextEditor({
   const [promptValue, setPromptValue] = useState('')
 
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'] },
-      }),
-      Image,
-    ],
+    extensions,
     content: value,
     // Rendered on the client only (Next prerenders the page)
     immediatelyRender: false,
