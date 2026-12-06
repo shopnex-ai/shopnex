@@ -7,7 +7,7 @@ import { CheckIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { sourceDigest } from '@shopnex/languages/contract'
 import { PageHeader } from '@/components/admin/page-header'
-import { RichTextEditor, RichTextView } from '@/components/admin/rich-text-editor'
+import { RichTextEditor } from '@/components/admin/rich-text-editor'
 import {
   nameOf,
   translatableProductFields,
@@ -16,6 +16,7 @@ import {
   type TranslatableField,
   type TranslationRow,
 } from '@/components/admin/translations-card'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { Workspace, WorkspaceBody } from '@/components/admin/workspace'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -382,19 +383,7 @@ function RecordFields({
         )}
       </div>
 
-      {t.dirty && (
-        <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-card/95 px-4 py-2 shadow-flyout backdrop-blur">
-          <span className="text-sm font-medium">Unsaved changes</span>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={t.saving} onClick={t.discard}>
-              Discard
-            </Button>
-            <Button type="button" size="sm" disabled={t.saving} onClick={() => t.save(false)}>
-              {t.saving ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
-        </div>
-      )}
+      <UnsavedBar dirty={t.dirty} saving={t.saving} onDiscard={t.discard} onSave={() => t.save(false)} />
 
       {groups.map((group) => (
         <Card key={group}>
@@ -434,10 +423,7 @@ function RecordFields({
                       </div>
                       <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
                         {field.kind === 'html' && field.source.trim() ? (
-                          <RichTextView
-                            value={field.source}
-                            className="self-start rounded-md bg-muted text-muted-foreground"
-                          />
+                          <RichTextEditor value={field.source} onChange={() => undefined} readOnly grow />
                         ) : (
                           <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
                             {field.source || 'Nothing to translate yet'}
@@ -449,6 +435,7 @@ function RecordFields({
                             id={id}
                             value={t.drafts[field.key] ?? ''}
                             onChange={(html) => t.setDraft(field.key, html)}
+                            grow
                           />
                         ) : (
                           <Input

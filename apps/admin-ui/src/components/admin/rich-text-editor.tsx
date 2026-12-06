@@ -44,24 +44,14 @@ const extensions = [
   Image,
 ]
 
-/** The same content, read-only: what a description looks like formatted (it goes through the editor's own schema, so nothing else is rendered) */
-export function RichTextView({ value, className }: { value: string; className?: string }) {
-  const editor = useEditor({
-    extensions,
-    content: value,
-    editable: false,
-    immediatelyRender: false,
-    editorProps: { attributes: { class: cn(contentClass, 'h-auto max-h-80 outline-none', className) } },
-  })
-  return <EditorContent editor={editor} />
-}
-
 export function RichTextEditor({
   id,
   value,
   onChange,
   invalid,
   actions,
+  readOnly,
+  grow,
 }: {
   id?: string
   value: string
@@ -69,6 +59,10 @@ export function RichTextEditor({
   invalid?: boolean
   /** Extra toolbar buttons, at the end next to HTML (e.g. Generate) */
   actions?: ReactNode
+  /** Shown as it is, with the toolbar disabled (the original next to its translation) */
+  readOnly?: boolean
+  /** Grows with its content instead of scrolling, so two editors side by side line up */
+  grow?: boolean
 }) {
   const [source, setSource] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
@@ -79,7 +73,14 @@ export function RichTextEditor({
     content: value,
     // Rendered on the client only (Next prerenders the page)
     immediatelyRender: false,
-    editorProps: { attributes: { class: contentClass, ...(id && { id }), 'aria-multiline': 'true' } },
+    editable: !readOnly,
+    editorProps: {
+      attributes: {
+        class: cn(contentClass, grow && 'h-auto max-h-none min-h-40'),
+        ...(id && { id }),
+        'aria-multiline': 'true',
+      },
+    },
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? '' : editor.getHTML()),
   })
 
@@ -110,7 +111,10 @@ export function RichTextEditor({
   return (
     <div className={cn('overflow-hidden rounded-lg bg-card shadow-field', invalid && 'ring-1 ring-destructive')}>
       {/* One row: the formatting buttons scroll sideways when the editor is narrow, HTML stays at the end */}
-      <div className="flex items-center gap-0.5 border-b p-1">
+      <div
+        className={cn('flex items-center gap-0.5 border-b p-1', readOnly && 'pointer-events-none opacity-50')}
+        inert={readOnly}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
           {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
         </div>
