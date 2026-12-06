@@ -5,6 +5,78 @@ import { z } from 'zod'
 import { SLUG_PATTERN } from '@shopnex/core/slug'
 import { MENU_ITEM_TYPES, menus, pages, type StoredMenuItem } from './content.schema'
 
+// The store policies the storefront writes from the shop's settings (policies.ts), at /pages/{handle}. A shop that already has
+// a page at the handle or at one of its aliases (the names shops give these pages, in the languages the store importer reads)
+// has its own policy: none is written, and the footer links its page, not ours.
+export const POLICIES = [
+  {
+    handle: 'refund-policy',
+    title: 'Refund policy',
+    aliases: [
+      'returns',
+      'return-policy',
+      'returns-exchanges',
+      'returns-and-exchanges',
+      'rueckgabe',
+      'widerrufsbelehrung',
+      'widerruf',
+      'retours',
+      'devoluciones',
+      'cambios-y-devoluciones',
+    ],
+  },
+  {
+    handle: 'privacy-policy',
+    title: 'Privacy policy',
+    aliases: [
+      'privacy',
+      'datenschutz',
+      'datenschutzerklaerung',
+      'politique-de-confidentialite',
+      'politica-de-privacidad',
+      'privacidad',
+    ],
+  },
+  {
+    handle: 'terms-of-service',
+    title: 'Terms of service',
+    aliases: [
+      'terms',
+      'terms-of-use',
+      'terms-and-conditions',
+      'agb',
+      'agbs',
+      'allgemeine-geschaeftsbedingungen',
+      'cgv',
+      'conditions-generales-de-vente',
+      'condiciones-de-uso',
+      'condiciones-generales',
+    ],
+  },
+  {
+    handle: 'shipping-policy',
+    title: 'Shipping policy',
+    aliases: [
+      'shipping',
+      'shipping-info',
+      'shipping-information',
+      'delivery',
+      'delivery-information',
+      'versand',
+      'versandinformationen',
+      'lieferung',
+      'livraison',
+      'envios',
+      'condiciones-de-envio',
+    ],
+  },
+  {
+    handle: 'contact-information',
+    title: 'Contact information',
+    aliases: ['contact', 'contact-us', 'kontakt', 'contacto', 'contactez-nous', 'nous-contacter'],
+  },
+] as const
+
 // The same handle and search engine fields as products and collections have in the api schemas (written out here until catalog is a
 // module and this one can import them from it)
 const slug = z.string().min(1).max(120).regex(SLUG_PATTERN, 'Use lowercase letters, digits and single hyphens')

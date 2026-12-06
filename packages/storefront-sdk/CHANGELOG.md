@@ -2,6 +2,10 @@
 
 ## Unreleased (additive)
 
+- Store policies: every shop has `refund-policy`, `privacy-policy`, `terms-of-service`, `shipping-policy` and `contact-information` pages, written
+  from its settings. `pages.getByHandle` finds them, `pages.list` lists them after the shop's own pages (so a sitemap built from it includes them),
+  and `menu.get` for the `footer` menu ends with a link to each. A page the shop created at the same handle takes the policy's place; a policy the shop
+  switched off is gone from all three.
 - Product search (`query` of `products.list` and `products.facets`) matches each word of the query, in any order, instead of the whole text as one
   substring, and lists the best matches first when no sort is given. When the shop's database has the `pg_trgm` extension (the migration installs
   it where the database allows), a misspelled word of four letters or more still matches ("sneekers" finds "Sneakers"). The `product.deleted` webhook

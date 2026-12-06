@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { slug, usualPages, type StorePage } from '../src/pages'
+import { POLICIES } from '@shopnex/content/contract'
+import { ROLES, slug, usualPages, type StorePage } from '../src/pages'
 
 const body = 'x'.repeat(300)
 const page = (handle: string, title: string, html = body): StorePage => ({ handle, title, html })
@@ -110,4 +111,24 @@ describe('slug', () => {
     assert.equal(slug('Politique de confidentialité'), 'politique-de-confidentialite')
     assert.equal(slug('condiciones-de-envio-1'), 'condiciones-de-envio')
   })
+})
+
+// A shop imported with a page the importer reads as its returns (privacy, terms, shipping, contact) page has its own policy: the
+// storefront writes none for it. That only holds while the policies' aliases cover every handle the importer knows for the role.
+describe('store policies and the pages the importer reads', () => {
+  const policyOf = {
+    returns: 'refund-policy',
+    privacy: 'privacy-policy',
+    terms: 'terms-of-service',
+    shipping: 'shipping-policy',
+    contact: 'contact-information',
+  }
+  for (const [role, handle] of Object.entries(policyOf)) {
+    it(`${handle} has every handle of the ${role} role as its own or as an alias`, () => {
+      const policy = POLICIES.find((p) => p.handle === handle)!
+      const known: string[] = [policy.handle, ...policy.aliases]
+      const missing = ROLES.find((r) => r.id === role)!.handles.filter((h) => !known.includes(h))
+      assert.deepEqual(missing, [])
+    })
+  }
 })
