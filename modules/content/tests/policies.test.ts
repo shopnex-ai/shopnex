@@ -101,7 +101,7 @@ describe('what the texts say follows the settings', () => {
 
   test('what the merchant typed is escaped', () => {
     const html = generate(shop({ name: '<script>x</script>', legalName: 'A & B' }), 'terms-of-service')!.bodyHtml
-    assert.doesNotMatch(html, /<script>/)
+    assert.doesNotMatch(html, /<script/i)
     assert.match(html, /A &amp; B/)
   })
 })
