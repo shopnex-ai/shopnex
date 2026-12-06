@@ -46,12 +46,14 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
     return {
       title: { absolute: HOME_TITLE },
       description: page.data.description,
+      alternates: { canonical: page.url },
       ...social(HOME_TITLE, page.data.description),
     }
   }
   return {
     title: page.data.title,
     description: page.data.description,
+    alternates: { canonical: page.url },
     ...social(`${page.data.title} | ShopNex Docs`, page.data.description),
   }
 }
