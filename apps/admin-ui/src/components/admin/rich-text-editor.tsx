@@ -123,12 +123,13 @@ export function RichTextEditor({
           <Button
             type="button"
             variant={source ? 'secondary' : 'ghost'}
-            size="sm"
+            size="icon-sm"
+            aria-label="HTML"
+            title="Edit HTML"
             aria-pressed={source}
             onClick={() => setSource(!source)}
           >
             <CodeXmlIcon />
-            HTML
           </Button>
         </div>
       </div>
