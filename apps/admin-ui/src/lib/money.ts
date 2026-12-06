@@ -2,8 +2,9 @@ import { currencyDigits, formatMoney as format, moneyAmount, parseMoney } from '
 
 // Amounts are whole numbers of the currency's smallest unit: cents for USD, yen for JPY, fils for BHD
 
-export function formatMoney(minor: number, currency: string) {
-  return format({ amountMinor: minor, currencyCode: currency })
+/** `locale`: how to write it (the page's language by default in a browser, English on a server) */
+export function formatMoney(minor: number, currency: string, locale?: string) {
+  return format({ amountMinor: minor, currencyCode: currency }, locale)
 }
 
 /** "19.99" → 1999 (USD), "1000" → 1000 (JPY), "" → null, junk or too many decimals → NaN */

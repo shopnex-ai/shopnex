@@ -1,7 +1,7 @@
 // Business logic only — no HTTP / oRPC / Hono imports in this module.
 // Carts are scoped by shopId; the token alone is never enough to touch another shop's cart.
 import { randomBytes } from 'node:crypto'
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { variantService } from '@shopnex/catalog'
 import { all, type Conn } from '@shopnex/db'
 import { calculate, discountService, type PricingDiscount } from '@shopnex/pricing'
@@ -235,15 +235,36 @@ async function resolveLineIds(conn: Conn, cartId: string, lineIds: string[]) {
 }
 
 /** `channelId`: the channel the buyer shops on (the storefront's; see resolveStorefrontShop) */
-export async function create(shopId: string, channelId: string, conn: Conn, lines: LineInput[] = []) {
+export async function create(
+  shopId: string,
+  channelId: string,
+  conn: Conn,
+  lines: LineInput[] = [],
+  language: string | null = null,
+) {
   return conn.transaction(async (tx) => {
     const [cart] = await tx
       .insert(carts)
-      .values({ shopId, channelId, token: newToken(), expiresAt: expiry() })
+      .values({ shopId, channelId, token: newToken(), language, expiresAt: expiry() })
       .returning()
     if (lines.length) await setLines(tx, cart!, mergeAdds([], lines))
     return view(cart!, tx)
   })
+}
+
+/** The language the buyer shops in now (they may have switched since the cart was made). A missing cart is left to the call that follows. */
+export async function setLanguage(shopId: string, token: string, language: string, conn: Conn) {
+  await conn
+    .update(carts)
+    .set({ language })
+    .where(
+      and(
+        eq(carts.shopId, shopId),
+        eq(carts.token, token),
+        eq(carts.status, 'active'),
+        or(isNull(carts.language), ne(carts.language, language)),
+      ),
+    )
 }
 
 export async function get(shopId: string, token: string, conn: Conn) {
