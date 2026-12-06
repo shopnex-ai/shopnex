@@ -212,13 +212,13 @@ export function TranslationWorkspace({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+          <div className="grid grid-cols-2 gap-2 border-b px-4 py-2 sm:flex sm:flex-wrap sm:items-center">
             <Select
               items={published.map((code) => ({ value: code, label: nameOf(code) }))}
               value={language}
               onValueChange={(value) => onChange({ language: value ?? undefined, id: undefined })}
             >
-              <SelectTrigger className="w-52" aria-label="Language to translate into">
+              <SelectTrigger className="col-span-2 w-full sm:w-52" aria-label="Language to translate into">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -234,7 +234,7 @@ export function TranslationWorkspace({
               value={resource}
               onValueChange={(value) => onChange({ resource: (value as Resource | null) ?? 'product', id: undefined })}
             >
-              <SelectTrigger className="w-40" aria-label="Kind of record">
+              <SelectTrigger className="w-full sm:w-40" aria-label="Kind of record">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -250,7 +250,7 @@ export function TranslationWorkspace({
               value={filter}
               onValueChange={(value) => setFilter((value as Filter | null) ?? 'all')}
             >
-              <SelectTrigger className="w-44" aria-label="Show">
+              <SelectTrigger className="w-full sm:w-44" aria-label="Show">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -267,12 +267,13 @@ export function TranslationWorkspace({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by title"
               aria-label="Search by title"
-              className="ml-auto w-56"
+              className="col-span-2 w-full sm:ml-auto sm:w-56"
             />
           </div>
 
-          <WorkspaceBody>
-            <aside className="flex w-80 shrink-0 flex-col border-r">
+          <WorkspaceBody className="flex-col md:flex-row">
+            {/* On a phone the list sits above the record instead of beside it */}
+            <aside className="flex h-52 w-full shrink-0 flex-col border-b md:h-auto md:w-80 md:border-r md:border-b-0">
               <p className="px-4 py-3 text-sm text-muted-foreground">
                 {records.loading ? 'Loading…' : `${String(shown.length)} of ${String(records.total)} ${noun}`}
               </p>
@@ -307,7 +308,7 @@ export function TranslationWorkspace({
               </ul>
             </aside>
 
-            <section className="min-w-0 flex-1 overflow-y-auto">
+            <section className="min-h-0 min-w-0 flex-1 overflow-y-auto">
               {open ? (
                 <RecordEditor
                   key={`${resource}:${open.record.id}:${language}`}
@@ -372,7 +373,7 @@ function RecordFields({
   const groups = [...new Set(record.fields.map((f) => f.group ?? ''))]
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 md:p-6">
       <div className="flex items-center gap-3">
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{record.title || 'Untitled'}</h2>
         {t.anyOutdated && (

@@ -95,9 +95,12 @@ export function RichTextEditor({
 
   return (
     <div className={cn('overflow-hidden rounded-lg bg-card shadow-field', invalid && 'ring-1 ring-destructive')}>
-      <div className="flex flex-wrap items-center gap-0.5 border-b p-1">
-        {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
-        <div className="ml-auto flex items-center gap-0.5">
+      {/* One row: the formatting buttons scroll sideways when the editor is narrow, HTML stays at the end */}
+      <div className="flex items-center gap-0.5 border-b p-1">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
+          {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {actions}
           <Button
             type="button"
