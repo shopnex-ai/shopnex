@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { admin, organization } from 'better-auth/plugins'
+import { admin, oneTap, organization } from 'better-auth/plugins'
 import { createAccessControl } from 'better-auth/plugins/access'
 import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access'
 import { db } from '@shopnex/db'
@@ -36,6 +36,9 @@ const socialProviders = {
       },
     }),
 } satisfies BetterAuthOptions['socialProviders']
+
+// Public by design (it is in every Google sign-in URL); the browser needs it to show the One Tap prompt
+export const googleClientId = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID : null
 
 export const enabledSocialProviders = Object.keys(socialProviders) as SocialProvider[]
 
@@ -85,6 +88,10 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    // Google One Tap: the prompt on the login and sign-up pages posts Google's ID token to /one-tap/callback. Goes
+    // through the same user hooks as every other sign-up (invitation / open sign-up policy, shop creation). Always
+    // registered (a conditional entry would lose the plugin types); without Google credentials the callback just fails.
+    oneTap(),
     // Staff only: customers are not users here (@shopnex/customers has their own codes and sessions), and there is no
     // bearer or emailOTP plugin, so no token or code a customer holds can become a staff session
     // Platform role on the user: 'superadmin' can access every shop (plus ban/impersonate users)

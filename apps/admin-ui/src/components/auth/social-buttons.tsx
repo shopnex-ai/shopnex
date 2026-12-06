@@ -4,6 +4,7 @@ import { authClient } from '@shopnex/auth/client'
 import type { SocialProvider } from '@shopnex/auth/providers'
 import { Button } from '@/components/ui/button'
 import { Field, FieldSeparator } from '@/components/ui/field'
+import { GoogleOneTap } from './google-one-tap'
 
 const PROVIDERS: Record<SocialProvider, { label: string; icon: React.ReactNode }> = {
   google: {
@@ -70,6 +71,7 @@ export function SocialButtons({
 
   return (
     <>
+      {providers.includes('google') && <GoogleOneTap callbackURL={callbackURL} />}
       <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">Or continue with</FieldSeparator>
       <Field>
         {providers.map((provider) => (

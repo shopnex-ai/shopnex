@@ -1,10 +1,13 @@
 import { publicFn } from './server-fn'
 import { getRequest } from '@tanstack/react-start/server'
 import { isSetupComplete } from '@shopnex/auth/setup'
-import { auth, enabledSocialProviders, isSuperAdmin, setActiveShop } from '@shopnex/auth'
+import { auth, enabledSocialProviders, googleClientId, isSuperAdmin, setActiveShop } from '@shopnex/auth'
 import { isOpenSignup, listSwitchableShops, resolveAdminShop } from '@shopnex/tenancy'
 
 export const getSocialProviders = publicFn({ method: 'GET' }).handler(() => enabledSocialProviders)
+
+// null unless Google sign-in is configured; the One Tap prompt needs it in the browser
+export const getGoogleClientId = publicFn({ method: 'GET' }).handler(() => googleClientId)
 
 // Public demo only (DEMO_MODE=true): the shared login that /admin/login?demo prefills. These credentials are
 // meant to be public, which is why nothing else ever returns them.
