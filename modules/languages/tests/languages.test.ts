@@ -11,7 +11,7 @@ const { db, prepareDatabase, requireEmbeddedDatabase } = await import('@shopnex/
 // These tests delete rows: never against a real database
 requireEmbeddedDatabase()
 const { LanguageError, languageService: languages, MAX_LANGUAGES } = await import('../src')
-const { canonicalLanguage, sourceDigest } = await import('../src/languages.contract')
+const { canonicalLanguage, checkoutTextInput, sourceDigest } = await import('../src/languages.contract')
 const { checkoutTexts, optionNameField, optionValueField, shopLanguages, translations } =
   await import('../src/languages.schema')
 const { eq } = await import('drizzle-orm')
@@ -225,6 +225,16 @@ describe('language tags', () => {
 describe('the shop’s own wording of the checkout', () => {
   const word = (language: string, key: string, value: string, shop = SHOP) =>
     languages.setCheckoutText(shop, { language, key, value }, db)
+
+  test('takes the keys of the checkout’s locale file, with a dot or without', () => {
+    const key = (value: string) => checkoutTextInput.safeParse({ language: 'fr', key: value, value: 'x' }).success
+    assert.ok(key('total'))
+    assert.ok(key('form.placeOrder'))
+    assert.ok(!key(''))
+    assert.ok(!key('form..placeOrder'))
+    assert.ok(!key('form placeOrder'))
+    assert.ok(!key('1total'))
+  })
 
   test('is kept per language, for the shop’s own language and for published ones', async () => {
     await languages.publish(SHOP, 'fr', db)

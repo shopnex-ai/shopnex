@@ -8,7 +8,6 @@ import {
   DownloadIcon,
   GlobeIcon,
   LanguagesIcon,
-  TypeIcon,
   HardDriveIcon,
   HouseIcon,
   KeyRoundIcon,
@@ -113,7 +112,6 @@ export const settingsNav: { label: string; items: (NavItem | ExternalNavItem)[] 
       { href: '/admin/settings/payments', label: 'Payments', icon: CreditCardIcon },
       { href: '/admin/settings/shipping', label: 'Shipping', icon: TruckIcon },
       { href: '/admin/settings/taxes', label: 'Taxes', icon: PercentIcon },
-      { href: '/admin/settings/checkout-text', label: 'Checkout text', icon: TypeIcon },
     ],
   },
   {

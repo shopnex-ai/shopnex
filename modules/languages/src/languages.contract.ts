@@ -52,8 +52,8 @@ export const languagesOutput = z.object({
 
 export const languageInput = z.object({ code: language })
 
-/** A key of the checkout's locale file: dotted words such as form.placeOrder */
-export const CHECKOUT_TEXT_KEY = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)+$/
+/** A key of the checkout's locale file: a word (total) or dotted words (form.placeOrder) */
+export const CHECKOUT_TEXT_KEY = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/
 export const MAX_CHECKOUT_TEXT = 1000
 
 export const checkoutTextsQuery = z.object({ language })
