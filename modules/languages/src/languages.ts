@@ -21,7 +21,9 @@ export async function list(shopId: string, conn: Conn) {
     conn.select({ language: shops.language }).from(shops).where(eq(shops.id, shopId)),
     conn.select().from(shopLanguages).where(eq(shopLanguages.shopId, shopId)).orderBy(asc(shopLanguages.code)),
   ])
-  return { default: shop?.language ?? 'en', languages: rows.map((r) => r.code) }
+  const own = shop?.language ?? 'en'
+  // The shop's own language is never "another" language: it may have been published before it became the default
+  return { default: own, languages: rows.map((r) => r.code).filter((code) => code !== own) }
 }
 
 /** Publishes a language (a canonical code). Publishing the default or an already published one changes nothing. */
