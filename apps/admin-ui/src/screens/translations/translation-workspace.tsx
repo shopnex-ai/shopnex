@@ -19,6 +19,7 @@ import {
 import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { Workspace, WorkspaceBody } from '@/components/admin/workspace'
 import { CheckoutEditor, checkoutRecords } from './checkout-fields'
+import { OriginalBox, TranslationBox } from './text-box'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -486,9 +487,7 @@ function RecordFields({
                         {field.kind === 'html' && field.source.trim() ? (
                           <RichTextEditor value={field.source} onChange={() => undefined} readOnly grow />
                         ) : (
-                          <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
-                            {field.source || 'Nothing to translate yet'}
-                          </p>
+                          <OriginalBox value={field.source} empty="Nothing to translate yet" />
                         )}
                         {field.kind === 'html' ? (
                           <RichTextEditor
@@ -499,10 +498,10 @@ function RecordFields({
                             grow
                           />
                         ) : (
-                          <Input
+                          <TranslationBox
                             id={id}
                             value={t.drafts[field.key] ?? ''}
-                            onChange={(e) => t.setDraft(field.key, e.target.value)}
+                            onChange={(value) => t.setDraft(field.key, value)}
                           />
                         )}
                       </div>
