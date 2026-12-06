@@ -281,7 +281,7 @@ export function CheckoutForm({
             <TextField
               control={control}
               name="zip"
-              label={say(country === 'US' ? 'form.zip' : 'form.postalCode')}
+              label={say('form.postalCode')}
               required={postalCodeRequired(country)}
               autoComplete="postal-code"
             />
