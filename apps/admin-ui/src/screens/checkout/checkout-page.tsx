@@ -25,7 +25,7 @@ export function CheckoutPage({ data }: { data: CheckoutView }) {
 }
 
 function Page({ data }: { data: CheckoutView }) {
-  const { say } = useSay()
+  const { say, language } = useSay()
   if (data.kind === 'confirmation')
     return (
       <Confirmation
@@ -38,7 +38,7 @@ function Page({ data }: { data: CheckoutView }) {
       />
     )
   const { cart, options, tax } = data
-  const money = (cents: number) => formatMoney(cents, cart.currency)
+  const money = (cents: number) => formatMoney(cents, cart.currency, language)
   const unavailable = cart.lines.some((l) => !l.available)
 
   // What shipping costs before the buyer picks: the preselected method's price, unknown while carriers wait for an address
@@ -126,8 +126,8 @@ function Confirmation({
   order: Order
   payment: Confirmed['payment']
 }) {
-  const { say } = useSay()
-  const money = (cents: number) => formatMoney(cents, order.currency)
+  const { say, language } = useSay()
+  const money = (cents: number) => formatMoney(cents, order.currency, language)
   const awaitingPayment = order.financialStatus === 'pending' && !order.cancelledAt
   // Paid through a payments app (card…) rather than outside ShopNex
   const offsite = (order.paymentGateway ?? 'manual') !== 'manual'

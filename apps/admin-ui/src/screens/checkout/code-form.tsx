@@ -71,7 +71,7 @@ export function CodeForm({ token, current }: { token: string; current: { code: s
                 .toUpperCase()}
             </span>
             <span className="ml-2 text-muted-foreground">
-              {say('code.balance', { amount: formatMoney(giftCard.balanceCents, currency) })}
+              {say('code.balance', { amount: formatMoney(giftCard.balanceCents, currency, language) })}
               {creditCents === 0 ? ` · ${say('code.unusable')}` : ''}
             </span>
           </span>

@@ -88,7 +88,7 @@ export function CheckoutForm({
   const { setCountry, setProvince, setShippingCents, giftCard } = useCheckoutTotals()
   useEffect(() => setCountry(country), [country, setCountry])
   useEffect(() => setProvince(province), [province, setProvince])
-  const money = (cents: number) => formatMoney(cents, currency)
+  const money = (cents: number) => formatMoney(cents, currency, language)
   const method = options.paymentMethods.find((m) => m.id === methodId)
   const shippingCents = rates.find((r) => r.id === rateId)?.priceCents ?? (options.liveRates ? null : 0)
   useEffect(() => setShippingCents(shippingCents), [shippingCents, setShippingCents])

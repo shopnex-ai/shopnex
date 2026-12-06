@@ -96,8 +96,8 @@ export function TotalsProvider({
 /** Subtotal → total, with whatever shipping and tax are known so far */
 export function TotalsBreakdown() {
   const { totals, currency, discountCode, shippingUnknown, giftCard, creditCents, dueCents } = useCheckoutTotals()
-  const { say } = useSay()
-  const money = (cents: number) => formatMoney(cents, currency)
+  const { say, language } = useSay()
+  const money = (cents: number) => formatMoney(cents, currency, language)
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm tabular-nums">
       <dt className="text-muted-foreground">{say('subtotal')}</dt>
@@ -149,7 +149,7 @@ export function TotalsBreakdown() {
  */
 export function SummaryToggle({ children }: { children: ReactNode }) {
   const { totals, currency } = useCheckoutTotals()
-  const { say } = useSay()
+  const { say, language } = useSay()
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -165,7 +165,7 @@ export function SummaryToggle({ children }: { children: ReactNode }) {
           {open ? say('hideSummary') : say('showSummary')}
           <ChevronDownIcon className={cn('size-4 transition-transform', open && 'rotate-180')} />
         </span>
-        <span className="font-medium tabular-nums">{formatMoney(totals.totalCents, currency)}</span>
+        <span className="font-medium tabular-nums">{formatMoney(totals.totalCents, currency, language)}</span>
       </button>
       <div
         id="order-summary"
