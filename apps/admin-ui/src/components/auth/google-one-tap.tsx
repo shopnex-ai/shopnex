@@ -60,6 +60,8 @@ export function GoogleOneTap({
     })().catch(() => {})
     return () => {
       cancelled = true
+      // It no longer closes on outside clicks, so close it when this page goes away
+      ;(window as { google?: { accounts?: { id?: { cancel?: () => void } } } }).google?.accounts?.id?.cancel?.()
     }
   }, [intent, callbackURL, invitationId, invitedEmail, navigate, router])
 
