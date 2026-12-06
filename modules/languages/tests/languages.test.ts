@@ -60,6 +60,16 @@ describe('published languages', () => {
     assert.deepEqual(await languages.publish(SHOP, 'en', db), { default: 'en', languages: ['fr'] })
   })
 
+  test('a language published before it became the shop’s own is not listed twice', async () => {
+    await languages.publish(SHOP, 'fr', db)
+    await db.update(shops).set({ language: 'fr' }).where(eq(shops.id, SHOP))
+    try {
+      assert.deepEqual(await languages.list(SHOP, db), { default: 'fr', languages: [] })
+    } finally {
+      await db.update(shops).set({ language: 'en' }).where(eq(shops.id, SHOP))
+    }
+  })
+
   test('there is a limit, and unpublishing makes room', async () => {
     const codes = Array.from({ length: MAX_LANGUAGES }, (_, i) => `x${String.fromCharCode(97 + i)}`)
     for (const code of codes) await languages.publish(SHOP, code, db)
