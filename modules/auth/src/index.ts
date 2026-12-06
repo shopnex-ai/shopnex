@@ -38,7 +38,8 @@ const socialProviders = {
 } satisfies BetterAuthOptions['socialProviders']
 
 // Public by design (it is in every Google sign-in URL); the browser needs it to show the One Tap prompt
-export const googleClientId = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID : null
+export const googleClientId =
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID : null
 
 export const enabledSocialProviders = Object.keys(socialProviders) as SocialProvider[]
 
