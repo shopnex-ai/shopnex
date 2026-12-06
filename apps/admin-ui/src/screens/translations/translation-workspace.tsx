@@ -10,15 +10,16 @@ import { PageHeader } from '@/components/admin/page-header'
 import { RichTextEditor } from '@/components/admin/rich-text-editor'
 import {
   nameOf,
-  plain,
   translatableProductFields,
   useTranslationDrafts,
   type Resource,
   type TranslatableField,
   type TranslationRow,
 } from '@/components/admin/translations-card'
+import { UnsavedBar } from '@/components/admin/unsaved-bar'
 import { Workspace, WorkspaceBody } from '@/components/admin/workspace'
 import { CheckoutEditor, checkoutRecords } from './checkout-fields'
+import { OriginalBox, TranslationBox } from './text-box'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -254,13 +255,13 @@ export function TranslationWorkspace({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+          <div className="grid grid-cols-2 gap-2 border-b px-4 py-2 sm:flex sm:flex-wrap sm:items-center">
             <Select
               items={choices.map((code) => ({ value: code, label: nameOf(code) }))}
               value={language}
               onValueChange={(value) => onChange({ language: value ?? undefined, id: undefined })}
             >
-              <SelectTrigger className="w-52" aria-label="Language to translate into">
+              <SelectTrigger className="col-span-2 w-full sm:w-52" aria-label="Language to translate into">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -276,7 +277,7 @@ export function TranslationWorkspace({
               value={resource}
               onValueChange={(value) => onChange({ resource: (value as Kind | null) ?? 'product', id: undefined })}
             >
-              <SelectTrigger className="w-40" aria-label="Kind of record">
+              <SelectTrigger className="w-full sm:w-40" aria-label="Kind of record">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -293,7 +294,7 @@ export function TranslationWorkspace({
                 value={filter}
                 onValueChange={(value) => setFilter((value as Filter | null) ?? 'all')}
               >
-                <SelectTrigger className="w-44" aria-label="Show">
+                <SelectTrigger className="w-full sm:w-44" aria-label="Show">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -311,12 +312,13 @@ export function TranslationWorkspace({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by title"
               aria-label="Search by title"
-              className="ml-auto w-56"
+              className="col-span-2 w-full sm:ml-auto sm:w-56"
             />
           </div>
 
-          <WorkspaceBody>
-            <aside className="flex w-80 shrink-0 flex-col border-r">
+          <WorkspaceBody className="flex-col md:flex-row">
+            {/* On a phone the list sits above the record instead of beside it */}
+            <aside className="flex h-52 w-full shrink-0 flex-col border-b md:h-auto md:w-80 md:border-r md:border-b-0">
               <p className="px-4 py-3 text-sm text-muted-foreground">
                 {records.loading ? 'Loading…' : `${String(shown.length)} of ${String(records.total)} ${noun}`}
               </p>
@@ -351,7 +353,7 @@ export function TranslationWorkspace({
               </ul>
             </aside>
 
-            <section className="min-w-0 flex-1 overflow-y-auto">
+            <section className="min-h-0 min-w-0 flex-1 overflow-y-auto">
               {open && resource === 'checkout' ? (
                 <CheckoutEditor
                   key={`${open.record.id}:${language}`}
@@ -423,7 +425,7 @@ function RecordFields({
   const groups = [...new Set(record.fields.map((f) => f.group ?? ''))]
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 md:p-6">
       <div className="flex items-center gap-3">
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{record.title || 'Untitled'}</h2>
         {t.anyOutdated && (
@@ -433,19 +435,7 @@ function RecordFields({
         )}
       </div>
 
-      {t.dirty && (
-        <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-card/95 px-4 py-2 shadow-flyout backdrop-blur">
-          <span className="text-sm font-medium">Unsaved changes</span>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={t.saving} onClick={t.discard}>
-              Discard
-            </Button>
-            <Button type="button" size="sm" disabled={t.saving} onClick={() => t.save(false)}>
-              {t.saving ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
-        </div>
-      )}
+      <UnsavedBar dirty={t.dirty} saving={t.saving} onDiscard={t.discard} onSave={() => t.save(false)} />
 
       {groups.map((group) => (
         <Card key={group}>
@@ -470,23 +460,48 @@ function RecordFields({
                       <div className="flex items-center gap-2">
                         <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
                         {t.isOutdated(field) && <Badge variant="outline">Outdated</Badge>}
+                        {/* The original's headings, paragraphs and bullets to overwrite one by one, in the same order */}
+                        {field.kind === 'html' && field.source.trim() && !(t.drafts[field.key] ?? '').trim() && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="ml-auto"
+                            onClick={() => t.setDraft(field.key, field.source)}
+                          >
+                            Copy original
+                          </Button>
+                        )}
                       </div>
-                      <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-                        <p className="self-start rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-muted-foreground">
-                          {(field.kind === 'html' ? plain(field.source) : field.source) || 'Nothing to translate yet'}
-                        </p>
+                      <div
+                        className="grid gap-3 lg:grid-cols-2 lg:gap-4"
+                        // The original and the translation scroll together, so a line stays level with its translation
+                        onScrollCapture={(e) => {
+                          const scrolled = e.target as HTMLElement
+                          if (!scrolled.classList.contains('ProseMirror')) return
+                          for (const other of e.currentTarget.querySelectorAll<HTMLElement>('.ProseMirror')) {
+                            if (other !== scrolled) other.scrollTop = scrolled.scrollTop
+                          }
+                        }}
+                      >
+                        {field.kind === 'html' && field.source.trim() ? (
+                          <RichTextEditor value={field.source} onChange={() => undefined} readOnly grow />
+                        ) : (
+                          <OriginalBox value={field.source} empty="Nothing to translate yet" />
+                        )}
                         {field.kind === 'html' ? (
                           <RichTextEditor
                             key={t.version}
                             id={id}
                             value={t.drafts[field.key] ?? ''}
                             onChange={(html) => t.setDraft(field.key, html)}
+                            grow
                           />
                         ) : (
-                          <Input
+                          <TranslationBox
                             id={id}
                             value={t.drafts[field.key] ?? ''}
-                            onChange={(e) => t.setDraft(field.key, e.target.value)}
+                            onChange={(value) => t.setDraft(field.key, value)}
                           />
                         )}
                       </div>
