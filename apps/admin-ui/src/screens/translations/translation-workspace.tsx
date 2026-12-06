@@ -421,7 +421,17 @@ function RecordFields({
                           </Button>
                         )}
                       </div>
-                      <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+                      <div
+                        className="grid gap-3 lg:grid-cols-2 lg:gap-4"
+                        // The original and the translation scroll together, so a line stays level with its translation
+                        onScrollCapture={(e) => {
+                          const scrolled = e.target as HTMLElement
+                          if (!scrolled.classList.contains('ProseMirror')) return
+                          for (const other of e.currentTarget.querySelectorAll<HTMLElement>('.ProseMirror')) {
+                            if (other !== scrolled) other.scrollTop = scrolled.scrollTop
+                          }
+                        }}
+                      >
                         {field.kind === 'html' && field.source.trim() ? (
                           <RichTextEditor value={field.source} onChange={() => undefined} readOnly grow />
                         ) : (

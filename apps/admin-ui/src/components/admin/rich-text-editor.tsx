@@ -61,7 +61,7 @@ export function RichTextEditor({
   actions?: ReactNode
   /** Shown as it is, with the toolbar disabled (the original next to its translation) */
   readOnly?: boolean
-  /** Grows with its content instead of scrolling, so two editors side by side line up */
+  /** Fits its content up to a height, then scrolls (two editors side by side keep each other's scroll, see the translations) */
   grow?: boolean
 }) {
   const [source, setSource] = useState(false)
@@ -76,7 +76,7 @@ export function RichTextEditor({
     editable: !readOnly,
     editorProps: {
       attributes: {
-        class: cn(contentClass, grow && 'h-auto max-h-none min-h-40'),
+        class: cn(contentClass, grow && 'h-auto max-h-[28rem] min-h-40'),
         ...(id && { id }),
         'aria-multiline': 'true',
       },
