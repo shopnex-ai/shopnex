@@ -72,5 +72,23 @@ export const translations = pgTable(
   ],
 )
 
+// The shop's own wording of the hosted checkout, in one language (its own or a published one): a key of the checkout's locale
+// file and the text that replaces ours. A key with no row reads as the checkout ships it.
+export const checkoutTexts = pgTable(
+  'checkout_texts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: text('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    language: text('language').notNull(),
+    // A dotted key such as form.placeOrder; the checkout ignores one it doesn't know
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('checkout_texts_key_idx').on(t.shopId, t.language, t.key)],
+)
+
 export type ShopLanguage = typeof shopLanguages.$inferSelect
 export type Translation = typeof translations.$inferSelect

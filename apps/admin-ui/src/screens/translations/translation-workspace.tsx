@@ -18,6 +18,7 @@ import {
   type TranslationRow,
 } from '@/components/admin/translations-card'
 import { Workspace, WorkspaceBody } from '@/components/admin/workspace'
+import { CheckoutEditor, checkoutRecords } from './checkout-fields'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,8 +29,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { client, orpc } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
 
+/** What is translated: a kind of record, or the checkout's own texts */
+type Kind = Resource | 'checkout'
+
 export interface WorkspaceSearch {
-  resource?: Resource
+  resource?: Kind
   id?: string
   language?: string
 }
@@ -43,10 +47,11 @@ interface TranslatableRecord {
   fields: TranslatableField[]
 }
 
-const RESOURCES: { value: Resource; label: string; noun: string }[] = [
+const RESOURCES: { value: Kind; label: string; noun: string }[] = [
   { value: 'product', label: 'Products', noun: 'products' },
   { value: 'collection', label: 'Collections', noun: 'collections' },
   { value: 'page', label: 'Pages', noun: 'pages' },
+  { value: 'checkout', label: 'Checkout', noun: 'groups of texts' },
 ]
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -66,7 +71,7 @@ const withText = (row: { title: string; description: string | null; descriptionH
 ]
 
 /** Products and collections come page by page, pages all at once */
-function useRecords(resource: Resource, search: string) {
+function useRecords(resource: Kind, search: string, language: string) {
   const products = useInfiniteQuery({
     queryKey: ['translation-records', 'product', search],
     enabled: resource === 'product',
@@ -89,6 +94,10 @@ function useRecords(resource: Resource, search: string) {
   const pages = useQuery({ ...orpc.admin.pages.list.queryOptions(), enabled: resource === 'page' })
 
   return useMemo(() => {
+    if (resource === 'checkout') {
+      const records = checkoutRecords(language)
+      return { records, total: records.length, loading: false, error: null, more: undefined }
+    }
     const q = search.trim().toLowerCase()
     const match = (r: TranslatableRecord) => resource === 'product' || !q || r.title.toLowerCase().includes(q)
     if (resource === 'product') {
@@ -129,7 +138,7 @@ function useRecords(resource: Resource, search: string) {
       }))
       .filter(match)
     return { records, total: pages.data?.length ?? 0, loading: pages.isPending, error: pages.error, more: undefined }
-  }, [resource, search, products, collections, pages])
+  }, [resource, search, language, products, collections, pages])
 }
 
 /** Translated when every field that has text has a translation of that text; outdated when one was made from older text */
@@ -145,7 +154,17 @@ function statusOfRecord(record: TranslatableRecord, digests: Map<string, string>
   return outdated ? 'outdated' : missing ? 'missing' : 'translated'
 }
 
-function StatusBadge({ status }: { status: Status }) {
+function StatusBadge({ status, checkout }: { status: Status; checkout?: boolean }) {
+  // The checkout always has text of its own: a group is either the shop's wording or ours
+  if (checkout) {
+    return status === 'translated' ? (
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <CheckIcon className="size-3" /> Reworded
+      </span>
+    ) : (
+      <span className="text-xs text-muted-foreground">Our text</span>
+    )
+  }
   if (status === 'translated') {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -173,22 +192,40 @@ export function TranslationWorkspace({
 
   const resource = search.resource ?? 'product'
   const published = languages.data?.languages ?? []
-  const language = search.language && published.includes(search.language) ? search.language : published[0]
+  // The checkout can be reworded in the shop's own language too; records are only translated into the others
+  const choices = resource === 'checkout' && languages.data ? [languages.data.default, ...published] : published
+  const language = search.language && choices.includes(search.language) ? search.language : choices[0]
 
-  const records = useRecords(resource, query)
+  const records = useRecords(resource, query, language ?? 'en')
+  const texts = useQuery({
+    ...orpc.admin.languages.checkoutTexts.list.queryOptions({ input: { language: language ?? 'en' } }),
+    enabled: resource === 'checkout' && !!language,
+  })
+  const savedTexts = useMemo(() => Object.fromEntries((texts.data ?? []).map((t) => [t.key, t.value])), [texts.data])
   const statuses = useQuery({
-    ...orpc.admin.languages.translations.status.queryOptions({ input: { resource, language: language ?? 'en' } }),
-    enabled: !!language,
+    ...orpc.admin.languages.translations.status.queryOptions({
+      input: { resource: resource === 'checkout' ? 'product' : resource, language: language ?? 'en' },
+    }),
+    enabled: !!language && resource !== 'checkout',
   })
   const digests = useMemo(
     () => new Map((statuses.data ?? []).map((r) => [`${r.resourceId}:${r.field}`, r.sourceDigest])),
     [statuses.data],
   )
   const withStatus = useMemo(
-    () => records.records.map((record) => ({ record, status: statusOfRecord(record, digests) })),
-    [records.records, digests],
+    () =>
+      records.records.map((record) => ({
+        record,
+        status:
+          resource === 'checkout'
+            ? record.fields.some((f) => savedTexts[f.key])
+              ? ('translated' as const)
+              : ('missing' as const)
+            : statusOfRecord(record, digests),
+      })),
+    [records.records, digests, resource, savedTexts],
   )
-  const shown = withStatus.filter((r) => filter === 'all' || r.status === filter)
+  const shown = withStatus.filter((r) => resource === 'checkout' || filter === 'all' || r.status === filter)
   const open = shown.find((r) => r.record.id === search.id) ?? shown[0]
   const noun = RESOURCES.find((r) => r.value === resource)?.noun ?? 'items'
 
@@ -204,6 +241,11 @@ export function TranslationWorkspace({
         <div className="m-4 max-w-xl space-y-2 text-sm text-muted-foreground">
           <p>You have not published another language yet.</p>
           <p>
+            <Link to="/admin/translations" search={{ resource: 'checkout' }} className="underline">
+              Reword the checkout in your own language
+            </Link>
+          </p>
+          <p>
             <Link to="/admin/settings/languages" className="underline">
               Add a language in Settings → Languages
             </Link>{' '}
@@ -214,7 +256,7 @@ export function TranslationWorkspace({
         <>
           <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
             <Select
-              items={published.map((code) => ({ value: code, label: nameOf(code) }))}
+              items={choices.map((code) => ({ value: code, label: nameOf(code) }))}
               value={language}
               onValueChange={(value) => onChange({ language: value ?? undefined, id: undefined })}
             >
@@ -222,7 +264,7 @@ export function TranslationWorkspace({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {published.map((code) => (
+                {choices.map((code) => (
                   <SelectItem key={code} value={code}>
                     {nameOf(code)}
                   </SelectItem>
@@ -232,7 +274,7 @@ export function TranslationWorkspace({
             <Select
               items={RESOURCES}
               value={resource}
-              onValueChange={(value) => onChange({ resource: (value as Resource | null) ?? 'product', id: undefined })}
+              onValueChange={(value) => onChange({ resource: (value as Kind | null) ?? 'product', id: undefined })}
             >
               <SelectTrigger className="w-40" aria-label="Kind of record">
                 <SelectValue />
@@ -245,22 +287,24 @@ export function TranslationWorkspace({
                 ))}
               </SelectContent>
             </Select>
-            <Select
-              items={FILTERS}
-              value={filter}
-              onValueChange={(value) => setFilter((value as Filter | null) ?? 'all')}
-            >
-              <SelectTrigger className="w-44" aria-label="Show">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FILTERS.map((f) => (
-                  <SelectItem key={f.value} value={f.value}>
-                    {f.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {resource !== 'checkout' && (
+              <Select
+                items={FILTERS}
+                value={filter}
+                onValueChange={(value) => setFilter((value as Filter | null) ?? 'all')}
+              >
+                <SelectTrigger className="w-44" aria-label="Show">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FILTERS.map((f) => (
+                    <SelectItem key={f.value} value={f.value}>
+                      {f.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Input
               type="search"
               value={query}
@@ -290,7 +334,7 @@ export function TranslationWorkspace({
                       )}
                     >
                       <span className="line-clamp-2 font-medium">{record.title || 'Untitled'}</span>
-                      <StatusBadge status={status} />
+                      <StatusBadge status={status} checkout={resource === 'checkout'} />
                     </button>
                   </li>
                 ))}
@@ -308,10 +352,17 @@ export function TranslationWorkspace({
             </aside>
 
             <section className="min-w-0 flex-1 overflow-y-auto">
-              {open ? (
+              {open && resource === 'checkout' ? (
+                <CheckoutEditor
+                  key={`${open.record.id}:${language}`}
+                  record={open.record}
+                  language={language}
+                  saved={savedTexts}
+                />
+              ) : open ? (
                 <RecordEditor
                   key={`${resource}:${open.record.id}:${language}`}
-                  resource={resource}
+                  resource={resource as Resource}
                   record={open.record}
                   language={language}
                 />
