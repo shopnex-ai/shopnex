@@ -19,6 +19,8 @@ export type PlanInput = {
   env: Record<string, string>
   /** The private key of each optional app, by name */
   appKeys: Record<string, string>
+  /** The version the bundle was built as, when it is on disk */
+  version?: string
 }
 
 /** One thing create-shopnex can start. Add an entry to `apps` to make it pickable (--app <name>, or the picker) */

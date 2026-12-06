@@ -43,7 +43,9 @@ jobs:
 
       - name: Image name
         id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "version=edge-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -59,6 +61,8 @@ jobs:
           file: deploy/Dockerfile
           platforms: linux/amd64
           push: true
+          # Shown as "Version edge-<sha>" in the admin; not a release tag, so it never offers an update
+          build-args: APP_VERSION=${{ steps.image.outputs.version }}
           tags: |
             ${{ steps.image.outputs.name }}:edge
             ${{ steps.image.outputs.name }}:${{ github.sha }}
