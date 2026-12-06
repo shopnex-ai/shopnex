@@ -191,8 +191,9 @@ export function TranslationWorkspace({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
 
-  const resource = search.resource ?? 'product'
   const published = languages.data?.languages ?? []
+  // A shop with no other language has the checkout to reword in its own
+  const resource = search.resource ?? (languages.data && published.length === 0 ? 'checkout' : 'product')
   // The checkout can be reworded in the shop's own language too; records are only translated into the others
   const choices = resource === 'checkout' && languages.data ? [languages.data.default, ...published] : published
   const language = search.language && choices.includes(search.language) ? search.language : choices[0]
