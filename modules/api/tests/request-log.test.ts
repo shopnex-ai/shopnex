@@ -9,13 +9,13 @@ const { app } = await import('../src/app')
 
 test('the code, state and previewToken of a request stay out of the log; other parameters stay', async () => {
   const lines: string[] = []
-  const log = console.log
-  console.log = (...args: unknown[]) => void lines.push(args.join(' '))
+  const info = console.info
+  console.info = (...args: unknown[]) => void lines.push(args.join(' '))
   try {
     await app.request('/api/v1/storefront/theme?previewToken=SECRET1&first=5')
     await app.request('/api/auth/callback/google?state=SECRET2&code=SECRET3&scope=email')
   } finally {
-    console.log = log
+    console.info = info
   }
   const text = lines.join('\n')
   assert.ok(text.includes('first=5'), 'the log still shows the request')

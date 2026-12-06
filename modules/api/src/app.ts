@@ -8,6 +8,7 @@ import { OpenAPIHandler } from '@orpc/openapi/fetch'
 import { OpenAPIReferencePlugin } from '@orpc/openapi/plugins'
 import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4'
 import { auth } from '@shopnex/auth'
+import { createLogger } from '@shopnex/log'
 import { readLocalFile, typeOfKey } from '@shopnex/files'
 import { PUBLISHABLE_KEY_HEADER } from '@shopnex/storefront-sdk'
 import { router } from './router'
@@ -105,7 +106,10 @@ export const app = new Hono().basePath(BASE)
 // logs within a minute
 // Sign-in codes and preview tokens travel in the query string; they stay out of the log
 const hideSecrets = (line: string) => line.replace(/([?&](?:code|state|previewToken)=)[^&\s]*/g, '$1[hidden]')
-const requestLogger = logger((line, ...rest) => console.log(hideSecrets(line), ...rest))
+const httpLog = createLogger('http')
+const requestLogger = logger((line) => {
+  httpLog.info('%s', hideSecrets(line))
+})
 app.use((c, next) => (c.req.path === `${BASE}/v1/health` ? next() : requestLogger(c, next)))
 
 // --- uploaded files on the local disk (other storage providers serve their own URLs) ---
