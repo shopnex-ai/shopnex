@@ -23,14 +23,21 @@ describe('languages manifest', () => {
       const schema = (await import(`${srcDir}${file}`)) as Record<string, unknown>
       for (const value of Object.values(schema)) if (is(value, PgTable)) exported.add(value)
     }
-    assert.equal(exported.size, 2)
+    assert.equal(exported.size, 3)
     assert.deepEqual(new Set(Object.values(languagesModule.tables)), exported)
   })
 
-  test('the name is the folder, and the routes are the languages and their translations', () => {
+  test('the name is the folder, and the routes are the languages, their translations and the wording of the checkout', () => {
     assert.equal(languagesModule.name, 'languages')
-    assert.deepEqual(Object.keys(languagesModule.router).sort(), ['list', 'publish', 'translations', 'unpublish'])
+    assert.deepEqual(Object.keys(languagesModule.router).sort(), [
+      'checkoutTexts',
+      'list',
+      'publish',
+      'translations',
+      'unpublish',
+    ])
     assert.deepEqual(Object.keys(languagesModule.router.translations).sort(), ['list', 'set', 'status'])
+    assert.deepEqual(Object.keys(languagesModule.router.checkoutTexts).sort(), ['list', 'set'])
   })
 
   test('each error code answers with its status', () => {

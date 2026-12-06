@@ -21,14 +21,29 @@ const CATALOG: Record<string, Messages> = {
 
 /** A key of locales/en.json */
 export type CheckoutKey = MessageKeys<typeof en>
+/** Every text the checkout has, in English, by key: what the shop can reword */
+export const checkoutKeys = Object.keys(CATALOG.en!) as CheckoutKey[]
+
+/** The checkout's own text for a key in a language (English where it has none), before the shop's wording */
+export function bundledCheckoutText(language: string, key: CheckoutKey) {
+  const own = languageChain(language.toLowerCase())
+    .map((tag) => CATALOG[tag])
+    .find(Boolean)
+  const message = own?.[key] ?? CATALOG.en![key]
+  return typeof message === 'string' ? message : ''
+}
+
 export type Say = (key: CheckoutKey, vars?: Record<string, unknown>) => string
 
-export function checkoutText(language: string): Say {
+/** The shop's own wording, by key: it goes over the checkout's own text in that language */
+export type CheckoutTexts = Record<string, string>
+
+export function checkoutText(language: string, shopTexts: CheckoutTexts = {}): Say {
   const own = languageChain(language.toLowerCase())
     .map((tag) => CATALOG[tag])
     .find(Boolean)
   return (key, vars) => {
-    const message = own?.[key] ?? CATALOG.en![key]
+    const message = shopTexts[key] ?? own?.[key] ?? CATALOG.en![key]
     return message === undefined ? key : formatMessage(message, vars, language)
   }
 }

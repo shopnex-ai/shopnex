@@ -50,6 +50,7 @@ import { Route as AdminProductsIdRouteImport } from './routes/admin/products/$id
 import { Route as AdminSettingsAiRouteImport } from './routes/admin/settings/ai'
 import { Route as AdminSettingsApiTokensRouteImport } from './routes/admin/settings/api-tokens'
 import { Route as AdminSettingsChannelsRouteImport } from './routes/admin/settings/channels'
+import { Route as AdminSettingsCheckoutTextRouteImport } from './routes/admin/settings/checkout-text'
 import { Route as AdminSettingsCustomFieldsRouteImport } from './routes/admin/settings/custom-fields'
 import { Route as AdminSettingsDomainsRouteImport } from './routes/admin/settings/domains'
 import { Route as AdminSettingsEmailRouteImport } from './routes/admin/settings/email'
@@ -280,6 +281,12 @@ const AdminSettingsChannelsRoute = AdminSettingsChannelsRouteImport.update({
   path: '/channels',
   getParentRoute: () => AdminSettingsRouteRoute,
 } as any)
+const AdminSettingsCheckoutTextRoute =
+  AdminSettingsCheckoutTextRouteImport.update({
+    id: '/checkout-text',
+    path: '/checkout-text',
+    getParentRoute: () => AdminSettingsRouteRoute,
+  } as any)
 const AdminSettingsCustomFieldsRoute =
   AdminSettingsCustomFieldsRouteImport.update({
     id: '/custom-fields',
@@ -441,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/api-tokens': typeof AdminSettingsApiTokensRoute
   '/admin/settings/channels': typeof AdminSettingsChannelsRoute
+  '/admin/settings/checkout-text': typeof AdminSettingsCheckoutTextRoute
   '/admin/settings/custom-fields': typeof AdminSettingsCustomFieldsRoute
   '/admin/settings/domains': typeof AdminSettingsDomainsRoute
   '/admin/settings/email': typeof AdminSettingsEmailRoute
@@ -504,6 +512,7 @@ export interface FileRoutesByTo {
   '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/api-tokens': typeof AdminSettingsApiTokensRoute
   '/admin/settings/channels': typeof AdminSettingsChannelsRoute
+  '/admin/settings/checkout-text': typeof AdminSettingsCheckoutTextRoute
   '/admin/settings/custom-fields': typeof AdminSettingsCustomFieldsRoute
   '/admin/settings/domains': typeof AdminSettingsDomainsRoute
   '/admin/settings/email': typeof AdminSettingsEmailRoute
@@ -570,6 +579,7 @@ export interface FileRoutesById {
   '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/api-tokens': typeof AdminSettingsApiTokensRoute
   '/admin/settings/channels': typeof AdminSettingsChannelsRoute
+  '/admin/settings/checkout-text': typeof AdminSettingsCheckoutTextRoute
   '/admin/settings/custom-fields': typeof AdminSettingsCustomFieldsRoute
   '/admin/settings/domains': typeof AdminSettingsDomainsRoute
   '/admin/settings/email': typeof AdminSettingsEmailRoute
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | '/admin/settings/ai'
     | '/admin/settings/api-tokens'
     | '/admin/settings/channels'
+    | '/admin/settings/checkout-text'
     | '/admin/settings/custom-fields'
     | '/admin/settings/domains'
     | '/admin/settings/email'
@@ -700,6 +711,7 @@ export interface FileRouteTypes {
     | '/admin/settings/ai'
     | '/admin/settings/api-tokens'
     | '/admin/settings/channels'
+    | '/admin/settings/checkout-text'
     | '/admin/settings/custom-fields'
     | '/admin/settings/domains'
     | '/admin/settings/email'
@@ -765,6 +777,7 @@ export interface FileRouteTypes {
     | '/admin/settings/ai'
     | '/admin/settings/api-tokens'
     | '/admin/settings/channels'
+    | '/admin/settings/checkout-text'
     | '/admin/settings/custom-fields'
     | '/admin/settings/domains'
     | '/admin/settings/email'
@@ -1087,6 +1100,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsChannelsRouteImport
       parentRoute: typeof AdminSettingsRouteRoute
     }
+    '/admin/settings/checkout-text': {
+      id: '/admin/settings/checkout-text'
+      path: '/checkout-text'
+      fullPath: '/admin/settings/checkout-text'
+      preLoaderRoute: typeof AdminSettingsCheckoutTextRouteImport
+      parentRoute: typeof AdminSettingsRouteRoute
+    }
     '/admin/settings/custom-fields': {
       id: '/admin/settings/custom-fields'
       path: '/custom-fields'
@@ -1381,6 +1401,7 @@ interface AdminSettingsRouteRouteChildren {
   AdminSettingsAiRoute: typeof AdminSettingsAiRoute
   AdminSettingsApiTokensRoute: typeof AdminSettingsApiTokensRoute
   AdminSettingsChannelsRoute: typeof AdminSettingsChannelsRoute
+  AdminSettingsCheckoutTextRoute: typeof AdminSettingsCheckoutTextRoute
   AdminSettingsCustomFieldsRoute: typeof AdminSettingsCustomFieldsRoute
   AdminSettingsDomainsRoute: typeof AdminSettingsDomainsRoute
   AdminSettingsEmailRoute: typeof AdminSettingsEmailRoute
@@ -1403,6 +1424,7 @@ const AdminSettingsRouteRouteChildren: AdminSettingsRouteRouteChildren = {
   AdminSettingsAiRoute: AdminSettingsAiRoute,
   AdminSettingsApiTokensRoute: AdminSettingsApiTokensRoute,
   AdminSettingsChannelsRoute: AdminSettingsChannelsRoute,
+  AdminSettingsCheckoutTextRoute: AdminSettingsCheckoutTextRoute,
   AdminSettingsCustomFieldsRoute: AdminSettingsCustomFieldsRoute,
   AdminSettingsDomainsRoute: AdminSettingsDomainsRoute,
   AdminSettingsEmailRoute: AdminSettingsEmailRoute,
