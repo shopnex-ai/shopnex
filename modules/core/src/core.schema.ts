@@ -54,6 +54,15 @@ export const shops = pgTable('shops', {
   legalName: text('legal_name'),
   businessAddress: text('business_address'),
   taxId: text('tax_id'),
+  // Settings -> Policies. The storefront publishes refund, privacy, terms, shipping and contact policies written from the
+  // shop's own settings. The contact email is printed in them; the return window (days) is what the refund policy
+  // promises (null = it promises none); `hiddenPolicies` holds the handles the shop switched off.
+  supportEmail: text('support_email'),
+  returnWindowDays: integer('return_window_days'),
+  hiddenPolicies: text('hidden_policies')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   // Settings -> General -> Cookie banner. The storefront asks visitors before it runs scripts a merchant marked as needing
   // consent (analytics, marketing). Off: nothing is asked and those scripts run. The default storefront sets no such
   // cookies itself, so this only matters once scripts are added.

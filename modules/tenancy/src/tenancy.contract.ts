@@ -29,6 +29,12 @@ export const shopInput = createInsertSchema(shops, {
   legalName: (s) => s.trim().max(150),
   businessAddress: (s) => s.trim().max(500),
   taxId: (s) => s.trim().max(50),
+  // Printed in the contact and refund policies; empty = not set (the policy leaves the line out)
+  supportEmail: () => z.email().max(200).nullable(),
+  // Days a customer has to return an item; null = the refund policy promises no window
+  returnWindowDays: () => z.number().int().min(1).max(365).nullable(),
+  // Handles of the policies switched off (see POLICIES in @shopnex/content)
+  hiddenPolicies: () => z.array(z.string().max(60)).max(10),
   // ISO 3166-1 alpha-2, upper case
   shipToCountries: () => z.array(z.string().regex(/^[A-Z]{2}$/)).max(250),
 }).pick({
@@ -44,6 +50,9 @@ export const shopInput = createInsertSchema(shops, {
   legalName: true,
   businessAddress: true,
   taxId: true,
+  supportEmail: true,
+  returnWindowDays: true,
+  hiddenPolicies: true,
   cookieBanner: true,
   customerAccounts: true,
   shipToCountries: true,

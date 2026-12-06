@@ -2334,6 +2334,9 @@ export interface operations {
                         legalName: string | null;
                         businessAddress: string | null;
                         taxId: string | null;
+                        supportEmail: string | null;
+                        returnWindowDays: number | null;
+                        hiddenPolicies: string[];
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
@@ -2367,6 +2370,9 @@ export interface operations {
                     legalName?: string | null;
                     businessAddress?: string | null;
                     taxId?: string | null;
+                    supportEmail?: (string | null) | null;
+                    returnWindowDays?: (number | null) | null;
+                    hiddenPolicies?: string[];
                     cookieBanner?: boolean;
                     customerAccounts?: boolean;
                     shipToCountries?: string[];
@@ -2398,6 +2404,9 @@ export interface operations {
                         legalName: string | null;
                         businessAddress: string | null;
                         taxId: string | null;
+                        supportEmail: string | null;
+                        returnWindowDays: number | null;
+                        hiddenPolicies: string[];
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
