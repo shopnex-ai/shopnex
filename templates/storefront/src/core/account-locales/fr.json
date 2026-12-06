@@ -20,7 +20,7 @@
       "signOut": "Se déconnecter",
       "orders": "Commandes",
       "noOrders": "Vous n'avez pas encore passé de commande.",
-      "startShopping": "Commencer vos achats",
+      "startShopping": "Découvrir la boutique",
       "older": "Commandes plus anciennes",
       "details": "Informations",
       "signedInAs": "Connecté en tant que {{ email }}",
@@ -46,7 +46,7 @@
       "subtotal": "Sous-total",
       "discounts": "Réductions",
       "shipping": "Livraison",
-      "tax": "Taxes",
+      "tax": "TVA",
       "total": "Total",
       "shippingAddress": "Adresse de livraison"
     },

@@ -4,7 +4,7 @@
   "backTo": "Retour à {{ shop }}",
   "cartEmpty": "Votre panier est vide.",
   "outOfStock": "Certains articles sont en rupture de stock. Mettez à jour votre panier pour continuer.",
-  "discountGone": "Retirez le code de réduction qui ne s'applique plus pour continuer.",
+  "discountGone": "Retirez le code promo qui ne s'applique plus pour continuer.",
   "notAccepting": "Cette boutique n'accepte pas encore de commandes. Revenez bientôt.",
   "orderSummary": "Récapitulatif de la commande",
   "showSummary": "Afficher le récapitulatif",
@@ -16,7 +16,7 @@
   "free": "Gratuit",
   "total": "Total",
   "including": "Dont {{ amount }} de {{ title }}",
-  "enterAddress": "Saisissez l'adresse",
+  "enterAddress": "Saisissez votre adresse",
   "giftCard": "Carte cadeau",
   "dueToday": "À payer aujourd'hui",
   "form": {
@@ -28,7 +28,7 @@
     "firstName": "Prénom",
     "lastName": "Nom",
     "address": "Adresse",
-    "address2": "Appartement, étage, etc.",
+    "address2": "Complément d'adresse (bâtiment, étage...)",
     "company": "Société",
     "phone": "Téléphone",
     "postalCode": "Code postal",
@@ -66,14 +66,14 @@
     "postalInvalid": "Saisissez un code postal valide"
   },
   "code": {
-    "placeholder": "Code de réduction ou carte cadeau",
+    "placeholder": "Code promo ou carte cadeau",
     "apply": "Appliquer",
-    "applying": "Application…",
+    "applying": "Application du code…",
     "remove": "Retirer",
     "gone": "Ce code ne s'applique plus à votre commande. Retirez-le pour continuer.",
-    "balance": "{{ amount }} de solde",
-    "unusable": "rien dans cette commande ne peut l'utiliser",
-    "empty": "Saisissez un code de réduction ou de carte cadeau",
+    "balance": "Solde : {{ amount }}",
+    "unusable": "non applicable aux articles du panier",
+    "empty": "Saisissez un code promo ou de carte cadeau",
     "couldNotApply": "Impossible d'appliquer ce code."
   },
   "confirmation": {
@@ -90,7 +90,7 @@
     "contactYou": "La boutique vous contactera au sujet du paiement. Total à payer : {{ total }}.",
     "reference": "Utilisez {{ name }} comme référence de paiement. Votre commande est expédiée dès réception du paiement.",
     "shippingTo": "Livraison à",
-    "continueShopping": "Continuer vos achats"
+    "continueShopping": "Continuer mes achats"
   },
   "offsite": {
     "waiting": "En attente de la confirmation de votre paiement. Cette page se met à jour toute seule. Si vous n'avez pas terminé de payer, continuez ci-dessous.",
