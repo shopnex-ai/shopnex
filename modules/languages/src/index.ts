@@ -4,6 +4,7 @@ export type { TranslateInput } from './languages'
 export {
   MAX_LANGUAGES,
   TRANSLATABLE_FIELDS,
+  checkoutTexts,
   isTranslatableField,
   optionNameField,
   optionValueField,

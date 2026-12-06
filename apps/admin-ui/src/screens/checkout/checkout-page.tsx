@@ -18,7 +18,7 @@ export type CheckoutView = Exclude<Awaited<ReturnType<typeof getCheckout>>, null
 
 export function CheckoutPage({ data }: { data: CheckoutView }) {
   return (
-    <SayProvider language={data.language}>
+    <SayProvider language={data.language} texts={data.texts}>
       <Page data={data} />
     </SayProvider>
   )

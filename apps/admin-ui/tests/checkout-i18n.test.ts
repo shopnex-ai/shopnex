@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { flattenMessages } from '@shopnex/storefront-sdk/i18n'
 import { buyerIn } from '../src/screens/checkout/buyer-schema'
-import { checkoutLanguage, checkoutText } from '../src/screens/checkout/i18n'
+import { bundledCheckoutText, checkoutKeys, checkoutLanguage, checkoutText } from '../src/screens/checkout/i18n'
 import de from '../src/screens/checkout/locales/de.json'
 import en from '../src/screens/checkout/locales/en.json'
 import es from '../src/screens/checkout/locales/es.json'
@@ -52,6 +52,27 @@ describe('the checkout text', () => {
     assert.equal(checkoutText('ja')('form.placeOrder'), 'Place order')
     assert.equal(checkoutText('de')('confirmation.thanksName', { name: 'Ana' }), 'Vielen Dank, Ana!')
     assert.equal(checkoutText('en')('nope'), 'nope')
+  })
+
+  test('the shop’s own wording goes over ours, key by key, with placeholders filled in', () => {
+    const say = checkoutText('fr', {
+      'form.placeOrder': 'Finaliser l’achat',
+      'confirmation.thanksName': 'Bravo {{ name }} !',
+    })
+    assert.equal(say('form.placeOrder'), 'Finaliser l’achat')
+    assert.equal(say('confirmation.thanksName', { name: 'Claire' }), 'Bravo Claire !')
+    // Everything it doesn't word reads as the checkout ships it
+    assert.equal(say('form.contact'), 'Contact')
+    assert.equal(say('form.payment'), 'Paiement')
+    // The shop's English wording doesn't leak into another language
+    assert.equal(checkoutText('de')('form.placeOrder'), 'Bestellung aufgeben')
+  })
+
+  test('the admin can list every text and what the checkout says by itself', () => {
+    assert.ok(checkoutKeys.length > 50)
+    assert.ok(checkoutKeys.includes('form.placeOrder'))
+    assert.equal(bundledCheckoutText('fr', 'form.placeOrder'), 'Passer la commande')
+    assert.equal(bundledCheckoutText('ja', 'form.placeOrder'), 'Place order')
   })
 
   test('the form’s messages follow the language', () => {
