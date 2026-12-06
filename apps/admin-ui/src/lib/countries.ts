@@ -13,23 +13,16 @@ export const countryOptions = CODES.map((code) => ({ value: code, label: country
   a.label.localeCompare(b.label),
 )
 
-const cache = new Map<string, { value: string; label: string }[]>()
-
 /** The same list with names in a language (English where Intl has none), sorted by those names */
 export function countryOptionsIn(language: string) {
   if (language === 'en') return countryOptions
-  let list = cache.get(language)
-  if (!list) {
-    let display: Intl.DisplayNames
-    try {
-      display = new Intl.DisplayNames([language, 'en'], { type: 'region' })
-    } catch {
-      return countryOptions
-    }
-    list = CODES.map((code) => ({ value: code, label: display.of(code) ?? code })).sort((a, b) =>
-      a.label.localeCompare(b.label, language),
-    )
-    cache.set(language, list)
+  let display: Intl.DisplayNames
+  try {
+    display = new Intl.DisplayNames([language, 'en'], { type: 'region' })
+  } catch {
+    return countryOptions
   }
-  return list
+  return CODES.map((code) => ({ value: code, label: display.of(code) ?? code })).sort((a, b) =>
+    a.label.localeCompare(b.label, language),
+  )
 }
