@@ -8,14 +8,16 @@ import { sessionSecret } from '@shopnex/db/secrets'
 import { isMultiTenant, isOpenSignup } from '@shopnex/tenancy'
 import type { SocialProvider } from './providers'
 import { account, session, verification } from './auth.schema'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { assertSignUpAllowed, createShopForNewAccount } from './sign-up-policy'
+import { APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api'
+import { assertSignUpAllowed, assertSignUpMatchesIntent, createShopForNewAccount } from './sign-up-policy'
+import { INTENT_HEADER, INVITATION_HEADER, isSignInIntent, type SignInIntent } from './intent'
 import { SIGNUP_LIMIT_MESSAGE, checkSignupRate, clientIpHeaders } from './signup-limit'
 import { INVITATION_EXPIRES_IN_DAYS, SUPER_ADMIN_ROLE } from './roles'
 import { shopInvitations, shopMembers } from '@shopnex/tenancy/schema'
 import { shops as shopsTable, user as userTable } from '@shopnex/core/schema'
 
-// A provider is enabled only when both its credentials are set.
+// A provider is enabled only when both its credentials are set. disableImplicitSignUp: a first-time visitor gets an
+// account only when the page says so (requestSignUp), so the login page never creates one by accident.
 // OAuth callback URL to register: {APP_URL}/api/auth/callback/{provider}
 // Platform access control: superadmin gets every admin-plugin permission, regular users none
 const ac = createAccessControl(defaultStatements)
@@ -26,6 +28,7 @@ const socialProviders = {
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        disableImplicitSignUp: true,
       },
     }),
   ...(process.env.GITHUB_CLIENT_ID &&
@@ -33,6 +36,7 @@ const socialProviders = {
       github: {
         clientId: process.env.GITHUB_CLIENT_ID,
         clientSecret: process.env.GITHUB_CLIENT_SECRET,
+        disableImplicitSignUp: true,
       },
     }),
 } satisfies BetterAuthOptions['socialProviders']
@@ -46,6 +50,17 @@ export const enabledSocialProviders = Object.keys(socialProviders) as SocialProv
 // The public origin. Left out when APP_URL is unset or empty (a docker compose variable that is not set is an empty
 // string): Better Auth then reads the old BETTER_AUTH_URL itself, or works it out from the request
 const baseURL = process.env.APP_URL
+
+// What the page said it was doing: One Tap sends headers, the redirect flow carries the same in its OAuth state
+async function requestedIntent(ctx: { request?: Request; headers?: Headers } | null) {
+  const headers = ctx?.request?.headers ?? ctx?.headers
+  const fromHeader = headers?.get(INTENT_HEADER)
+  if (isSignInIntent(fromHeader))
+    return { kind: fromHeader, invitationId: headers?.get(INVITATION_HEADER) ?? undefined }
+  const state = await getOAuthState<{ intent?: unknown; invitationId?: unknown }>().catch(() => null)
+  const kind: SignInIntent | undefined = isSignInIntent(state?.intent) ? state.intent : undefined
+  return { kind, invitationId: typeof state?.invitationId === 'string' ? state.invitationId : undefined }
+}
 
 export const auth = betterAuth({
   basePath: '/api/auth',
@@ -81,7 +96,8 @@ export const auth = betterAuth({
     user: {
       // Invitation only (see sign-up-policy). Invitees join their shop by accepting the invitation.
       create: {
-        before: async (user) => {
+        before: async (user, ctx) => {
+          await assertSignUpMatchesIntent(user.email, await requestedIntent(ctx))
           await assertSignUpAllowed(user.email)
         },
         after: async (user) => createShopForNewAccount(user),

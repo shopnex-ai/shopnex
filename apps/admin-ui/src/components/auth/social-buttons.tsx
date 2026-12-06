@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { authClient } from '@shopnex/auth/client'
+import type { SignInIntent } from '@shopnex/auth/intent'
 import type { SocialProvider } from '@shopnex/auth/providers'
 import { Button } from '@/components/ui/button'
 import { Field, FieldSeparator } from '@/components/ui/field'
@@ -33,13 +34,17 @@ const PROVIDERS: Record<SocialProvider, { label: string; icon: React.ReactNode }
 
 export function SocialButtons({
   providers,
-  mode,
+  intent,
   callbackURL = '/admin',
+  invitation,
 }: {
   providers: SocialProvider[]
-  mode: 'login' | 'sign-up'
+  /** login signs in an existing account only; signup and invite may create one (the server enforces what each may do) */
+  intent: SignInIntent
   /** Where the provider sends them back after signing in */
   callbackURL?: string
+  /** The invitation page: the one address the account may be created for */
+  invitation?: { id: string; email: string }
 }) {
   const [pending, setPending] = useState<SocialProvider | null>(null)
 
@@ -62,6 +67,11 @@ export function SocialButtons({
       provider,
       callbackURL,
       errorCallbackURL: '/admin/login',
+      // Without this a first-time visitor is refused (the providers set disableImplicitSignUp): login must not create accounts
+      requestSignUp: intent !== 'login',
+      // Google then offers the invited address first
+      loginHint: invitation?.email,
+      additionalData: { intent, invitationId: invitation?.id },
     })
     if (error) {
       setPending(null)
@@ -71,7 +81,9 @@ export function SocialButtons({
 
   return (
     <>
-      {providers.includes('google') && <GoogleOneTap callbackURL={callbackURL} />}
+      {providers.includes('google') && (
+        <GoogleOneTap intent={intent} callbackURL={callbackURL} invitation={invitation} />
+      )}
       <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">Or continue with</FieldSeparator>
       <Field>
         {providers.map((provider) => (
@@ -83,7 +95,7 @@ export function SocialButtons({
             onClick={() => signIn(provider)}
           >
             {PROVIDERS[provider].icon}
-            {mode === 'login' ? 'Login' : 'Sign up'} with {PROVIDERS[provider].label}
+            {intent === 'login' ? 'Login' : 'Sign up'} with {PROVIDERS[provider].label}
           </Button>
         ))}
       </Field>

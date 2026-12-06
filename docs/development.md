@@ -53,7 +53,7 @@ Production: deploy storefronts separately (their own domain, publishable key); a
 
 ### OAuth (Google / GitHub)
 
-Set `GOOGLE_CLIENT_ID/SECRET` and/or `GITHUB_CLIENT_ID/SECRET` in `.env` — a provider's button appears only when both are set. With Google set, the login and sign-up pages also show Google One Tap (the small account prompt); add your app's origin (e.g. `http://localhost:3000`) under _Authorized JavaScript origins_ on the OAuth client for it to appear.
+Set `GOOGLE_CLIENT_ID/SECRET` and/or `GITHUB_CLIENT_ID/SECRET` in `.env` — a provider's button appears only when both are set. With Google set, the login and sign-up pages also show Google One Tap (the small account prompt); add your app's origin (e.g. `http://localhost:3000`) under _Authorized JavaScript origins_ on the OAuth client for it to appear. The login page only signs in existing accounts (a first-time Google or GitHub user is told to sign up); sign-up and the invitation page may create one, and the invitation page only for the address it was sent to.
 Register these callback URLs with the provider:
 
 - Google (console.cloud.google.com → Credentials → OAuth client, "Web application"): `http://localhost:3000/api/auth/callback/google`
