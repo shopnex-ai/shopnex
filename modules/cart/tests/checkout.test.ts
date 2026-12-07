@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import { apps, shops } from '@shopnex/core/schema'
 import * as fx from './fixtures'
+import { customFieldService } from '@shopnex/custom-fields'
 import { carts, shippingRates } from '../src/cart.schema'
 import { orderItems, orders, orderShippingLines } from '@shopnex/orders/schema'
 import { products, productVariants } from '@shopnex/catalog/schema'
@@ -343,6 +344,85 @@ describe('placing the order', () => {
     const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
     const o = await order(placed.orderId)
     assert.deepEqual([o.discountCents, o.totalCents, o.discountCodes], [1000, 3500, [d.code]])
+  })
+
+  describe('custom fields', () => {
+    const field = (key: string, storefront = true) =>
+      customFieldService.create(SHOP, { resource: 'order', key, label: key, type: 'text', storefront }, db)
+
+    test('the cart carries values for order fields, and checkout copies them to the order', async () => {
+      const pickup = await field('pickup_point')
+      try {
+        const { c } = await ready()
+        const set = await cartService.setCustomFields(SHOP, c.token, { pickup_point: 'MR-12345' }, db)
+        assert.deepEqual(set.customFields, { pickup_point: 'MR-12345' })
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, { pickup_point: 'MR-12345' })
+        // Keys left out stay; null clears
+        await field('gift_message')
+        await cartService.setCustomFields(SHOP, c.token, { gift_message: 'Happy birthday' }, db)
+        const cleared = await cartService.setCustomFields(SHOP, c.token, { gift_message: null }, db)
+        assert.deepEqual(cleared.customFields, { pickup_point: 'MR-12345' })
+        const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        assert.deepEqual((await order(placed.orderId)).customFields, { pickup_point: 'MR-12345' })
+      } finally {
+        await customFieldService.remove(SHOP, pickup.id, db)
+        for (const d of await customFieldService.list(SHOP, 'order', db))
+          await customFieldService.remove(SHOP, d.id, db)
+      }
+    })
+
+    test('refuses a key without a definition, a field the shop keeps private, and a value of the wrong type', async () => {
+      await field('shown')
+      await field('internal', false)
+      try {
+        const { c } = await ready()
+        await assert.rejects(
+          cartService.setCustomFields(SHOP, c.token, { nope: 'x' }, db),
+          /no order custom field "nope"/,
+        )
+        await assert.rejects(
+          cartService.setCustomFields(SHOP, c.token, { internal: 'x' }, db),
+          /no order custom field "internal"/,
+        )
+        await assert.rejects(cartService.setCustomFields(SHOP, c.token, { shown: 5 }, db), /expected text/)
+        // A refused update changes nothing
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, {})
+        // A private field the shop set itself is not shown on the cart
+        await db
+          .update(carts)
+          .set({ customFields: { shown: 'a', internal: 'b' } })
+          .where(eq(carts.token, c.token))
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, { shown: 'a' })
+      } finally {
+        for (const d of await customFieldService.list(SHOP, 'order', db))
+          await customFieldService.remove(SHOP, d.id, db)
+      }
+    })
+
+    test('a field deleted after the buyer chose does not stop the checkout; its value is left off the order', async () => {
+      const keep = await field('keep')
+      const gone = await field('gone')
+      try {
+        const { c } = await ready()
+        await cartService.setCustomFields(SHOP, c.token, { keep: 'a', gone: 'b' }, db)
+        await customFieldService.remove(SHOP, gone.id, db)
+        const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        assert.deepEqual((await order(placed.orderId)).customFields, { keep: 'a' })
+      } finally {
+        await customFieldService.remove(SHOP, keep.id, db)
+      }
+    })
+
+    test('a completed cart takes no more values', async () => {
+      const f = await field('late')
+      try {
+        const { c } = await ready()
+        await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        await assert.rejects(cartService.setCustomFields(SHOP, c.token, { late: 'x' }, db), { code: 'CART_COMPLETED' })
+      } finally {
+        await customFieldService.remove(SHOP, f.id, db)
+      }
+    })
   })
 
   test('refuses: an empty cart, an unknown or expired cart, a cart whose product was archived or unpublished', async () => {

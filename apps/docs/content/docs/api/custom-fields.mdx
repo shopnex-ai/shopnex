@@ -57,6 +57,20 @@ curl -X PATCH https://shop.example.com/api/v1/admin/products/$ID \
 
 A key without a definition, or a value of the wrong type (or a choice that isn't an option), is a `400`. Orders are the record of a sale, so `PATCH /admin/orders/{id}` takes only `customFields`.
 
+## On the cart
+
+A theme can set values for order fields before the order exists, for a pickup point the buyer chose in a carrier's map, a gift message or a delivery date. `PUT /storefront/carts/{cartId}/custom-fields` (`cart.customFieldsUpdate` in the SDK, `setCartCustomFields` in the browser SDK) takes the same `customFields` as above. Checkout copies them to the order, so apps read them from the paid order or its `order.*` webhooks.
+
+```sh
+curl -X PUT https://shop.example.com/api/v1/storefront/carts/$CART/custom-fields \
+  -H "Content-Type: application/json" \
+  -d '{ "customFields": { "pickup_point": "MR-12345" } }'
+```
+
+- The field must be defined for orders **and shown on the storefront**. The cart is open to any visitor, so a private field, an unknown key or a value of the wrong type is a `400`.
+- A field deleted before checkout is left off the order; it doesn't stop the checkout.
+- ≠ Shopify: cart attributes there are free-form; ours are defined first.
+
 ## Filtering
 
 Filter products by value with `customField` entries of the form `key:value`; all of them must match:

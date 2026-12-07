@@ -183,6 +183,24 @@ export const storefrontContract = {
       .input(z.object({ cartId: z.string(), discountCodes: z.array(z.string().trim().min(1).max(100)).max(1) }))
       .errors(cartErrors)
       .output(Cart),
+    /**
+     * Sets values for the shop's order custom fields on the cart; checkout copies them to the order (a pickup point a
+     * carrier's map widget chose, a gift message). A value sets a field, null clears it, keys left out stay. Only fields
+     * the shop shows on the storefront can be set; any other key is refused. ≠ Shopify: cart attributes there are
+     * free-form, ours must be defined as order custom fields first.
+     */
+    customFieldsUpdate: oc
+      .route({ method: 'PUT', path: '/storefront/carts/{cartId}/custom-fields' })
+      .input(
+        z.object({
+          cartId: z.string(),
+          customFields: z
+            .record(z.string().max(100), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+            .refine((v) => Object.keys(v).length <= 50, 'At most 50 fields at a time'),
+        }),
+      )
+      .errors(cartErrors)
+      .output(Cart),
   }),
 
   // The merchant's theme customizations (see ./theme). ≠ Shopify: themes there are Liquid, not API clients.
