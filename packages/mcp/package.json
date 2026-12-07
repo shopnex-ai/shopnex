@@ -1,6 +1,6 @@
 {
   "name": "@shopnex/mcp",
-  "version": "0.1.0",
+  "version": "0.18.0",
   "description": "MCP server for ShopNex: run a store from Claude, Cursor or any MCP client",
   "license": "MIT",
   "type": "module",

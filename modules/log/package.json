@@ -1,6 +1,6 @@
 {
   "name": "@shopnex/log",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Server logging with the shape of pino: levels, child loggers, JSON or readable output, safe errors",
   "license": "MIT",
   "homepage": "https://shopnex.ai",
