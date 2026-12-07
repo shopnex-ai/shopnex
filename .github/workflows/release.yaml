@@ -334,6 +334,59 @@ jobs:
   # packages/cli). It uses npm trusted publishing, so there is no npm token: each package's Trusted Publisher settings
   # on npmjs.com name this repository and this file (release.yaml). One failing does not stop the other.
   # Pre-releases (v1.0.0-rc.1) go to the `next` dist-tag and leave `latest` alone.
+  # Publishes the packages that apps are written against (`npx shopnex generate app` makes an app that depends on
+  # @shopnex/app). They are compiled for npm by scripts/build-npm-package.mjs when packed, and scripts/check-npm-packages.mjs
+  # installs the tarballs in an empty folder first, so a package that does not load is never published. Dependencies go
+  # first; a re-run skips what is already on npm. Like the CLIs, they use trusted publishing (each package's Trusted
+  # Publisher settings on npmjs.com name this repository and release.yaml) and a pre-release goes to the `next` dist-tag.
+  npm-libraries:
+    name: Publish the app packages to npm
+    needs: node-bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the packages install and load
+        run: node scripts/check-npm-packages.mjs
+
+      - name: Publish
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm --version
+          version="${TAG#v}"
+          dist_tag=latest
+          if [[ "$version" == *-* ]]; then dist_tag=next; fi
+          for dir in modules/log packages/marketplace-sdk packages/app-bridge packages/app; do
+            name="$(node -p "require('./$dir/package.json').name")"
+            current="$(node -p "require('./$dir/package.json').version")"
+            if [ "$current" != "$version" ]; then
+              echo "$dir is $current but the tag is $version: run pnpm bump before tagging" >&2
+              exit 1
+            fi
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+              continue
+            fi
+            out="$RUNNER_TEMP/npm/$(basename "$dir")"
+            mkdir -p "$out"
+            pnpm --dir "$dir" pack --pack-destination "$out"
+            npm publish "$out"/*.tgz --provenance --access public --tag "$dist_tag"
+          done
+
   npm:
     name: Publish ${{ matrix.package }} to npm
     needs: node-bundle

@@ -1,17 +1,38 @@
 {
   "name": "@shopnex/log",
+  "version": "0.17.0",
   "description": "Server logging with the shape of pino: levels, child loggers, JSON or readable output, safe errors",
-  "private": true,
+  "license": "MIT",
+  "homepage": "https://shopnex.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopnex-ai/shopnex.git",
+    "directory": "modules/log"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
+    "prepack": "node ../../scripts/build-npm-package.mjs .",
     "typecheck": "tsc",
     "test": "tsx --test \"tests/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "tsx": "^4.23.15"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }

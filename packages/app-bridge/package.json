@@ -2,6 +2,13 @@
   "name": "@shopnex/app-bridge",
   "version": "0.17.0",
   "description": "Talk to the ShopNex admin from an embedded app: session tokens, toasts, top-level redirects",
+  "license": "MIT",
+  "homepage": "https://shopnex.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopnex-ai/shopnex.git",
+    "directory": "packages/app-bridge"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -11,5 +18,12 @@
   },
   "scripts": {
     "typecheck": "tsc"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }
