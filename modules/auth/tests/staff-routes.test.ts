@@ -124,6 +124,22 @@ describe('the organization plugin cannot change staff', () => {
     assert.ok(row, 'still pending')
   })
 
+  test('the rest of the plugin that changes staff or shops is closed too, and what the invitee needs is open', async () => {
+    for (const path of [
+      '/organization/create',
+      '/organization/update',
+      '/organization/delete',
+      '/organization/leave',
+      '/organization/set-active',
+    ])
+      assert.equal((await post(path, adminCookie, { organizationId: shopId, name: 'x', slug: 'x' })).status, 403, path)
+    assert.equal((await post('/organization/accept-invitation', adminCookie, { invitationId: 'nope' })).status, 400)
+    const list = await auth.handler(
+      new Request(`${ORIGIN}/api/auth/organization/list`, { headers: { origin: ORIGIN, cookie: adminCookie } }),
+    )
+    assert.equal(list.status, 200)
+  })
+
   test('the staff API still applies its own rules and works', async () => {
     const admin = { userId: 'admin', role: 'admin' as const, superAdmin: false }
     await assert.rejects(staff.updateRole(shopId, admin, memberId, 'admin'), { code: 'FORBIDDEN' })
