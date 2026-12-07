@@ -62,6 +62,14 @@ async function requestedIntent(ctx: { request?: Request; headers?: Headers } | n
   return { kind, invitationId: typeof state?.invitationId === 'string' ? state.invitationId : undefined }
 }
 
+/** The organization plugin's routes that add, change or remove staff and their invitations */
+const STAFF_ROUTES = new Set([
+  '/organization/invite-member',
+  '/organization/cancel-invitation',
+  '/organization/update-member-role',
+  '/organization/remove-member',
+])
+
 export const auth = betterAuth({
   basePath: '/api/auth',
   secret: sessionSecret(),
@@ -86,6 +94,11 @@ export const auth = betterAuth({
     // Better Auth's hook type returns a promise, and a throw here has to reject it, so this stays async without an await
     // eslint-disable-next-line @typescript-eslint/require-await
     before: createAuthMiddleware(async (ctx) => {
+      // Staff are managed through the staff API (@shopnex/tenancy staff.ts), which holds the rules about who may change
+      // whom. The organization plugin's own routes for the same work know none of them, so over HTTP they are closed.
+      // Server code that calls auth.api directly has no request and is not affected.
+      if (ctx.request && STAFF_ROUTES.has(ctx.path))
+        throw new APIError('FORBIDDEN', { message: 'Staff are managed from Admin → Staff' })
       // Open sign-up: the per address cap (signup-limit.ts). Server calls have no request and are not counted.
       if (isOpenSignup && ctx.path === '/sign-up/email' && ctx.request && !checkSignupRate(ctx.request.headers).ok)
         throw new APIError('TOO_MANY_REQUESTS', { message: SIGNUP_LIMIT_MESSAGE })
