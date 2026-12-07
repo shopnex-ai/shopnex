@@ -83,7 +83,9 @@ export function seoTags(page: ThemePage, url: URL, shop: Shop | null, preview: b
   }
   if (page.template === 'index' && shop) {
     // Google's site name in search results
-    tags.push(jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', name: shop.name, url: `${publicOrigin(url)}/` }))
+    tags.push(
+      jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', name: shop.name, url: `${publicOrigin(url)}/` }),
+    )
   }
   return tags.filter((t): t is string => !!t)
 }
