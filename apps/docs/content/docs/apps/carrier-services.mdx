@@ -52,6 +52,71 @@ A dropshipping app marks its products when it creates them (`fulfilledBy` on `PO
 
 Requests are signed with the instance's key, the same way as [payments requests](/docs/apps/sdk): `verifyRatesRequest` checks the signature against the instance's published keys and returns the request and its shop.
 
+`request.customFields` holds the cart's [order custom fields](/docs/api/custom-fields) as the storefront set them, for an app that needs something the buyer gave in the cart.
+
+## Pickup points
+
+Some methods deliver to a point the buyer collects the parcel from (Mondial Relay, Chronopost Pickup, Colissimo relais, UPS Access Point…). A rate marked `pickupPoint: { required: true }` makes the buyer choose one at checkout, from the points your app lists.
+
+Register where ShopNex asks for them (on the app's origin, like the rates URL):
+
+```ts setup=app
+await shop.shipping.configure({
+  name: 'Boxtal',
+  ratesUrl: `${APP_URL}/shipping/rates`,
+  pickupPointsUrl: `${APP_URL}/shipping/pickup-points`,
+  ready: true,
+})
+```
+
+Mark the rates that need a point:
+
+```ts
+import type { Rate } from '@shopnex/app'
+
+const relay: Rate = {
+  code: 'mondial-relay',
+  name: 'Mondial Relay',
+  priceCents: 490,
+  description: '3-5 days',
+  pickupPoint: { required: true },
+}
+```
+
+When the buyer picks that rate, checkout lists the points near the address they typed, and they can search near another postal code or city. Each search is a signed request to `pickupPointsUrl`:
+
+```tsx setup=app
+app.post('/shipping/pickup-points', async (c) => {
+  const { request } = await shopnex.verifyPickupPointsRequest(c)
+  // request.rateCode: the code of your rate the buyer chose
+  // request.near: { countryCode, zip, city, address1 } (unknown fields are null)
+  return c.json({
+    points: [
+      {
+        id: '012345', // the carrier's id: what you need to ship there
+        name: 'Tabac du Port',
+        address1: '1 quai du Port',
+        zip: '13002',
+        city: 'Marseille',
+        countryCode: 'FR',
+        latitude: 43.2965, // optional
+        longitude: 5.3698, // optional
+        distanceMeters: 350, // optional, from where the buyer searched
+        openingHours: 'Mon-Sat 8:00-19:00', // optional, shown as is
+      },
+    ],
+  })
+})
+```
+
+- Nearest first; checkout shows up to 50. Points without an `id`, `name`, `address1`, `city` or two-letter `countryCode` are dropped, as are duplicate ids.
+- The same 5-second limit applies: a slow or failing answer shows no points, and the buyer can search again.
+- A rate marked `required` is only offered as such when the service has a `pickupPointsUrl`; without one the flag is ignored.
+
+The order can't be placed with that rate until a point is chosen (`PICKUP_POINT_REQUIRED`). The chosen point is stored on the order's shipping line (`shippingLines[0].pickupPoint` in the Admin API and order webhooks), shown on the order page, the confirmation page and in emails (`order.shipping_method.pickup_point`). It is also sent back to your rates URL in the request made when the order is placed (`request.pickupPoint`), so your app can check it before the order is created; the buyer chose it from your list, but treat it like any address the buyer gives.
+
 ## Storefront API
 
 `GET /storefront/carts/{cartId}/checkout-options` takes `countryCode` (and optionally `province`, `city`, `zip`, `address1`). With a country, `shippingRates` also lists the carriers' live rates. A live rate's `id` looks like `carrier:{service}:{code}` and goes into `shippingRateId` when completing the checkout, like any other rate id. Live rates have no price until there is an address, so a headless checkout asks again when the buyer fills it in.
+
+A rate with `pickupPoint: true` needs a point: list them with `GET /storefront/carts/{cartId}/pickup-points?shippingRateId=…&countryCode=FR&zip=13002` (or `city`, `address1`), and send the chosen one as `pickupPoint` when completing the checkout. The signed-in customer's orders show it as `pickupPoint`.

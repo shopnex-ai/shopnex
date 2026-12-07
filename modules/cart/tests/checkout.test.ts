@@ -33,16 +33,20 @@ const view = async (token: string) => cartService.get(SHOP, token, db)
 // ── a fake carrier app
 let server: Server
 let origin = ''
-let carrierRates: { code: string; name: string; priceCents: number }[] = []
+let carrierRates: { code: string; name: string; priceCents: number; pickupPoint?: { required: boolean } }[] = []
 let carrierDown = false
 let asked = 0
+// What the carrier was last asked (rates requests only)
+let lastRatesRequest: Record<string, unknown> | null = null
 
 before(async () => {
   await fx.prepareDatabase()
-  server = createServer((req, res) => {
+  server = createServer(async (req, res) => {
     asked++
-    req.resume()
+    let body = ''
+    for await (const chunk of req) body += chunk
     if (carrierDown) return res.writeHead(500).end('down')
+    if (req.url === '/rates') lastRatesRequest = JSON.parse(body) as Record<string, unknown>
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rates: carrierRates }))
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -53,6 +57,7 @@ beforeEach(async () => {
   carrierRates = []
   carrierDown = false
   asked = 0
+  lastRatesRequest = null
 })
 after(async () => {
   await fx.cleanup()
@@ -60,7 +65,7 @@ after(async () => {
   await db.update(shops).set({ taxesIncluded: false, taxShipping: false }).where(eq(shops.id, SHOP))
 })
 
-async function withCarrier(name = 'Carrier') {
+async function withCarrier(name = 'Carrier', opts: { pickupPoints?: boolean } = {}) {
   const [app] = await db
     .insert(apps)
     .values({
@@ -72,7 +77,17 @@ async function withCarrier(name = 'Carrier') {
     })
     .returning()
   fx.trackApp(app!.id)
-  return carrierService.configure(SHOP, app!.id, { name, ratesUrl: `${origin}/rates`, ready: true }, db)
+  return carrierService.configure(
+    SHOP,
+    app!.id,
+    {
+      name,
+      ratesUrl: `${origin}/rates`,
+      ready: true,
+      ...(opts.pickupPoints ? { pickupPointsUrl: `${origin}/points` } : {}),
+    },
+    db,
+  )
 }
 
 describe('what the buyer can choose', () => {
@@ -573,5 +588,99 @@ describe('placing the order with a carrier service', () => {
       db,
     )
     assert.equal((await db.select().from(orders).where(eq(orders.id, placed.orderId)))[0]?.shippingCents, 700)
+  })
+})
+
+describe('placing the order with a pickup point', () => {
+  const to = { ...ADDRESS, countryCode: 'FR' }
+  const relay = {
+    id: '012345',
+    name: 'Tabac du Port',
+    address1: '1 quai du Port',
+    zip: '13002',
+    city: 'Marseille',
+    countryCode: 'FR',
+  }
+  async function relayCart() {
+    const service = await withCarrier('Relay', { pickupPoints: true })
+    carrierRates = [
+      { code: 'relay', name: 'Relay', priceCents: 490, pickupPoint: { required: true } },
+      { code: 'home', name: 'Home', priceCents: 790 },
+    ]
+    const p = await fx.product({ priceCents: 2000 })
+    const c = await fx.cart([{ variantId: variantOf(p), quantity: 1 }])
+    return { service, c, relayId: `carrier:${service.id}:relay`, homeId: `carrier:${service.id}:home` }
+  }
+
+  test('the options say which rates need a pickup point', async () => {
+    const { c } = await relayCart()
+    const shown = await checkoutService.options(SHOP, 2000, db, {
+      cart: await view(c.token),
+      address: { countryCode: 'FR' },
+    })
+    assert.deepEqual(
+      shown.shippingRates.map((r) => [r.title, r.pickupPoint]),
+      [
+        ['Relay', true],
+        ['Home', false],
+      ],
+    )
+  })
+
+  test('a rate that needs a pickup point is refused without one: PICKUP_POINT_REQUIRED, and no order', async () => {
+    const { c, relayId } = await relayCart()
+    for (const pickupPoint of [undefined, null, { id: 'x' } as never])
+      await assert.rejects(
+        checkoutService.complete(
+          SHOP,
+          c.token,
+          { email: 'a@example.test', shippingAddress: to, shippingRateId: relayId, pickupPoint },
+          RETURN,
+          db,
+        ),
+        (e: unknown) => e instanceof CartError && e.code === 'PICKUP_POINT_REQUIRED',
+      )
+    assert.equal((await cartService.findByToken(SHOP, c.token, db))?.status, 'active')
+  })
+
+  test('the chosen point is stored on the shipping line and sent to the app with the order’s rates request', async () => {
+    const { c, relayId } = await relayCart()
+    const placed = await checkoutService.complete(
+      SHOP,
+      c.token,
+      {
+        email: 'a@example.test',
+        shippingAddress: to,
+        shippingRateId: relayId,
+        pickupPoint: { ...relay, name: '  Tabac du Port ' },
+      },
+      RETURN,
+      db,
+    )
+    const [line] = await db.select().from(orderShippingLines).where(eq(orderShippingLines.orderId, placed.orderId))
+    assert.deepEqual([line?.title, line?.priceCents], ['Relay', 490])
+    assert.deepEqual(line?.pickupPoint, {
+      ...relay,
+      address2: null,
+      latitude: null,
+      longitude: null,
+      distanceMeters: null,
+      openingHours: null,
+    })
+    assert.deepEqual(lastRatesRequest?.pickupPoint, line?.pickupPoint)
+    assert.deepEqual(lastRatesRequest?.customFields, {})
+  })
+
+  test('a point sent with a rate that needs none is not kept', async () => {
+    const { c, homeId } = await relayCart()
+    const placed = await checkoutService.complete(
+      SHOP,
+      c.token,
+      { email: 'a@example.test', shippingAddress: to, shippingRateId: homeId, pickupPoint: relay },
+      RETURN,
+      db,
+    )
+    const [line] = await db.select().from(orderShippingLines).where(eq(orderShippingLines.orderId, placed.orderId))
+    assert.deepEqual([line?.title, line?.pickupPoint], ['Home', null])
   })
 })

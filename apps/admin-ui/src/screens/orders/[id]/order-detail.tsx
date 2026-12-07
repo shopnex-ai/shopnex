@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { fulfillOrderInput } from '@shopnex/orders/contract'
 import { CANCEL_REASONS, type CancelReason } from '@shopnex/orders/schema'
-import { AddressLines } from '@/components/admin/address'
+import { AddressLines, PickupPointLines } from '@/components/admin/address'
 import { CustomFieldsCard } from '@/components/admin/custom-fields-card'
 import { FormError, TextField, setServerError, useZodForm } from '@/components/admin/form'
 import { OrderStatusBadges } from '@/components/admin/order-status'
@@ -281,6 +281,19 @@ export function OrderDetail({ id }: { id: string }) {
               )}
             </CardContent>
           </Card>
+          {shippingLine?.pickupPoint && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Pickup point</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <PickupPointLines point={shippingLine.pickupPoint} />
+                <p className="text-xs text-muted-foreground">
+                  {shippingLine.title} · ID {shippingLine.pickupPoint.id}
+                </p>
+              </CardContent>
+            </Card>
+          )}
           <CustomFieldsCard
             resource="order"
             values={o.customFields}

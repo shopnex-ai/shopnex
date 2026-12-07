@@ -103,6 +103,7 @@ const cases: Case[] = [
       'OUT_OF_STOCK',
       'INVALID_SHIPPING_RATE',
       'INVALID_PAYMENT_METHOD',
+      'PICKUP_POINT_REQUIRED',
       'GIFT_CARD_NOT_APPLICABLE',
       'NOT_A_CARRIER_APP',
       'INVALID_RATES_URL',

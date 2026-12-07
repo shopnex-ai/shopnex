@@ -341,6 +341,24 @@ export const OrderLine = z.object({
   totalPrice: Money,
 })
 
+/** Where a buyer can collect a parcel, as the carrier app lists it (Mondial Relay, Chronopost Pickup…) */
+export const PickupPoint = z.object({
+  /** The carrier's id for the point */
+  id: z.string().min(1).max(100),
+  name: z.string().min(1).max(200),
+  address1: z.string().min(1).max(200),
+  address2: z.string().max(200).nullable().optional(),
+  zip: z.string().max(20).nullable(),
+  city: z.string().min(1).max(100),
+  countryCode: z.string().regex(/^[A-Z]{2}$/),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  /** From where the buyer searched */
+  distanceMeters: z.number().int().nonnegative().nullable().optional(),
+  /** Free text, e.g. "Mon-Sat 9:00-19:00" */
+  openingHours: z.string().max(500).nullable().optional(),
+})
+
 export const OrderFulfillment = z.object({
   trackingCompany: z.string().nullable(),
   trackingNumber: z.string().nullable(),
@@ -368,6 +386,8 @@ export const CustomerOrder = z.object({
   lines: z.array(OrderLine),
   fulfillments: z.array(OrderFulfillment),
   shippingAddress: OrderAddress.nullable(),
+  /** Where the parcel is collected, when the shipping method needed a pickup point */
+  pickupPoint: PickupPoint.nullable(),
   customFields: CustomFields,
 })
 
@@ -380,6 +400,8 @@ export const ShippingRate = z.object({
   description: z.string().nullable().optional(),
   /** For this cart: 0 when its subtotal reached the free-shipping threshold */
   price: Money,
+  /** The buyer must choose a pickup point for this rate: list them with checkout.pickupPoints, send one with complete */
+  pickupPoint: z.boolean(),
 })
 
 // Manual payment methods (bank transfer, cash on delivery…): the order is placed unpaid and the shop
@@ -431,6 +453,7 @@ export type Shop = z.infer<typeof Shop>
 export type CustomFields = z.infer<typeof CustomFields>
 export type Customer = z.infer<typeof Customer>
 export type CustomerOrder = z.infer<typeof CustomerOrder>
+export type PickupPoint = z.infer<typeof PickupPoint>
 export type OrderAddress = z.infer<typeof OrderAddress>
 export type SelectedOption = z.infer<typeof SelectedOption>
 export type ProductOptionValue = z.infer<typeof ProductOptionValue>

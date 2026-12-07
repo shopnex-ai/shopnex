@@ -1,7 +1,7 @@
 import { publicFn } from '@/lib/server-fn'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
-import { CartError, cartService, checkoutService } from '@shopnex/cart'
+import { CartError, carrierService, cartService, checkoutService } from '@shopnex/cart'
 import { clientIp } from '@shopnex/auth'
 import { abandonedCartService } from '@shopnex/email'
 import { OrderError, orderService } from '@shopnex/orders'
@@ -119,6 +119,27 @@ export const quoteRates = publicFn({ method: 'POST' })
     return shippingRates
   })
 
+/** The pickup points the carrier app behind a rate offers near a place (for a rate that needs one) */
+export const findPickupPoints = publicFn({ method: 'POST' })
+  .validator((input: { token: string; rateId: string; near: RatesAddress }) => input)
+  .handler(async ({ data }) => {
+    const found = await cartService.findByToken(null, data.token, db)
+    if (!found || found.status === 'completed') return []
+    if (!/^[A-Z]{2}$/.test(data.near.countryCode)) return []
+    const text = (v: string | undefined, max: number) => v?.trim().slice(0, max) || null
+    return carrierService.pickupPoints(
+      found.shopId,
+      String(data.rateId).slice(0, 200),
+      {
+        countryCode: data.near.countryCode,
+        zip: text(data.near.zip, 20),
+        city: text(data.near.city, 100),
+        address1: text(data.near.address1, 200),
+      },
+      db,
+    )
+  })
+
 /**
  * Keeps the buyer's email on the cart while they fill in the form, so a checkout they walk away from can be
  * followed up. Does nothing unless the shop sends abandoned cart emails.
@@ -156,7 +177,11 @@ export const placeOrder = publicFn({ method: 'POST' })
     const found = await cartService.findByToken(null, data.token, db)
     const say = await sayFor(found?.shopId, data.language)
     const values = Object.fromEntries(checkoutFieldNames.map((field) => [field, String(data.values[field] ?? '')]))
-    const parsed = buyerIn(say).safeParse({ ...values, shippingRateId: values.shippingRateId || undefined })
+    const parsed = buyerIn(say).safeParse({
+      ...values,
+      shippingRateId: values.shippingRateId || undefined,
+      pickupPoint: values.pickupPoint || undefined,
+    })
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message
@@ -164,7 +189,7 @@ export const placeOrder = publicFn({ method: 'POST' })
     }
     if (!found) return { error: say('form.expired'), values }
     const cart = found
-    const { email, phone, shippingRateId, paymentMethodId, note, ...address } = parsed.data
+    const { email, phone, shippingRateId, pickupPoint, paymentMethodId, note, ...address } = parsed.data
     let paymentUrl: string | null
     try {
       ;({ paymentUrl } = await checkoutService.complete(
@@ -176,6 +201,7 @@ export const placeOrder = publicFn({ method: 'POST' })
           phone,
           shippingAddress: checkoutService.toMailingAddress({ ...address, phone }),
           shippingRateId,
+          pickupPoint: pickupPoint ? carrierService.cleanPickupPoint(parseJson(pickupPoint)) : null,
           paymentMethodId,
           note,
           giftCardCode: data.giftCardCode,
@@ -184,12 +210,22 @@ export const placeOrder = publicFn({ method: 'POST' })
         db,
       ))
     } catch (error) {
+      if (error instanceof CartError && error.code === 'PICKUP_POINT_REQUIRED')
+        return { error: say('pickup.choose'), values: { ...values, pickupPoint: '' } }
       if (error instanceof OrderError || error instanceof CartError) return { error: error.message, values }
       return { error: unexpected('place the order', error), values }
     }
     // Payments app: pay on the provider's page, which sends the buyer back to the confirmation
     return { redirectTo: paymentUrl ?? `/checkout/${data.token}` }
   })
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
 
 // This page's public URL (APP_URL, as the Storefront API's checkoutUrl)
 const confirmationUrl = (token: string) =>
