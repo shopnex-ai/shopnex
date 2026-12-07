@@ -4,6 +4,7 @@
 // Themes keep the visible parts: <title>, the meta description, og:title/og:description/og:image.
 import type { Product, Shop } from '@shopnex/storefront-sdk'
 import { moneyAmount } from '@shopnex/storefront-sdk/money'
+import { publicOrigin } from './shopnex'
 import type { ThemePage } from './theme'
 
 const attr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -17,18 +18,19 @@ const jsonLd = (data: object) =>
  * keep their cursor (each is its own page to Google). None for the 404 page.
  */
 export function canonicalUrl(page: ThemePage, url: URL): string | null {
+  const origin = publicOrigin(url)
   switch (page.template) {
     case '404':
     case 'account':
       return null
     case 'product':
-      return `${url.origin}/products/${encodeURIComponent(page.product.handle)}`
+      return `${origin}/products/${encodeURIComponent(page.product.handle)}`
     case 'collection': {
       const after = url.searchParams.get('after')
-      return `${url.origin}${url.pathname}${after ? `?after=${encodeURIComponent(after)}` : ''}`
+      return `${origin}${url.pathname}${after ? `?after=${encodeURIComponent(after)}` : ''}`
     }
     default:
-      return `${url.origin}${url.pathname}`
+      return `${origin}${url.pathname}`
   }
 }
 
@@ -76,12 +78,14 @@ export function seoTags(page: ThemePage, url: URL, shop: Shop | null, preview: b
     tags.push(
       `<meta property="og:price:amount" content="${moneyAmount(minVariantPrice)}">`,
       `<meta property="og:price:currency" content="${attr(minVariantPrice.currencyCode)}">`,
-      jsonLd(productData(page.product, canonical, url.origin)),
+      jsonLd(productData(page.product, canonical, publicOrigin(url))),
     )
   }
   if (page.template === 'index' && shop) {
     // Google's site name in search results
-    tags.push(jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', name: shop.name, url: `${url.origin}/` }))
+    tags.push(
+      jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', name: shop.name, url: `${publicOrigin(url)}/` }),
+    )
   }
   return tags.filter((t): t is string => !!t)
 }

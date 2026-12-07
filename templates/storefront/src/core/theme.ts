@@ -56,7 +56,7 @@ import { localizationObject } from './localization'
 import { messagesFor, scriptMessages, translateKey } from './locales'
 import type { Messages } from '@shopnex/storefront-sdk/i18n'
 import { accountText, type Say as AccountSay } from './account-text'
-import { browserBaseUrl, browserConfig, requestContext, shopnex } from './shopnex'
+import { browserBaseUrl, browserConfig, publicOrigin, requestContext, shopnex } from './shopnex'
 
 const dev = import.meta.env.DEV
 
@@ -463,7 +463,7 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
       account_login_url: shop?.customerAccounts === false ? '' : '/account/login',
       account_logout_url: shop?.customerAccounts === false ? '' : '/account/logout',
     },
-    request: { path: url.pathname, origin: url.origin, page_type: page.template, design_mode: loaded.preview },
+    request: { path: url.pathname, origin: publicOrigin(url), page_type: page.template, design_mode: loaded.preview },
     template: { name: page.template },
     theme: { id: theme.id, name: theme.definition.name, version: theme.definition.version ?? null },
     content_for_header: new SafeHtml(

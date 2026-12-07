@@ -2,7 +2,7 @@
 // when it last changed. One file: the sitemap protocol allows 50,000 addresses, far beyond a typical shop.
 import type { APIRoute } from 'astro'
 import { ORPCError, type PageInfo } from '@shopnex/storefront-sdk'
-import { shopnex } from '../core/shopnex'
+import { publicOrigin, shopnex } from '../core/shopnex'
 
 const MAX_URLS = 50_000
 
@@ -36,6 +36,7 @@ async function load(first: number) {
 
 export const GET: APIRoute = async ({ url }) => {
   const first = 100
+  const origin = publicOrigin(url)
   let lists
   try {
     lists = await load(first)
@@ -57,7 +58,7 @@ export const GET: APIRoute = async ({ url }) => {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...entries.map(
-      (e) => `<url><loc>${xml(url.origin + e.path)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`,
+      (e) => `<url><loc>${xml(origin + e.path)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`,
     ),
     '</urlset>',
   ].join('\n')
