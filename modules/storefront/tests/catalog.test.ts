@@ -402,7 +402,8 @@ describe('pages and menus', () => {
       .set({ publishedAt: new Date(Date.now() + 3_600_000) })
       .where(eq(fx.schemas.pages.id, later.id))
     const list = await run<Connection>(sf.pages!.list, page)
-    assert.deepEqual(list.nodes.map((p) => p.handle).sort(), ['about', 'long'])
+    const policies = ['refund-policy', 'privacy-policy', 'terms-of-service', 'shipping-policy', 'contact-information']
+    assert.deepEqual(list.nodes.map((p) => p.handle).sort(), ['about', 'long', ...policies].sort())
     const about = await run<Record<string, any>>(sf.pages!.getByHandle, { handle: 'about' })
     assert.deepEqual([about.title, about.body, about.bodySummary], ['About', '<p>Short <b>text</b></p>', 'Short text'])
     const cut = (await run<Record<string, string>>(sf.pages!.getByHandle, { handle: 'long' })).bodySummary!
@@ -465,6 +466,78 @@ describe('pages and menus', () => {
       ['/collections/summer', 'summer', `/products/${p.slug}`],
     )
     await assert.rejects(run(sf.menu!.get, { handle: 'nope' }), refused('NOT_FOUND'))
+  })
+
+  test('store policies: written from the shop, replaced by a page at the same handle, linked from the footer, off when switched off', async () => {
+    await db.update(fx.shops).set({ returnWindowDays: 30, hiddenPolicies: [] }).where(eq(fx.shops.id, SHOP))
+    try {
+      const refund = await run<Record<string, any>>(sf.pages!.getByHandle, { handle: 'refund-policy' })
+      assert.equal(refund.title, 'Refund policy')
+      assert.match(refund.body, /within 30 days/)
+      assert.match(refund.bodySummary, /^If you are not happy/)
+      await assert.rejects(run(sf.pages!.getByHandle, { handle: 'about-us' }), refused('NOT_FOUND'))
+
+      // Listed after the shop's own pages, across pages of the list (and so in the sitemap)
+      await fx.pageService.create(SHOP, { title: 'About', handle: 'about', bodyHtml: '<p>x</p>' }, db)
+      const first = await run<Connection>(sf.pages!.list, { first: 3 })
+      assert.deepEqual(
+        first.nodes.map((p) => p.handle),
+        ['about', 'refund-policy', 'privacy-policy'],
+      )
+      assert.equal(first.pageInfo.hasNextPage, true)
+      const rest = await run<Connection>(sf.pages!.list, { first: 10, after: first.pageInfo.endCursor })
+      assert.deepEqual(
+        rest.nodes.map((p) => p.handle),
+        ['terms-of-service', 'shipping-policy', 'contact-information'],
+      )
+      assert.equal(rest.pageInfo.hasNextPage, false)
+
+      // The footer gets the five links without the shop doing anything; a link it already has is not doubled
+      await fx.menuService.seedDefault(db, SHOP)
+      const footer = () =>
+        run<{ items: Array<{ url: string }> }>(sf.menu!.get, { handle: 'footer' }).then((m) =>
+          m.items.map((i) => i.url),
+        )
+      assert.deepEqual(await footer(), [
+        '/search',
+        '/pages/refund-policy',
+        '/pages/privacy-policy',
+        '/pages/terms-of-service',
+        '/pages/shipping-policy',
+        '/pages/contact-information',
+      ])
+      assert.deepEqual(
+        (await run<{ items: unknown[] }>(sf.menu!.get, { handle: 'main-menu' })).items.length,
+        2,
+        'only the footer',
+      )
+
+      // A page of the shop's own at a policy's handle is the one served and linked, hidden or not
+      await fx.pageService.create(SHOP, { title: 'Returns', handle: 'refund-policy', bodyHtml: '<p>Ours</p>' }, db)
+      assert.equal(
+        (await run<Record<string, any>>(sf.pages!.getByHandle, { handle: 'refund-policy' })).body,
+        '<p>Ours</p>',
+      )
+      assert.ok(!(await footer()).includes('/pages/refund-policy'))
+      await fx.pageService.update(
+        SHOP,
+        (await fx.pageService.list(SHOP, db)).find((p) => p.handle === 'refund-policy')!.id,
+        { published: false },
+        db,
+      )
+      await assert.rejects(run(sf.pages!.getByHandle, { handle: 'refund-policy' }), refused('NOT_FOUND'))
+
+      // Switched off
+      await db
+        .update(fx.shops)
+        .set({ hiddenPolicies: ['privacy-policy'] })
+        .where(eq(fx.shops.id, SHOP))
+      await assert.rejects(run(sf.pages!.getByHandle, { handle: 'privacy-policy' }), refused('NOT_FOUND'))
+      assert.ok(!(await footer()).includes('/pages/privacy-policy'))
+      assert.ok((await footer()).includes('/pages/terms-of-service'))
+    } finally {
+      await db.update(fx.shops).set({ returnWindowDays: null, hiddenPolicies: [] }).where(eq(fx.shops.id, SHOP))
+    }
   })
 })
 

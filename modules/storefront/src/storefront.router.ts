@@ -4,12 +4,13 @@ import { clientIp } from '@shopnex/auth'
 import { cartService, checkoutService } from '@shopnex/cart'
 import { publicationService } from '@shopnex/channels'
 import { collectionService, productService } from '@shopnex/catalog'
-import { menuService, pageService } from '@shopnex/content'
+import { menuService, pageService, policyService, type PolicyShop } from '@shopnex/content'
 import { accountService } from '@shopnex/customers'
 import { db } from '@shopnex/db'
 import { languageService } from '@shopnex/languages'
 import { sendLoginCode } from '@shopnex/email'
 import { orderService } from '@shopnex/orders'
+import { paymentMethodService } from '@shopnex/payments'
 import { CUSTOMER_TOKEN_HEADER } from '@shopnex/storefront-sdk/constants'
 import { themeService, verifyPreviewToken } from '@shopnex/theme'
 import {
@@ -42,6 +43,20 @@ import {
 // The language a request shops in: the published one it asks for, else the shop's own
 const languageOf = (context: { shop: { language: string }; language: string | null }) =>
   context.language ?? context.shop.language
+
+// The store policies the shop has not replaced with a page of its own (hidden or not), as storefront pages
+async function policyPages(shop: PolicyShop) {
+  const [used, methods] = await Promise.all([
+    pageService.usedHandles(shop.id, policyService.POLICY_HANDLES, db),
+    paymentMethodService.list(shop.id, { activeOnly: true }, db),
+  ])
+  const paymentGateways = methods.flatMap((m) => (m.provider === 'app' && m.gateway ? [m.gateway] : []))
+  return policyService.unreplaced(used).flatMap((p) => {
+    const page = policyService.generate(shop, p.handle, { paymentGateways })
+    if (!page) return []
+    return [toPage({ ...page, seoTitle: null, seoDescription: null, shopId: shop.id, publishedAt: page.createdAt })]
+  })
+}
 
 export const storefrontRouter = storefront.router({
   shop: {
@@ -164,27 +179,43 @@ export const storefrontRouter = storefront.router({
   },
   pages: {
     list: storefront.pages.list.handler(async ({ input, context }) => {
-      const page = await paginate(input, (limit, offset) =>
-        pageService.listPublished(context.shop.id, { limit, offset }, db),
-      )
-      return { ...page, nodes: await translatePages(context, page.nodes.map(toPage)) }
+      // The shop's own pages, then the store policies it has no page for
+      const [policies, real] = await Promise.all([
+        policyPages(context.shop),
+        pageService.countPublished(context.shop.id, db),
+      ])
+      const page = await paginate(input, async (limit, offset) => {
+        const own =
+          offset < real ? (await pageService.listPublished(context.shop.id, { limit, offset }, db)).map(toPage) : []
+        const skip = Math.max(0, offset - real)
+        return [...own, ...policies.slice(skip, skip + limit - own.length)]
+      })
+      return { ...page, nodes: await translatePages(context, page.nodes) }
     }),
     getByHandle: storefront.pages.getByHandle.handler(async ({ input, context }) => {
       const page = await pageService.getPublishedByHandle(context.shop.id, input.handle, db)
-      if (!page) throw new ORPCError('NOT_FOUND')
-      return translatePage(context, toPage(page))
+      if (page) return translatePage(context, toPage(page))
+      // No page of the shop's own at this handle: a store policy, written from the shop's settings
+      const policy = (await policyPages(context.shop)).find((p) => p.handle === input.handle)
+      if (!policy) throw new ORPCError('NOT_FOUND')
+      return policy
     }),
   },
   menu: {
     get: storefront.menu.get.handler(async ({ input, context }) => {
       const menu = await menuService.getByHandle(context.shop.id, input.handle, db)
       if (!menu) throw new ORPCError('NOT_FOUND')
-      return {
-        id: menu.id,
-        handle: menu.handle,
-        title: menu.title,
-        items: toMenuItems(await menuService.resolve(context.shop.id, menu.items, db)),
+      const items = await menuService.resolve(context.shop.id, menu.items, db)
+      // The footer always links the store policies the shop has, unless the menu already does
+      if (menu.handle === 'footer') {
+        const used = await pageService.usedHandles(context.shop.id, policyService.POLICY_HANDLES, db)
+        for (const { handle, title } of policyService.unreplaced(used)) {
+          const url = `/pages/${handle}`
+          if (context.shop.hiddenPolicies.includes(handle) || items.some((i) => i.url === url)) continue
+          items.push({ id: `policy-${handle}`, title, type: 'page', resourceId: null, url, handle, items: [] })
+        }
       }
+      return { id: menu.id, handle: menu.handle, title: menu.title, items: toMenuItems(items) }
     }),
   },
   theme: {

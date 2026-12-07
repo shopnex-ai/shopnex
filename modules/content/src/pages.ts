@@ -37,6 +37,15 @@ async function getByHandle(shopId: string, handle: string, conn: Conn) {
   return row ?? null
 }
 
+/** Which of these handles a page of the shop already uses, hidden or not: that page, not a generated policy, is the one at it */
+export async function usedHandles(shopId: string, handles: string[], conn: Conn) {
+  const rows = await conn
+    .select({ handle: pages.handle })
+    .from(pages)
+    .where(and(eq(pages.shopId, shopId), inArray(pages.handle, handles)))
+  return new Set(rows.map((r) => r.handle))
+}
+
 const visible = (shopId: string) =>
   and(eq(pages.shopId, shopId), isNotNull(pages.publishedAt), lte(pages.publishedAt, new Date()))
 
@@ -47,6 +56,10 @@ export async function getPublishedByHandle(shopId: string, handle: string, conn:
     .from(pages)
     .where(and(visible(shopId), eq(pages.handle, handle)))
   return row ?? null
+}
+
+export async function countPublished(shopId: string, conn: Conn) {
+  return conn.$count(pages, visible(shopId))
 }
 
 export async function listPublished(shopId: string, opts: { limit: number; offset: number }, conn: Conn) {

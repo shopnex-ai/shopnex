@@ -19,4 +19,18 @@ pnpm --dir templates/storefront build   # theme assets, then the server
 - The cart runs in the browser against the Storefront API; checkout is ShopNex's hosted page.
 - `/shopnex/theme.json` lists theme definitions so the admin can offer them and edit their settings.
 
+## Store policies
+
+Every shop publishes five policies without setting anything up, written from its own settings and linked from the `footer` menu:
+
+| Page                         | Written from                                               |
+| ---------------------------- | ---------------------------------------------------------- |
+| `/pages/refund-policy`       | support email, return window                               |
+| `/pages/privacy-policy`      | customer accounts, cookie banner, the payments apps in use |
+| `/pages/terms-of-service`    | legal name, tax number, support email                      |
+| `/pages/shipping-policy`     | ship-to countries, support email                           |
+| `/pages/contact-information` | legal name, business address, tax number, support email    |
+
+They are not stored: each request builds them from the settings, so they follow every change. Settings → Policies sets the support email and the return window, and switches a policy off. A page the shop creates at one of these handles replaces the written text and is not linked automatically, which is how a policy is made custom. Through the Storefront API they are ordinary pages: `pages.getByHandle` finds them and `pages.list` ends with them, after the shop's own pages. The texts are English and a starting point, not legal advice.
+
 Requires Node ≥ 22.22.

@@ -47,6 +47,7 @@ const LEFT_ALONE: Record<string, string> = {
   'email_suppressions.email': 'the unsubscribe list stays after an erasure: it is how a "no" is honoured',
   'shop_invitations.email': 'an invitation to join the staff, not a customer',
   'shops.business_address': "the business's own address, printed on its invoices",
+  'shops.support_email': "the shop's own contact address, printed in its store policies",
   'user.email_verified': 'a flag, personal data only together with the email next to it',
 }
 

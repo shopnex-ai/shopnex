@@ -1787,6 +1787,9 @@ importers:
       '@shopnex/orders':
         specifier: workspace:*
         version: link:../orders
+      '@shopnex/payments':
+        specifier: workspace:*
+        version: link:../payments
       '@shopnex/rpc':
         specifier: workspace:*
         version: link:../rpc
@@ -1809,9 +1812,6 @@ importers:
       '@shopnex/core':
         specifier: workspace:*
         version: link:../core
-      '@shopnex/payments':
-        specifier: workspace:*
-        version: link:../payments
       '@shopnex/pricing':
         specifier: workspace:*
         version: link:../pricing
