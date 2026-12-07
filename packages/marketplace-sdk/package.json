@@ -2,6 +2,13 @@
   "name": "@shopnex/marketplace-sdk",
   "version": "0.17.0",
   "description": "ShopNex App Marketplace API contract + typed clients, and the keys, tokens and signatures apps and instances exchange",
+  "license": "MIT",
+  "homepage": "https://shopnex.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopnex-ai/shopnex.git",
+    "directory": "packages/marketplace-sdk"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -14,6 +21,7 @@
     "./ai": "./src/ai.ts"
   },
   "scripts": {
+    "prepack": "node ../../scripts/build-npm-package.mjs .",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc"
   },
@@ -26,5 +34,46 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "tsx": "^4.23.15"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "default": "./dist/contract.js"
+      },
+      "./session-token": {
+        "types": "./dist/session-token.d.ts",
+        "default": "./dist/session-token.js"
+      },
+      "./payments": {
+        "types": "./dist/payments.d.ts",
+        "default": "./dist/payments.js"
+      },
+      "./shipping": {
+        "types": "./dist/shipping.d.ts",
+        "default": "./dist/shipping.js"
+      },
+      "./lifecycle": {
+        "types": "./dist/lifecycle.d.ts",
+        "default": "./dist/lifecycle.js"
+      },
+      "./keys": {
+        "types": "./dist/keys.d.ts",
+        "default": "./dist/keys.js"
+      },
+      "./ai": {
+        "types": "./dist/ai.d.ts",
+        "default": "./dist/ai.js"
+      }
+    }
   }
 }
