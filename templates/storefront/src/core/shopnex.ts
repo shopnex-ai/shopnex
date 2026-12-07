@@ -23,6 +23,23 @@ export const requestContext = new AsyncLocalStorage<{
   language?: string
 }>()
 
+/**
+ * The origin buyers see (their host and protocol, from the middleware). `url.origin` is the node server's own
+ * address behind a proxy (http://localhost:4321), which must never reach a canonical URL, sitemap or robots.txt.
+ */
+export const publicOrigin = (url: URL) => requestContext.getStore()?.origin ?? url.origin
+
+/** Multi-tenant: the admin's own host (APP_URL) has no shop, so it has no catalog to list in a sitemap */
+export function isAdminHost() {
+  const host = requestContext.getStore()?.host
+  if (!multiTenant || !host || !process.env.APP_URL) return false
+  try {
+    return new URL(process.env.APP_URL).host.toLowerCase() === host
+  } catch {
+    return false
+  }
+}
+
 // The visitor's language (their cookie, see core/localization) goes along too: ShopNex answers products, collections and
 // pages in it where they are translated, so no page or theme has to ask for translations itself
 const hostAwareFetch: typeof fetch = (input, init) => {

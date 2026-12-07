@@ -4,7 +4,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import { APIError } from 'better-auth/api'
 import { db } from '@shopnex/db'
-import { createShop, isOpenSignup, NEW_SHOP_NAME } from '@shopnex/tenancy'
+import { createShop, getOpenInvitation, isOpenSignup, NEW_SHOP_NAME } from '@shopnex/tenancy'
+import type { SignInIntent } from './intent'
 import { SIGNUP_LIMIT_MESSAGE, takeGlobalSignup } from './signup-limit'
 import { shopInvitations } from '@shopnex/tenancy/schema'
 
@@ -24,6 +25,25 @@ export async function assertSignUpAllowed(email: string) {
   }
   if (!(await hasPendingInvitation(email)))
     throw new APIError('FORBIDDEN', { message: 'Sign-up is by invitation only. Ask a shop owner to invite you.' })
+}
+
+export const NO_ACCOUNT_MESSAGE = 'No account for this address yet. Sign up first, or ask a shop owner to invite you.'
+export const INVITATION_OTHER_ADDRESS_MESSAGE =
+  'This invitation is for a different email address. Use the Google account it was sent to.'
+
+/**
+ * A provider sign-in is about to create an account: does that fit what the person was doing? Login never creates one
+ * (it points at sign-up), and an invitation page only creates the account the invitation is for, so picking the wrong
+ * Google account can't leave a stray account (or, with open sign-up, a stray shop) behind. Then assertSignUpAllowed.
+ */
+export async function assertSignUpMatchesIntent(email: string, intent: { kind?: SignInIntent; invitationId?: string }) {
+  if (trusted.getStore()) return
+  if (intent.kind === 'login') throw new APIError('FORBIDDEN', { message: NO_ACCOUNT_MESSAGE })
+  if (intent.kind === 'invite') {
+    const invitation = intent.invitationId ? await getOpenInvitation(intent.invitationId) : null
+    if (invitation && invitation.email.toLowerCase() !== email.toLowerCase())
+      throw new APIError('FORBIDDEN', { message: INVITATION_OTHER_ADDRESS_MESSAGE })
+  }
 }
 
 async function hasPendingInvitation(email: string) {

@@ -186,6 +186,38 @@ export async function merge(
   return Object.fromEntries(next)
 }
 
+/**
+ * `merge` for a buyer on the storefront: only fields shown on the storefront can be set, so a visitor can't write to
+ * the merchant's internal ones. Anything else is refused like a key without a definition.
+ */
+export async function mergeFromStorefront(
+  shopId: string,
+  resource: CustomFieldResource,
+  updates: CustomFieldUpdates,
+  current: CustomFieldValues = {},
+  conn: Conn,
+): Promise<CustomFieldValues> {
+  const keys = Object.keys(updates)
+  if (!keys.length) return current
+  const open = new Set((await list(shopId, resource, conn)).filter((d) => d.storefront).map((d) => d.key))
+  for (const key of keys) {
+    if (!open.has(key)) throw new CustomFieldError('INVALID_VALUE', `There is no ${resource} custom field "${key}"`)
+  }
+  return merge(shopId, resource, updates, current, conn)
+}
+
+/** `values` without the keys that have no definition any more (a field deleted since they were saved) */
+export async function dropUndefined(
+  shopId: string,
+  resource: CustomFieldResource,
+  values: CustomFieldValues,
+  conn: Conn,
+): Promise<CustomFieldValues> {
+  if (!Object.keys(values).length) return values
+  const keys = new Set((await list(shopId, resource, conn)).map((d) => d.key))
+  return Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key)))
+}
+
 /** The fields themes and the Storefront API may show for `resource`: storefront-visible definitions, non-empty values */
 export async function storefrontView(
   shopId: string,

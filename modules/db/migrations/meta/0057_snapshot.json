@@ -1,5 +1,5 @@
 {
-  "id": "933fea00-adde-458b-9bf3-f53dd78b2d80",
+  "id": "e028f33b-3909-4673-897d-26b5b6b7f8d8",
   "prevId": "0773a6a4-c6ea-4f1a-856c-767379421862",
   "version": "7",
   "dialect": "postgresql",
@@ -1763,6 +1763,12 @@
         },
         "discount_code": {
           "name": "discount_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3800,25 +3806,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "support_email": {
-          "name": "support_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "return_window_days": {
-          "name": "return_window_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hidden_policies": {
-          "name": "hidden_policies",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "cookie_banner": {
           "name": "cookie_banner",

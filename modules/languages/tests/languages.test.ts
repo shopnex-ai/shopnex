@@ -11,8 +11,9 @@ const { db, prepareDatabase, requireEmbeddedDatabase } = await import('@shopnex/
 // These tests delete rows: never against a real database
 requireEmbeddedDatabase()
 const { LanguageError, languageService: languages, MAX_LANGUAGES } = await import('../src')
-const { canonicalLanguage, sourceDigest } = await import('../src/languages.contract')
-const { optionNameField, optionValueField, shopLanguages, translations } = await import('../src/languages.schema')
+const { canonicalLanguage, checkoutTextInput, sourceDigest } = await import('../src/languages.contract')
+const { checkoutTexts, optionNameField, optionValueField, shopLanguages, translations } =
+  await import('../src/languages.schema')
 const { eq } = await import('drizzle-orm')
 
 const SHOP = 'default'
@@ -26,6 +27,7 @@ before(async () => {
 beforeEach(async () => {
   for (const shop of [SHOP, OTHER]) {
     await db.delete(translations).where(eq(translations.shopId, shop))
+    await db.delete(checkoutTexts).where(eq(checkoutTexts.shopId, shop))
     await db.delete(shopLanguages).where(eq(shopLanguages.shopId, shop))
   }
 })
@@ -56,6 +58,16 @@ describe('published languages', () => {
     await languages.publish(SHOP, 'fr', db)
     await languages.publish(SHOP, 'fr', db)
     assert.deepEqual(await languages.publish(SHOP, 'en', db), { default: 'en', languages: ['fr'] })
+  })
+
+  test('a language published before it became the shop’s own is not listed twice', async () => {
+    await languages.publish(SHOP, 'fr', db)
+    await db.update(shops).set({ language: 'fr' }).where(eq(shops.id, SHOP))
+    try {
+      assert.deepEqual(await languages.list(SHOP, db), { default: 'fr', languages: [] })
+    } finally {
+      await db.update(shops).set({ language: 'en' }).where(eq(shops.id, SHOP))
+    }
   })
 
   test('there is a limit, and unpublishing makes room', async () => {
@@ -217,5 +229,52 @@ describe('language tags', () => {
     assert.equal(sourceDigest('Red shirt'), sourceDigest('Red shirt'))
     assert.notEqual(sourceDigest('Red shirt'), sourceDigest('Red shirt '))
     assert.notEqual(sourceDigest(''), sourceDigest(' '))
+  })
+})
+
+describe('the shop’s own wording of the checkout', () => {
+  const word = (language: string, key: string, value: string, shop = SHOP) =>
+    languages.setCheckoutText(shop, { language, key, value }, db)
+
+  test('takes the keys of the checkout’s locale file, with a dot or without', () => {
+    const key = (value: string) => checkoutTextInput.safeParse({ language: 'fr', key: value, value: 'x' }).success
+    assert.ok(key('total'))
+    assert.ok(key('form.placeOrder'))
+    assert.ok(!key(''))
+    assert.ok(!key('form..placeOrder'))
+    assert.ok(!key('form placeOrder'))
+    assert.ok(!key('1total'))
+  })
+
+  test('is kept per language, for the shop’s own language and for published ones', async () => {
+    await languages.publish(SHOP, 'fr', db)
+    await word('en', 'form.placeOrder', 'Complete purchase')
+    await word('fr', 'form.placeOrder', 'Finaliser l’achat')
+    assert.deepEqual(await languages.checkoutTextsOf(SHOP, 'en', db), [
+      { key: 'form.placeOrder', value: 'Complete purchase' },
+    ])
+    assert.deepEqual(await languages.checkoutTextsOf(SHOP, 'fr', db), [
+      { key: 'form.placeOrder', value: 'Finaliser l’achat' },
+    ])
+  })
+
+  test('changing a text replaces it; an empty one brings back the checkout’s own', async () => {
+    await word('en', 'form.placeOrder', 'Buy')
+    await word('en', 'form.placeOrder', '  Buy now  ')
+    assert.deepEqual(await languages.checkoutTextsOf(SHOP, 'en', db), [{ key: 'form.placeOrder', value: 'Buy now' }])
+    assert.equal(await word('en', 'form.placeOrder', '   '), null)
+    assert.deepEqual(await languages.checkoutTextsOf(SHOP, 'en', db), [])
+  })
+
+  test('refuses a language the shop does not publish', async () => {
+    await rejectsWith('LANGUAGE_NOT_PUBLISHED', word('fr', 'form.placeOrder', 'x'))
+  })
+
+  test('stays with the language when it is unpublished, and with its shop', async () => {
+    await languages.publish(SHOP, 'fr', db)
+    await word('fr', 'total', 'Montant')
+    await languages.unpublish(SHOP, 'fr', db)
+    assert.equal((await languages.checkoutTextsOf(SHOP, 'fr', db)).length, 1)
+    assert.deepEqual(await languages.checkoutTextsOf(OTHER, 'fr', db), [])
   })
 })

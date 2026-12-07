@@ -9,10 +9,20 @@ import { PaymentError, paymentService } from '@shopnex/payments'
 import { db, type Conn } from '@shopnex/db'
 import { giftCardService } from '@shopnex/gift-cards'
 import { discountService } from '@shopnex/pricing'
+import { languageService } from '@shopnex/languages'
 import { getShopById } from '@shopnex/tenancy'
-import { countryOptions } from '@/lib/countries'
+import { countryOptionsIn } from '@/lib/countries'
 import { checkoutBranding } from './branding'
-import { buyer, checkoutFieldNames } from './buyer-schema'
+import { buyerIn, checkoutFieldNames } from './buyer-schema'
+import { checkoutLanguage, checkoutText } from './i18n'
+
+// The checkout's text in a language with the shop's own wording over it (an unknown shop has none)
+const textsFor = async (shopId: string, language: string) =>
+  Object.fromEntries((await languageService.checkoutTextsOf(shopId, language, db)).map((row) => [row.key, row.value]))
+const sayFor = async (shopId: string | undefined, language: string | undefined) => {
+  const code = String(language ?? 'en').slice(0, 35)
+  return checkoutText(code, shopId ? await textsFor(shopId, code) : {})
+}
 import { createLogger } from '@shopnex/log'
 
 const log = createLogger('checkout')
@@ -27,6 +37,15 @@ export const getCheckout = publicFn({ method: 'GET' })
     const shop = await getShopById(found.shopId)
     if (!shop) return null
     const branding = await checkoutBranding(found.shopId, shop.storefrontUrl)
+    const accept = getRequest().headers.get('accept-language') ?? ''
+    const published = await languageService.list(found.shopId, db)
+    const language = checkoutLanguage({
+      asked: found.language,
+      acceptLanguage: accept,
+      shopLanguage: published.default,
+      published: published.languages,
+    })
+    const texts = await textsFor(found.shopId, language)
     if (found.status === 'completed' && found.orderId) {
       const [order, payment] = await Promise.all([
         orderService.getById(found.shopId, found.orderId, db),
@@ -35,6 +54,8 @@ export const getCheckout = publicFn({ method: 'GET' })
       return order
         ? {
             kind: 'confirmation' as const,
+            language,
+            texts,
             token,
             shopName: shop.name,
             storefrontUrl: shop.storefrontUrl,
@@ -51,14 +72,16 @@ export const getCheckout = publicFn({ method: 'GET' })
       checkoutService.taxContext(found.shopId, db),
       abandonedCartService.offered(found.shopId, db),
     ])
-    const lang = getRequest().headers.get('accept-language') ?? ''
+    const countryOptions = countryOptionsIn(language)
     // A shop that lists the countries it sells to offers only those (an empty list = every country)
     const listed = countryOptions.filter((c) => shop.shipToCountries.includes(c.value))
     const countries = listed.length ? listed : countryOptions
-    const browserCountry = /^[a-z]{2,3}-([A-Z]{2})\b/.exec(lang)?.[1] ?? 'US'
+    const browserCountry = /^[a-z]{2,3}-([A-Z]{2})\b/.exec(accept)?.[1] ?? 'US'
     const defaultCountry = countries.some((c) => c.value === browserCountry) ? browserCountry : countries[0]!.value
     return {
       kind: 'checkout' as const,
+      language,
+      texts,
       shopName: shop.name,
       storefrontUrl: shop.storefrontUrl,
       branding,
@@ -127,17 +150,20 @@ export type PlaceOrderState = {
 }
 
 export const placeOrder = publicFn({ method: 'POST' })
-  .validator((input: { token: string; values: CheckoutFields; giftCardCode?: string }) => input)
+  .validator((input: { token: string; values: CheckoutFields; giftCardCode?: string; language?: string }) => input)
   .handler(async ({ data }): Promise<PlaceOrderState> => {
+    // The words of this answer are in the page's language (only the choice of text: nothing else follows from it)
+    const found = await cartService.findByToken(null, data.token, db)
+    const say = await sayFor(found?.shopId, data.language)
     const values = Object.fromEntries(checkoutFieldNames.map((field) => [field, String(data.values[field] ?? '')]))
-    const parsed = buyer.safeParse({ ...values, shippingRateId: values.shippingRateId || undefined })
+    const parsed = buyerIn(say).safeParse({ ...values, shippingRateId: values.shippingRateId || undefined })
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message
-      return { error: 'Check the highlighted fields.', fieldErrors, values }
+      return { error: say('form.checkFields'), fieldErrors, values }
     }
-    const cart = await cartService.findByToken(null, data.token, db)
-    if (!cart) return { error: 'This cart has expired.', values }
+    if (!found) return { error: say('form.expired'), values }
+    const cart = found
     const { email, phone, shippingRateId, paymentMethodId, note, ...address } = parsed.data
     let paymentUrl: string | null
     try {
@@ -200,12 +226,13 @@ export type CodeState = { error?: string; giftCard?: { code: string; balanceCent
  * nothing here; placing the order does).
  */
 export const applyCode = publicFn({ method: 'POST' })
-  .validator((input: { token: string; code: string }) => input)
+  .validator((input: { token: string; code: string; language?: string }) => input)
   .handler(async ({ data }): Promise<CodeState> => {
-    const code = data.code.trim()
-    if (!code) return { error: 'Enter a discount or gift card code' }
     const cart = await cartService.findByToken(null, data.token, db)
-    if (!cart) return { error: 'This cart has expired.' }
+    const say = await sayFor(cart?.shopId, data.language)
+    const code = data.code.trim()
+    if (!code) return { error: say('code.empty') }
+    if (!cart) return { error: say('form.expired') }
     try {
       const discount = await discountService.findByCode(cart.shopId, code, db)
       if (discount) {

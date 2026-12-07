@@ -2,6 +2,13 @@
   "name": "@shopnex/app",
   "version": "0.17.0",
   "description": "Build ShopNex apps with no database and no OAuth code: authenticate, Admin API, per-shop data, signed requests, and admin-styled UI components",
+  "license": "MIT",
+  "homepage": "https://shopnex.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopnex-ai/shopnex.git",
+    "directory": "packages/app"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -9,6 +16,7 @@
     "./store": "./src/store.ts"
   },
   "scripts": {
+    "prepack": "node ../../scripts/build-npm-package.mjs .",
     "typecheck": "tsc",
     "generate": "tsx --env-file-if-exists=../../.env scripts/generate-admin-api.ts",
     "test": "tsx --test \"tests/**/*.test.ts\""
@@ -33,5 +41,26 @@
     "drizzle-kit": "^0.31.11",
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.15"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./ui": {
+        "types": "./dist/ui.d.ts",
+        "default": "./dist/ui.js"
+      },
+      "./store": {
+        "types": "./dist/store.d.ts",
+        "default": "./dist/store.js"
+      }
+    }
   }
 }

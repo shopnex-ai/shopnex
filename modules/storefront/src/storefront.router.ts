@@ -40,6 +40,10 @@ import {
   translateProduct,
 } from './storefront.translations'
 
+// The language a request shops in: the published one it asks for, else the shop's own
+const languageOf = (context: { shop: { language: string }; language: string | null }) =>
+  context.language ?? context.shop.language
+
 // The store policies the shop has not replaced with a page of its own (hidden or not), as storefront pages
 async function policyPages(shop: PolicyShop) {
   const [used, methods] = await Promise.all([
@@ -262,38 +266,50 @@ export const storefrontRouter = storefront.router({
           context.channelId,
           db,
           input.lines?.map((l) => ({ variantId: l.merchandiseId, quantity: l.quantity })),
+          languageOf(context),
         ),
       ),
     ),
-    get: storefront.cart.get.handler(async ({ input, context }) =>
-      toCart(await cartService.get(context.shop.id, input.id, db)),
-    ),
-    linesAdd: storefront.cart.linesAdd.handler(async ({ input, context }) =>
-      toCart(
+    get: storefront.cart.get.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.id, languageOf(context), db)
+      return toCart(await cartService.get(context.shop.id, input.id, db))
+    }),
+    linesAdd: storefront.cart.linesAdd.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
         await cartService.addLines(
           context.shop.id,
           input.cartId,
           input.lines.map((l) => ({ variantId: l.merchandiseId, quantity: l.quantity })),
           db,
         ),
-      ),
-    ),
-    linesUpdate: storefront.cart.linesUpdate.handler(async ({ input, context }) =>
-      toCart(
+      )
+    }),
+    linesUpdate: storefront.cart.linesUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
         await cartService.updateLines(
           context.shop.id,
           input.cartId,
           input.lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
           db,
         ),
-      ),
-    ),
-    linesRemove: storefront.cart.linesRemove.handler(async ({ input, context }) =>
-      toCart(await cartService.removeLines(context.shop.id, input.cartId, input.lineIds, db)),
-    ),
-    discountCodesUpdate: storefront.cart.discountCodesUpdate.handler(async ({ input, context }) =>
-      toCart(await cartService.setDiscountCode(context.shop.id, input.cartId, input.discountCodes[0] ?? null, db)),
-    ),
+      )
+    }),
+    linesRemove: storefront.cart.linesRemove.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(await cartService.removeLines(context.shop.id, input.cartId, input.lineIds, db))
+    }),
+    discountCodesUpdate: storefront.cart.discountCodesUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
+        await cartService.setDiscountCode(context.shop.id, input.cartId, input.discountCodes[0] ?? null, db),
+      )
+    }),
+    customFieldsUpdate: storefront.cart.customFieldsUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(await cartService.setCustomFields(context.shop.id, input.cartId, input.customFields, db))
+    }),
   },
   customer: {
     requestCode: storefront.customer.requestCode.handler(async ({ input, context }) => {
