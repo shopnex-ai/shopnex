@@ -92,6 +92,9 @@ jobs:
 
       - run: pnpm build
 
+      # The packages apps are written against: packed, installed in an empty folder, loaded and type-checked
+      - run: node scripts/check-npm-packages.mjs
+
   # The unit tests run beside lint and typecheck, not after them: they need neither, and in one job they were the longest step
   # (each test file boots its own in-memory database). They are split over two runners by scripts/test-shard.mjs, which gives
   # every package with tests to exactly one shard.
