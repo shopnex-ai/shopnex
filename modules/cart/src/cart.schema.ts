@@ -1,12 +1,13 @@
 // What a buyer is putting in, and what a shop offers at checkout. Carts point at orders, customers, channels and variants; shipping rates
 // and carrier services point at nothing but the shop and the app.
 // email_deliveries (in @shopnex/email) points at carts, so email sits above this module.
-import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { apps, shops } from '@shopnex/core/schema'
 import { orders } from '@shopnex/orders/schema'
 import { customers } from '@shopnex/customers/schema'
 import { productVariants } from '@shopnex/catalog/schema'
 import { channels } from '@shopnex/channels/schema'
+import { type CustomFieldValues } from '@shopnex/custom-fields/schema'
 
 export const CART_STATUSES = ['active', 'completed'] as const
 export type CartStatus = (typeof CART_STATUSES)[number]
@@ -34,6 +35,8 @@ export const carts = pgTable(
     discountCode: text('discount_code'),
     // The language the buyer shops in (a language the shop publishes, or its own), so the hosted checkout speaks it too
     language: text('language'),
+    // Values for the shop's order custom fields, set by the theme (a pickup point, a gift message); copied to the order at checkout
+    customFields: jsonb('custom_fields').$type<CustomFieldValues>().notNull().default({}),
     expiresAt: timestamp('expires_at').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),

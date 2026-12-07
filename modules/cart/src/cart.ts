@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { variantService } from '@shopnex/catalog'
 import { all, type Conn } from '@shopnex/db'
+import { customFieldService, type CustomFieldUpdates, type CustomFieldValues } from '@shopnex/custom-fields'
 import { calculate, discountService, type PricingDiscount } from '@shopnex/pricing'
 import { CartError } from './cart.errors'
 import { shops } from '@shopnex/core/schema'
@@ -61,6 +62,8 @@ export type CartView = {
   /** Subtotal minus line discounts; before shipping and tax */
   totalCents: number
   totalQuantity: number
+  /** Values the theme has set for the shop's order custom fields (only those shown on the storefront) */
+  customFields: CustomFieldValues
   orderId: string | null
   createdAt: Date
   updatedAt: Date
@@ -150,6 +153,7 @@ export async function view(cart: Cart, conn: Conn): Promise<CartView> {
     taxShipping: false,
   })
   const applicable = discount != null && totals.discountApplicable
+  const shown = await customFieldService.storefrontView(cart.shopId, 'order', conn)
   const lineDiscountsCents = totals.lineDiscountCents.reduce((a, b) => a + b, 0)
   return {
     token: fresh!.token,
@@ -162,6 +166,7 @@ export async function view(cart: Cart, conn: Conn): Promise<CartView> {
     discountCents: lineDiscountsCents,
     totalCents: totals.subtotalCents - lineDiscountsCents,
     totalQuantity: lines.reduce((sum, l) => sum + l.quantity, 0),
+    customFields: shown(fresh!.customFields),
     orderId: fresh!.orderId,
     createdAt: fresh!.createdAt,
     updatedAt: fresh!.updatedAt,
@@ -318,6 +323,20 @@ export async function setDiscountCode(shopId: string, token: string, code: strin
     await tx
       .update(carts)
       .set({ discountCode: code?.trim() || null, updatedAt: new Date(), expiresAt: expiry() })
+      .where(eq(carts.id, cart.id))
+    return view(cart, tx)
+  })
+}
+
+// Values for the shop's order custom fields, copied to the order at checkout (a pickup point, a gift message). A value sets
+// a field, null clears it, keys left out stay. Only fields shown on the storefront can be set: the cart is open to any visitor.
+export async function setCustomFields(shopId: string, token: string, updates: CustomFieldUpdates, conn: Conn) {
+  return conn.transaction(async (tx) => {
+    const cart = await requireActive(shopId, token, tx)
+    const customFields = await customFieldService.mergeFromStorefront(shopId, 'order', updates, cart.customFields, tx)
+    await tx
+      .update(carts)
+      .set({ customFields, updatedAt: new Date(), expiresAt: expiry() })
       .where(eq(carts.id, cart.id))
     return view(cart, tx)
   })

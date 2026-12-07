@@ -414,6 +414,13 @@
       "when": 1796558081731,
       "tag": "0058_checkout_texts",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796581850288,
+      "tag": "0059_cart_custom_fields",
+      "breakpoints": true
     }
   ]
 }
