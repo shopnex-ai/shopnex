@@ -62,6 +62,28 @@ async function requestedIntent(ctx: { request?: Request; headers?: Headers } | n
   return { kind, invitationId: typeof state?.invitationId === 'string' ? state.invitationId : undefined }
 }
 
+/**
+ * The organization plugin routes that stay open over HTTP: the invitee's side (the admin only calls accept-invitation) and
+ * reads. Everything else it has (invite, cancel, change a role, remove, create, update, delete, leave, set-active) is
+ * done by the staff API and the shop settings, which hold the rules; those routes know none of them. A route a new
+ * Better Auth version adds is closed until it is listed here.
+ */
+const OPEN_ORGANIZATION_ROUTES = new Set([
+  '/organization/accept-invitation',
+  '/organization/reject-invitation',
+  '/organization/get-invitation',
+  '/organization/list-user-invitations',
+  '/organization/list-invitations',
+  '/organization/list-members',
+  '/organization/get-active-member',
+  '/organization/get-active-member-role',
+  '/organization/get-organization',
+  '/organization/get-full-organization',
+  '/organization/list',
+  '/organization/check-slug',
+  '/organization/has-permission',
+])
+
 export const auth = betterAuth({
   basePath: '/api/auth',
   secret: sessionSecret(),
@@ -86,6 +108,10 @@ export const auth = betterAuth({
     // Better Auth's hook type returns a promise, and a throw here has to reject it, so this stays async without an await
     // eslint-disable-next-line @typescript-eslint/require-await
     before: createAuthMiddleware(async (ctx) => {
+      // Staff and shops are managed through ShopNex's own API (@shopnex/tenancy), not the organization plugin's routes
+      // (see OPEN_ORGANIZATION_ROUTES). Server code that calls auth.api directly has no request and is not affected.
+      if (ctx.request && ctx.path.startsWith('/organization/') && !OPEN_ORGANIZATION_ROUTES.has(ctx.path))
+        throw new APIError('FORBIDDEN', { message: 'This is done from the admin' })
       // Open sign-up: the per address cap (signup-limit.ts). Server calls have no request and are not counted.
       if (isOpenSignup && ctx.path === '/sign-up/email' && ctx.request && !checkSignupRate(ctx.request.headers).ok)
         throw new APIError('TOO_MANY_REQUESTS', { message: SIGNUP_LIMIT_MESSAGE })
