@@ -43,6 +43,7 @@ await shopnex.checkout.complete({
 
 - Prices stay live until the order is placed.
 - `checkout.options` lists shipping rates and payment methods, and returns `cost` (subtotal, shipping, discount, `totalTaxAmount`, `taxesIncluded`, total) for the chosen rate and address.
+- Custom fields: `cart.customFieldsUpdate({ cartId, customFields: { pickup_point: 'MR-12345' } })` sets values for the shop's [order custom fields](/docs/api/custom-fields#on-the-cart), and checkout copies them to the order. This is how a theme passes a pickup point, a gift message or a delivery date to the order, where apps read it. The cart returns them as `customFields`.
 - Discounts: one code for now. Unknown codes come back with `applicable: false`; `checkout.complete` refuses them with `DISCOUNT_NOT_APPLICABLE`.
 - Orders follow Shopify's model: `financialStatus`, `fulfillmentStatus`, `cancelledAt`, shipping lines, transactions, fulfillments.
 - Or redirect to `cart.checkoutUrl` for the hosted checkout.

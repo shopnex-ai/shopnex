@@ -1,0 +1,74 @@
+{
+  "customer": {
+    "login": {
+      "title": "Se connecter",
+      "intro": "Saisissez votre e-mail et nous vous enverrons un code pour vous connecter. Pas de mot de passe, et votre compte est créé lors de votre première connexion.",
+      "email": "E-mail",
+      "sendCode": "Recevoir un code par e-mail"
+    },
+    "code": {
+      "title": "Consultez vos e-mails",
+      "sent": "Nous avons envoyé un code à 6 chiffres à {{ email }}. Il expire dans 10 minutes.",
+      "label": "Code",
+      "signIn": "Se connecter",
+      "resend": "Envoyer un nouveau code",
+      "wrongAddress": "mauvaise adresse ?",
+      "startOver": "Recommencer"
+    },
+    "account": {
+      "title": "Votre compte",
+      "signOut": "Se déconnecter",
+      "orders": "Commandes",
+      "noOrders": "Vous n'avez pas encore passé de commande.",
+      "startShopping": "Découvrir la boutique",
+      "older": "Commandes plus anciennes",
+      "details": "Informations",
+      "signedInAs": "Connecté en tant que {{ email }}",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "save": "Enregistrer",
+      "saved": "Vos informations ont été enregistrées."
+    },
+    "orders": {
+      "order": "Commande",
+      "date": "Date",
+      "status": "Statut",
+      "total": "Total"
+    },
+    "order": {
+      "title": "Commande n° {{ number }}",
+      "placedOn": "Passée le {{ date }}",
+      "howToPay": "Comment payer",
+      "howToPayWith": "Comment payer ({{ method }})",
+      "tracking": "Suivi",
+      "trackPackage": "Suivre votre colis",
+      "items": "Articles",
+      "subtotal": "Sous-total",
+      "discounts": "Réductions",
+      "shipping": "Livraison",
+      "tax": "TVA",
+      "total": "Total",
+      "shippingAddress": "Adresse de livraison"
+    },
+    "status": {
+      "pending": "Paiement en attente",
+      "authorized": "Paiement autorisé",
+      "partially_paid": "Partiellement payée",
+      "paid": "Payée",
+      "partially_refunded": "Partiellement remboursée",
+      "refunded": "Remboursée",
+      "voided": "Annulée",
+      "unfulfilled": "Pas encore expédiée",
+      "partially_fulfilled": "Partiellement expédiée",
+      "fulfilled": "Expédiée",
+      "cancelled": "Annulée"
+    },
+    "errors": {
+      "invalidCode": "Ce code est incorrect ou a expiré. Vérifiez-le ou demandez-en un nouveau.",
+      "tooMany": "Trop de tentatives. Patientez quelques minutes et réessayez.",
+      "unavailable": "La connexion n'est pas disponible pour le moment. Réessayez plus tard.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "generic": "Une erreur s'est produite. Veuillez réessayer."
+    }
+  }
+}

@@ -50,6 +50,8 @@ export type CreateOrderInput = {
   // Case-insensitive. An unusable code fails the order (the buyer was shown the discounted total).
   discountCode?: string
   note?: string
+  // Values for the shop's order custom fields (the cart's, from checkout); checked like the admin's
+  customFields?: CustomFieldUpdates
   // The channel the order is placed on (checkout passes the cart's); orders made by staff go to the Online Store
   channelId?: string
 }
@@ -434,6 +436,7 @@ export async function create(shopId: string, input: CreateOrderInput, conn: Conn
         paymentMethodName: input.payment?.name ?? null,
         paymentInstructions: input.payment?.instructions ?? null,
         note: input.note ?? null,
+        customFields: await customFieldService.merge(shopId, 'order', input.customFields ?? {}, {}, tx),
       })
       .returning()
     const items = await tx

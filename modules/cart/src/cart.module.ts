@@ -15,6 +15,7 @@ export const cartModule = defineModule({
     'catalog',
     'channels',
     'core',
+    'custom-fields',
     'customers',
     'db',
     'marketplace-sdk',

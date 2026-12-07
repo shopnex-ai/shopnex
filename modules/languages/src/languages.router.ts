@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { db } from '@shopnex/db'
 import { createProcedures } from '@shopnex/rpc'
 import {
+  checkoutTextInput,
+  checkoutTextsOutput,
+  checkoutTextsQuery,
   languageInput,
   languagesOutput,
   translationInput,
@@ -38,6 +41,25 @@ export const languages = {
     .output(languagesOutput)
     .input(languageInput)
     .handler(({ input, context }) => languageService.unpublish(context.shop.id, input.code, db)),
+
+  // The shop's own wording of the hosted checkout, per language (its own or a published one)
+  checkoutTexts: {
+    list: read
+      .route({ method: 'GET', path: '/admin/checkout-texts' })
+      .output(checkoutTextsOutput)
+      .input(checkoutTextsQuery)
+      .handler(({ input, context }) => languageService.checkoutTextsOf(context.shop.id, input.language, db)),
+
+    // An empty value removes the override
+    set: write
+      .route({ method: 'PUT', path: '/admin/checkout-texts' })
+      .output(z.object({ key: z.string(), value: z.string() }).nullable())
+      .input(checkoutTextInput)
+      .handler(async ({ input, context }) => {
+        const row = await languageService.setCheckoutText(context.shop.id, input, db)
+        return row && { key: row.key, value: row.value }
+      }),
+  },
 
   translations: {
     list: read

@@ -274,6 +274,8 @@ export const Cart = z.object({
   discountCodes: z.array(CartDiscountCode),
   /** Order-level discounts applied to the cart (sum of the lines' allocations) */
   discountAllocations: z.array(CartDiscountAllocation),
+  /** Values set with cart.customFieldsUpdate, by order custom field key; checkout copies them to the order */
+  customFields: CustomFields,
   orderId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

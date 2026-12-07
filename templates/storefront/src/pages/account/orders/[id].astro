@@ -19,7 +19,9 @@ if (error) {
 }
 return render(await loadTheme(url), url, {
   template: 'account',
-  title: `Order #${order.orderNumber}`,
-  html: orderPage(order),
+  build: (say, language) => ({
+    title: say('customer.order.title', { number: order.orderNumber }),
+    html: orderPage(order, say, language),
+  }),
 })
 ---
