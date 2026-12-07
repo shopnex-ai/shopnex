@@ -1,6 +1,6 @@
 {
   "name": "@shopnex/app",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Build ShopNex apps with no database and no OAuth code: authenticate, Admin API, per-shop data, signed requests, and admin-styled UI components",
   "license": "MIT",
   "homepage": "https://shopnex.ai",
