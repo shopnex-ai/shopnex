@@ -1,0 +1,8 @@
+# The updater sidecar of the Compose install (the `updater` service in docker-compose.yml): the Docker CLI with
+# Compose, plus the script that moves the stack to a new release when the admin asks (deploy/shopnex-update.sh).
+#
+#   docker build -f deploy/Dockerfile.updater -t shopnex-updater .
+FROM docker:cli
+RUN apk add --no-cache curl
+COPY deploy/shopnex-update.sh /usr/local/bin/shopnex-update
+CMD ["shopnex-update"]

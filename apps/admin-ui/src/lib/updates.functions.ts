@@ -68,6 +68,18 @@ function isNewer(latest: string, current: string): boolean {
 // Set only when a host updater mounted the updater's request and status folders into this container
 const updaterDir = () => process.env.SHOPNEX_UPDATER_DIR || null
 
+// The updater container writes the time here every few seconds. Without it nothing would act on a request, so the
+// one-click button is shown only while it is fresh (a Compose install without the `updater` profile has the folder
+// mounted but nobody behind it).
+async function updaterAlive(dir: string): Promise<boolean> {
+  try {
+    const at = Number((await readFile(`${dir}/status/alive`, 'utf8')).trim())
+    return Date.now() / 1000 - at < 30
+  } catch {
+    return false
+  }
+}
+
 // Super admins only: updating is a server-level decision, and the answer is the same for every shop.
 async function requireSuperAdmin(): Promise<boolean> {
   const session = await auth.api.getSession({ headers: getRequest().headers })
@@ -81,13 +93,14 @@ export const getUpdateStatus = publicFn({ method: 'GET' }).handler(async (): Pro
   if (process.env.SHOPNEX_UPDATE_CHECK === 'false') return none
   const release = await latestRelease()
   if (!release) return none
+  const dir = updaterDir()
   const updateAvailable = current !== null && isNewer(release.tag, current)
   return {
     current,
     latest: release.tag,
     updateAvailable,
     releaseUrl: release.url,
-    canUpdate: updateAvailable && updaterDir() !== null,
+    canUpdate: updateAvailable && dir !== null && (await updaterAlive(dir)),
   }
 })
 
@@ -115,6 +128,7 @@ export const getUpdateProgress = publicFn({ method: 'GET' }).handler(async (): P
 export const requestUpdate = publicFn({ method: 'POST' }).handler(async (): Promise<{ requestedAt: number }> => {
   const dir = updaterDir()
   if (!dir || !(await requireSuperAdmin())) throw new Error('Updating from the dashboard is not available here.')
+  if (!(await updaterAlive(dir))) throw new Error('The updater is not running.')
   const current = process.env.APP_VERSION
   const release = await latestRelease()
   if (!current || !release || !isNewer(release.tag, current)) throw new Error('This server is already up to date.')

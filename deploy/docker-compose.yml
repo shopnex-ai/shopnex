@@ -45,7 +45,11 @@ services:
       - '${HTTPS_PORT:-443}:443/udp'
     volumes:
       - shopnex_data:/data
+      # Update from the admin (profile `updater`): this container may only write the request, and read the progress
+      - updater_request:/updater/request
+      - updater_status:/updater/status:ro
     environment:
+      SHOPNEX_UPDATER_DIR: /updater
       DATABASE_URL: postgres://shopnex:shopnex@db:5432/shopnex
       DOMAIN: ${DOMAIN:-}
       APP_URL: ${APP_URL:-${DOMAIN:+https://}${DOMAIN:-http://localhost:3000}}
@@ -138,6 +142,22 @@ services:
       PORT: 5300
       PAYPAL_APP_KEY: ${PAYPAL_APP_KEY:-}
 
+  # Moves this stack to a new release when a super admin clicks Update in the admin. Off by default, because it holds
+  # the Docker socket: `COMPOSE_PROFILES=updater` in .env turns it on (list the other profiles there too: cj,shippo).
+  # It runs only the script of its own image, and takes nothing from the app but a release number it checks again.
+  updater:
+    profiles: [updater]
+    image: ghcr.io/shopnex-ai/shopnex-updater:${SHOPNEX_VERSION:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project
+      - updater_request:/updater/request
+      - updater_status:/updater/status
+
 volumes:
   db:
   shopnex_data:
+  updater_request:
+  updater_status:
