@@ -527,6 +527,14 @@ describe('shop B’s storefront cannot reach shop A by id or handle', () => {
     )
     assertRefused(
       await attack(
+        '/storefront/carts/{cartId}/custom-fields',
+        { method: 'PUT', path: `${base}/custom-fields`, body: { customFields: { note: 'x' } } },
+        keyB,
+      ),
+      'PUT custom-fields',
+    )
+    assertRefused(
+      await attack(
         '/storefront/carts/{cartId}/complete',
         { method: 'POST', path: `${base}/complete`, body: { email, shippingAddress: STOREFRONT_ADDRESS } },
         keyB,

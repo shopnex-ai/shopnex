@@ -4,6 +4,7 @@
 import { variantService } from '@shopnex/catalog'
 import { eq, inArray } from 'drizzle-orm'
 import { all, type Conn } from '@shopnex/db'
+import { customFieldService } from '@shopnex/custom-fields'
 import { orderService } from '@shopnex/orders'
 import { PaymentError, paymentMethodService, paymentService } from '@shopnex/payments'
 import { calculate, taxRateFor, taxService } from '@shopnex/pricing'
@@ -441,6 +442,8 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
         },
         discountCode: cart.discountCode ?? undefined,
         channelId: cart.channelId,
+        // A field deleted since the buyer's choice was saved no longer takes part
+        customFields: await customFieldService.dropUndefined(shopId, 'order', cart.customFields, tx),
       },
       tx,
     )

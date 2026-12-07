@@ -275,6 +275,10 @@ export const storefrontRouter = storefront.router({
         await cartService.setDiscountCode(context.shop.id, input.cartId, input.discountCodes[0] ?? null, db),
       )
     }),
+    customFieldsUpdate: storefront.cart.customFieldsUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(await cartService.setCustomFields(context.shop.id, input.cartId, input.customFields, db))
+    }),
   },
   customer: {
     requestCode: storefront.customer.requestCode.handler(async ({ input, context }) => {

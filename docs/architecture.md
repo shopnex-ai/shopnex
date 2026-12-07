@@ -58,7 +58,7 @@ api → ai, apps, auth, automations, cart, catalog, channels, content, core, cus
 apps → core, db, rpc, tenancy, theme, webhooks
 auth → content, core, db, tenancy
 automations → core, db, rpc, webhooks
-cart → apps, catalog, channels, core, customers, db, orders, payments, pricing, rpc
+cart → apps, catalog, channels, core, custom-fields, customers, db, orders, payments, pricing, rpc
 catalog → channels, core, custom-fields, db, languages, rpc, webhooks
 channels → core, db, rpc
 content → catalog, core, db, languages, rpc
