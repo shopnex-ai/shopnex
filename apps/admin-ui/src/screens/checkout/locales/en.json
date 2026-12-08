@@ -52,6 +52,16 @@
     "checkFields": "Check the highlighted fields.",
     "expired": "This cart has expired."
   },
+  "pickup": {
+    "title": "Pickup point",
+    "hint": "Choose where to collect your parcel.",
+    "near": "Postal code or city",
+    "search": "Search",
+    "searching": "Looking for pickup points…",
+    "none": "No pickup points found here. Try another postal code or city.",
+    "choose": "Choose a pickup point",
+    "away": "{{ distance }} away"
+  },
   "validation": {
     "email": "Enter a valid email",
     "lastName": "Enter a last name",
@@ -90,7 +100,8 @@
     "contactYou": "The shop will contact you about payment. Total due: {{ total }}.",
     "reference": "Use {{ name }} as the payment reference. Your order ships once payment is received.",
     "shippingTo": "Shipping to",
-    "continueShopping": "Continue shopping"
+    "continueShopping": "Continue shopping",
+    "pickupAt": "Pickup point"
   },
   "offsite": {
     "waiting": "Waiting for your payment to be confirmed. This page updates by itself. If you didn't finish paying, continue below.",

@@ -12,6 +12,7 @@ import * as cartService from './cart'
 import type { CartView } from './cart'
 import * as carrierService from './carrier-services'
 import type { QuoteInput } from './carrier-services'
+import type { PickupPoint } from '@shopnex/marketplace-sdk/shipping'
 import { listShippingRates } from './checkout-settings'
 import { CartError } from './cart.errors'
 import { shops } from '@shopnex/core/schema'
@@ -26,6 +27,11 @@ export type CheckoutInput = {
   shippingAddress?: MailingAddress
   /** Defaults to the shop's first active rate */
   shippingRateId?: string
+  /**
+   * Where to collect the parcel, when the chosen carrier rate needs a pickup point (ignored otherwise): one of the
+   * points listed for that rate (carrierService.pickupPoints), unchanged, with its signature
+   */
+  pickupPoint?: (PickupPoint & { signature?: string }) | null
   /** Defaults to the shop's first active method */
   paymentMethodId?: string
   note?: string
@@ -73,11 +79,13 @@ export type QuoteAddress = {
   address2?: string | null
 }
 
-// What a carrier service is told about the cart and where it goes
-function quoteInput(cart: CartView, address: QuoteAddress): QuoteInput {
+// What a carrier service is told about the cart and where it goes (and, when the order is placed, the point chosen)
+function quoteInput(cart: CartView, address: QuoteAddress, pickupPoint?: PickupPoint | null): QuoteInput {
   return {
     currency: cart.currency,
     subtotalCents: cart.subtotalCents,
+    customFields: cart.customFields,
+    ...(pickupPoint !== undefined ? { pickupPoint } : {}),
     destination: {
       countryCode: address.countryCode.toUpperCase(),
       province: address.province ?? null,
@@ -129,6 +137,7 @@ export async function options(
             freeAboveCents: null,
             description: r.description,
             carrier: r.carrier,
+            pickupPoint: r.pickupPoint,
           }))
         : rates.map((r) => ({
             id: r.id,
@@ -137,6 +146,7 @@ export async function options(
             freeAboveCents: r.freeAboveCents,
             description: null as string | null,
             carrier: null as string | null,
+            pickupPoint: false,
           })),
     paymentMethods: methods.map((m) => ({
       id: m.id,
@@ -327,18 +337,22 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
   // price is its answer now (asked again here, outside the transaction since it calls another server), whatever the
   // browser showed
   let carrierRate: Awaited<ReturnType<typeof carrierService.quote>>[number] | null = null
+  // Only a point this instance listed for the chosen rate counts (the API can send anything); stored shape
+  const chose = input.shippingRateId
+  const point = input.pickupPoint && chose ? carrierService.verifyPickupPoint(shopId, chose, input.pickupPoint) : null
   const found = await cartService.findByToken(shopId, token, conn)
   if (found && found.status !== 'completed') {
-    const chose = input.shippingRateId
     if (input.shippingAddress?.countryCode) {
       const quoted = await carrierService.quote(
         shopId,
-        quoteInput(await cartService.view(found, conn), input.shippingAddress),
+        quoteInput(await cartService.view(found, conn), input.shippingAddress, point),
         conn,
       )
       if (quoted.length > 0) {
         carrierRate = (chose ? quoted.find((r) => r.id === chose) : quoted[0]) ?? null
         if (!carrierRate) throw new CartError('INVALID_SHIPPING_RATE', 'Choose an available shipping method')
+        if (carrierRate.pickupPoint && !point)
+          throw new CartError('PICKUP_POINT_REQUIRED', 'Choose a pickup point from the list for this shipping method')
       }
     }
     if (!carrierRate && chose && carrierService.isCarrierRateId(chose)) {
@@ -434,6 +448,7 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
           code: rate.id,
           priceCents: rate.priceCents,
           freeAboveCents: rate.freeAboveCents,
+          pickupPoint: carrierRate?.pickupPoint ? point : null,
         },
         payment: method && {
           gateway: method.provider === 'app' ? (method.gateway ?? 'app') : 'manual',

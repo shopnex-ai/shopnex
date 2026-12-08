@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server'
 import { appService } from '@shopnex/apps'
 import { clientIp } from '@shopnex/auth'
-import { cartService, checkoutService } from '@shopnex/cart'
+import { carrierService, cartService, checkoutService } from '@shopnex/cart'
 import { publicationService } from '@shopnex/channels'
 import { collectionService, productService } from '@shopnex/catalog'
 import { menuService, pageService } from '@shopnex/content'
@@ -369,9 +369,27 @@ export const storefrontRouter = storefront.router({
           title: r.title,
           description: r.description,
           price: money(r.priceCents, cart.currency),
+          pickupPoint: r.pickupPoint,
         })),
         paymentMethods: options.paymentMethods,
       }
+    }),
+    pickupPoints: storefront.checkout.pickupPoints.handler(async ({ input, context }) => {
+      // An unknown or finished cart answers like the other cart routes
+      await cartService.get(context.shop.id, input.cartId, db)
+      const opt = (v?: string) => (v?.length ? v : null)
+      const points = await carrierService.pickupPoints(
+        context.shop.id,
+        input.shippingRateId,
+        {
+          countryCode: input.countryCode,
+          zip: opt(input.zip),
+          city: opt(input.city),
+          address1: opt(input.address1),
+        },
+        db,
+      )
+      return { points }
     }),
     complete: storefront.checkout.complete.handler(({ input: { cartId, shippingAddress, ...buyer }, context }) =>
       checkoutService.complete(

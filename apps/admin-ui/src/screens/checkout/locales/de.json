@@ -52,6 +52,16 @@
     "checkFields": "Prüfen Sie die markierten Felder.",
     "expired": "Dieser Warenkorb ist abgelaufen."
   },
+  "pickup": {
+    "title": "Abholstelle",
+    "hint": "Wählen Sie, wo Sie Ihr Paket abholen.",
+    "near": "Postleitzahl oder Ort",
+    "search": "Suchen",
+    "searching": "Abholstellen werden gesucht…",
+    "none": "Hier wurden keine Abholstellen gefunden. Versuchen Sie eine andere Postleitzahl oder einen anderen Ort.",
+    "choose": "Wählen Sie eine Abholstelle",
+    "away": "{{ distance }} entfernt"
+  },
   "validation": {
     "email": "Geben Sie eine gültige E-Mail-Adresse ein",
     "lastName": "Geben Sie einen Nachnamen ein",
@@ -90,7 +100,8 @@
     "contactYou": "Der Shop meldet sich wegen der Zahlung bei Ihnen. Offener Betrag: {{ total }}.",
     "reference": "Verwenden Sie {{ name }} als Zahlungsreferenz. Ihre Bestellung wird nach Zahlungseingang versendet.",
     "shippingTo": "Lieferung an",
-    "continueShopping": "Weiter einkaufen"
+    "continueShopping": "Weiter einkaufen",
+    "pickupAt": "Abholstelle"
   },
   "offsite": {
     "waiting": "Wir warten auf die Bestätigung Ihrer Zahlung. Diese Seite aktualisiert sich von selbst. Falls Sie die Zahlung nicht abgeschlossen haben, fahren Sie unten fort.",
