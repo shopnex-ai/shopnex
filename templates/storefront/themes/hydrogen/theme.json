@@ -197,7 +197,6 @@
     }
   ],
   "checkout": {
-    "logo": "logo",
     "background": "contrast_color",
     "text": "primary_color",
     "accent": "primary_color",
