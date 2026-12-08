@@ -5,6 +5,8 @@ export type CartErrorData = {
   lineIds?: string[]
   variantId?: string
   available?: number
+  /** CHECKOUT_FIELD_REQUIRED: the empty field */
+  field?: 'phone' | 'company' | 'address2'
 }
 
 // Each code's status is the one the Admin API answers with; the Storefront maps the same errors to its typed ones
@@ -21,6 +23,8 @@ const CartErrorBase = defineError('CartError', {
   INVALID_PAYMENT_METHOD: 'BAD_REQUEST',
   // checkout: the carrier rate needs a pickup point and none (or an unusable one) was given
   PICKUP_POINT_REQUIRED: 'BAD_REQUEST',
+  // checkout: a field the shop requires (Settings → General → Checkout fields) is empty; details.field says which
+  CHECKOUT_FIELD_REQUIRED: 'BAD_REQUEST',
   // checkout: the gift card code can't be used (unknown, disabled, expired, empty)
   GIFT_CARD_NOT_APPLICABLE: 'BAD_REQUEST',
   // a carrier service: not an installed app, or a rates URL outside the app's origin

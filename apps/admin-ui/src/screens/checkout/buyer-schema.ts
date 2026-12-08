@@ -41,8 +41,13 @@ const POSTAL_CODES: Record<string, RegExp> = {
 /** The country uses postal codes we know the shape of, so one is required */
 export const postalCodeRequired = (countryCode: string) => countryCode in POSTAL_CODES
 
-/** The schema with its messages in a language (English by default) */
-export const buyerIn = (say: Say) =>
+/** The shop's rules for the buyer's optional fields (Settings → General → Checkout fields) */
+export type FieldRules = { phone: FieldRule; company: FieldRule; address2: FieldRule }
+type FieldRule = 'hidden' | 'optional' | 'required'
+const ALL_OPTIONAL: FieldRules = { phone: 'optional', company: 'optional', address2: 'optional' }
+
+/** The schema with its messages in a language (English by default), and the fields the shop requires */
+export const buyerIn = (say: Say, fields: FieldRules = ALL_OPTIONAL) =>
   z
     .object({
       email: z.email(say('validation.email')),
@@ -64,6 +69,9 @@ export const buyerIn = (say: Say) =>
       note: optional(1000),
     })
     .superRefine((value, ctx) => {
+      for (const name of ['company', 'address2', 'phone'] as const)
+        if (fields[name] === 'required' && !value[name])
+          ctx.addIssue({ code: 'custom', path: [name], message: say(`validation.${name}`) })
       if (regionRequired(value.countryCode) && !value.province)
         ctx.addIssue({ code: 'custom', path: ['province'], message: say('validation.region') })
       const pattern = POSTAL_CODES[value.countryCode]

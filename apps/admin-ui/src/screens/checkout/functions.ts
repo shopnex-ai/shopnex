@@ -177,7 +177,8 @@ export const placeOrder = publicFn({ method: 'POST' })
     const found = await cartService.findByToken(null, data.token, db)
     const say = await sayFor(found?.shopId, data.language)
     const values = Object.fromEntries(checkoutFieldNames.map((field) => [field, String(data.values[field] ?? '')]))
-    const parsed = buyerIn(say).safeParse({
+    const fields = found ? await checkoutService.checkoutFields(found.shopId, db) : undefined
+    const parsed = buyerIn(say, fields).safeParse({
       ...values,
       shippingRateId: values.shippingRateId || undefined,
       pickupPoint: values.pickupPoint || undefined,
@@ -211,6 +212,12 @@ export const placeOrder = publicFn({ method: 'POST' })
         db,
       ))
     } catch (error) {
+      if (error instanceof CartError && error.code === 'CHECKOUT_FIELD_REQUIRED' && error.data.field)
+        return {
+          error: say(`validation.${error.data.field}`),
+          fieldErrors: { [error.data.field]: say(`validation.${error.data.field}`) },
+          values,
+        }
       if (error instanceof CartError && error.code === 'PICKUP_POINT_REQUIRED')
         return { error: say('pickup.choose'), values: { ...values, pickupPoint: '' } }
       if (error instanceof OrderError || error instanceof CartError) return { error: error.message, values }

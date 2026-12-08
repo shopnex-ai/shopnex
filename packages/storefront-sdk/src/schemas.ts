@@ -441,10 +441,18 @@ export const CheckoutCost = z.object({
   dueAmount: Money,
 })
 
+/** How the checkout treats one of the buyer's optional fields (the shop's Checkout fields setting) */
+export const CheckoutFieldRule = z.enum(['hidden', 'optional', 'required'])
+
 export const CheckoutOptions = z.object({
   shippingRates: z.array(ShippingRate),
   paymentMethods: z.array(PaymentMethod),
   cost: CheckoutCost,
+  /**
+   * The buyer's phone, company and second address line: hidden, optional or required. complete refuses an order
+   * without a required one (CHECKOUT_FIELD_REQUIRED); hidden only means a checkout shouldn't ask for it.
+   */
+  fields: z.object({ phone: CheckoutFieldRule, company: CheckoutFieldRule, address2: CheckoutFieldRule }),
 })
 
 // ── types ─────────────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ import type { QuoteInput } from './carrier-services'
 import type { PickupPoint } from '@shopnex/marketplace-sdk/shipping'
 import { listShippingRates } from './checkout-settings'
 import { CartError } from './cart.errors'
-import { shops } from '@shopnex/core/schema'
+import { shops, type CheckoutFieldRule } from '@shopnex/core/schema'
 import { products } from '@shopnex/catalog/schema'
 import { checkoutCredit, type CheckoutCredit } from './cart.hooks'
 import { type MailingAddress, orders } from '@shopnex/orders/schema'
@@ -114,7 +114,7 @@ export async function options(
   conn: Conn,
   quote?: { cart: CartView; address?: QuoteAddress },
 ) {
-  const [rates, methods, carrierServices, carrierRates] = await all(conn, [
+  const [rates, methods, carrierServices, carrierRates, fields] = await all(conn, [
     () => listShippingRates(shopId, { activeOnly: true }, conn),
     () => paymentMethodService.list(shopId, { activeOnly: true }, conn),
     () => carrierService.list(shopId, { usableOnly: true }, conn),
@@ -122,8 +122,11 @@ export async function options(
       quote?.address?.countryCode
         ? carrierService.quote(shopId, quoteInput(quote.cart, quote.address), conn)
         : Promise.resolve([]),
+    () => checkoutFields(shopId, conn),
   ])
   return {
+    // Which of the buyer's optional fields the checkout shows, and which it needs (Settings → General)
+    fields,
     // Carrier services quote once the buyer's address is known: the checkout asks again as they type it
     liveRates: carrierServices.length > 0,
     // When a carrier app prices the cart, only its rates are on offer. Otherwise (no carrier, no address yet, or the
@@ -155,6 +158,43 @@ export async function options(
       offsite: m.provider === 'app',
     })),
   }
+}
+
+export type CheckoutFields = { phone: CheckoutFieldRule; company: CheckoutFieldRule; address2: CheckoutFieldRule }
+
+/** The shop's rules for the buyer's phone, company and second address line: hidden, optional or required */
+export async function checkoutFields(shopId: string, conn: Conn): Promise<CheckoutFields> {
+  const [shop] = await conn
+    .select({ phone: shops.checkoutPhone, company: shops.checkoutCompany, address2: shops.checkoutAddress2 })
+    .from(shops)
+    .where(eq(shops.id, shopId))
+  return shop ?? { phone: 'optional', company: 'optional', address2: 'optional' }
+}
+
+/**
+ * The first field the shop requires that this order lacks, or null. Required is enforced here, not only in the
+ * hosted checkout, so an order placed through the API follows the same rules. The phone counts from the buyer or
+ * the shipping address; company and second line only matter when there is a shipping address.
+ */
+export function missingField(
+  fields: CheckoutFields,
+  input: {
+    phone?: string | null
+    shippingAddress?: { phone?: string | null; company?: string | null; address2?: string | null } | null
+  },
+): keyof CheckoutFields | null {
+  const filled = (v: string | null | undefined) => typeof v === 'string' && v.trim().length > 0
+  if (fields.phone === 'required' && !filled(input.phone) && !filled(input.shippingAddress?.phone)) return 'phone'
+  const a = input.shippingAddress
+  if (a && fields.company === 'required' && !filled(a.company)) return 'company'
+  if (a && fields.address2 === 'required' && !filled(a.address2)) return 'address2'
+  return null
+}
+
+const MISSING_MESSAGE: Record<keyof CheckoutFields, string> = {
+  phone: 'Enter a phone number',
+  company: 'Enter a company',
+  address2: 'Enter the apartment, suite, etc.',
 }
 
 // What tax depends on besides the cart: the shop's rates (public — they're shown at checkout) and settings.
@@ -402,17 +442,24 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
       throw new CartError('VARIANT_NOT_FOUND', 'Some items are no longer available', { variantIds: unsellable })
     }
 
+    const [shop] = await tx
+      .select({
+        shipToCountries: shops.shipToCountries,
+        phone: shops.checkoutPhone,
+        company: shops.checkoutCompany,
+        address2: shops.checkoutAddress2,
+      })
+      .from(shops)
+      .where(eq(shops.id, shopId))
     // A shop that lists the countries it sells to doesn't ship anywhere else (an empty list = no limit)
     const country = input.shippingAddress?.countryCode.toUpperCase()
-    if (country) {
-      const [{ shipToCountries = [] } = {}] = await tx
-        .select({ shipToCountries: shops.shipToCountries })
-        .from(shops)
-        .where(eq(shops.id, shopId))
-      if (shipToCountries.length > 0 && !shipToCountries.includes(country)) {
-        throw new CartError('INVALID_SHIPPING_RATE', "We can't ship to this country")
-      }
+    const shipToCountries = shop?.shipToCountries ?? []
+    if (country && shipToCountries.length > 0 && !shipToCountries.includes(country)) {
+      throw new CartError('INVALID_SHIPPING_RATE', "We can't ship to this country")
     }
+    // The fields the shop requires at checkout (Settings → General → Checkout fields)
+    const missing = shop ? missingField(shop, input) : null
+    if (missing) throw new CartError('CHECKOUT_FIELD_REQUIRED', MISSING_MESSAGE[missing], { field: missing })
 
     const [rates, methods] = await all(tx, [
       () => listShippingRates(shopId, { activeOnly: true }, tx),

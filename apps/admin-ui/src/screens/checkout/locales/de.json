@@ -73,7 +73,10 @@
     "zipMissing": "Geben Sie eine Postleitzahl ein",
     "zipInvalid": "Geben Sie eine gültige Postleitzahl ein",
     "postalMissing": "Geben Sie eine Postleitzahl ein",
-    "postalInvalid": "Geben Sie eine gültige Postleitzahl ein"
+    "postalInvalid": "Geben Sie eine gültige Postleitzahl ein",
+    "phone": "Geben Sie eine Telefonnummer ein",
+    "company": "Geben Sie ein Unternehmen ein",
+    "address2": "Geben Sie den Adresszusatz ein"
   },
   "code": {
     "placeholder": "Rabattcode oder Geschenkkarte",

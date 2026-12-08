@@ -73,7 +73,10 @@
     "zipMissing": "Introduce un código postal",
     "zipInvalid": "Introduce un código postal válido",
     "postalMissing": "Introduce un código postal",
-    "postalInvalid": "Introduce un código postal válido"
+    "postalInvalid": "Introduce un código postal válido",
+    "phone": "Introduce un número de teléfono",
+    "company": "Introduce una empresa",
+    "address2": "Introduce el apartamento, local, etc."
   },
   "code": {
     "placeholder": "Código de descuento o tarjeta regalo",

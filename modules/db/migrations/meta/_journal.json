@@ -428,6 +428,13 @@
       "when": 1796676357725,
       "tag": "0060_pickup_points",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796732619121,
+      "tag": "0061_checkout_fields",
+      "breakpoints": true
     }
   ]
 }

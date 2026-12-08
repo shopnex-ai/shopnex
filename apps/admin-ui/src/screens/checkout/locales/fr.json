@@ -73,7 +73,10 @@
     "zipMissing": "Saisissez un code postal",
     "zipInvalid": "Saisissez un code postal valide",
     "postalMissing": "Saisissez un code postal",
-    "postalInvalid": "Saisissez un code postal valide"
+    "postalInvalid": "Saisissez un code postal valide",
+    "phone": "Saisissez un numéro de téléphone",
+    "company": "Saisissez une société",
+    "address2": "Saisissez le complément d'adresse"
   },
   "code": {
     "placeholder": "Code promo ou carte cadeau",

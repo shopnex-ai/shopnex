@@ -73,7 +73,10 @@
     "zipMissing": "Enter a ZIP code",
     "zipInvalid": "Enter a valid ZIP code",
     "postalMissing": "Enter a postal code",
-    "postalInvalid": "Enter a valid postal code"
+    "postalInvalid": "Enter a valid postal code",
+    "phone": "Enter a phone number",
+    "company": "Enter a company",
+    "address2": "Enter the apartment, suite, etc."
   },
   "code": {
     "placeholder": "Discount code or gift card",
