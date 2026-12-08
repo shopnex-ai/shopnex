@@ -1,6 +1,6 @@
 import { publicFn } from '@/lib/server-fn'
 import { setupInput } from '@shopnex/auth/contract'
-import { completeSetup } from '@shopnex/auth/setup'
+import { completeSetup, setupTokenRequired } from '@shopnex/auth/setup'
 
 export type SetupResult = { error?: string }
 
@@ -16,3 +16,6 @@ export const runSetup = publicFn({ method: 'POST' })
       return { error: error instanceof Error ? error.message : 'Setup failed' }
     }
   })
+
+// Public on purpose: the setup page asks before anyone has an account. Says only whether a token is needed.
+export const getSetupTokenRequired = publicFn({ method: 'GET' }).handler(async () => setupTokenRequired())

@@ -8,11 +8,11 @@ import { Field, FieldGroup } from '@/components/ui/field'
 import { clearAdminContext } from '@/lib/admin-context'
 import { runSetup } from './actions'
 
-export function SetupForm({ importUrl }: { importUrl?: string }) {
+export function SetupForm({ importUrl, tokenRequired }: { importUrl?: string; tokenRequired?: boolean }) {
   const navigate = useNavigate()
   const router = useRouter()
   const form = useZodForm(setupInput, {
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', token: '' },
   })
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -49,6 +49,15 @@ export function SetupForm({ importUrl }: { importUrl?: string }) {
               autoComplete="new-password"
               description={`At least ${MIN_PASSWORD} characters.`}
             />
+            {tokenRequired && (
+              <TextField
+                control={form.control}
+                name="token"
+                label="Setup token"
+                autoComplete="off"
+                description="Shown when you connected to the server, and set as SETUP_TOKEN in its .env."
+              />
+            )}
             <FormError form={form} />
             <Field>
               <Button data-ph-capture="setup-account" type="submit" disabled={form.formState.isSubmitting}>

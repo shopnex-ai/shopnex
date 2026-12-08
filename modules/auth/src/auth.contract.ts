@@ -9,4 +9,6 @@ export const MIN_PASSWORD = 8
 export const setupInput = z.object({
   email: z.email(),
   password: z.string().min(MIN_PASSWORD).max(128),
+  // Only asked for when the server sets SETUP_TOKEN (see setup.ts)
+  token: z.string().max(200).optional(),
 })
