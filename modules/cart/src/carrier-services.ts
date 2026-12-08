@@ -310,13 +310,18 @@ const pickupSignature = (shopId: string, carrierRateId: string, p: PickupPoint) 
  * shop and carrier rate (see pickupPoints) and not long ago; null otherwise (unsigned, changed, expired, or listed
  * for another rate).
  */
-export function verifyPickupPoint(shopId: string, carrierRateId: string, value: unknown): PickupPoint | null {
+export function verifyPickupPoint(
+  shopId: string,
+  carrierRateId: string,
+  value: unknown,
+  now = Date.now(),
+): PickupPoint | null {
   const point = cleanPickupPoint(value)
   const given = (value as { signature?: unknown } | null)?.signature
   if (!point || typeof given !== 'string') return null
   const [expiry, mac = ''] = given.split('.')
   const expires = Number(expiry)
-  if (!Number.isInteger(expires) || expires < Date.now() / 1000) return null
+  if (!Number.isInteger(expires) || expires < now / 1000) return null
   const expected = Buffer.from(pickupMac(shopId, carrierRateId, expires, point))
   const actual = Buffer.from(mac)
   return actual.length === expected.length && timingSafeEqual(actual, expected) ? point : null

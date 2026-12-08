@@ -5,7 +5,7 @@ import type { Conn } from '@shopnex/db'
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { after, before, beforeEach, describe, mock, test } from 'node:test'
+import { after, before, beforeEach, describe, test } from 'node:test'
 import { apps } from '@shopnex/core/schema'
 import { appInstallations } from '@shopnex/apps/schema'
 import * as fx from './fixtures'
@@ -588,16 +588,12 @@ describe('pickup points', () => {
     const [listed] = await carrierService.pickupPoints(SHOP, rate, near, db)
     const [expiry, mac] = listed!.signature.split('.')
     const now = Date.now()
-    try {
-      mock.method(Date, 'now', () => now + 119 * 60 * 1000)
-      assert.ok(carrierService.verifyPickupPoint(SHOP, rate, listed), 'still valid under two hours')
-      mock.method(Date, 'now', () => now + 121 * 60 * 1000)
-      assert.equal(carrierService.verifyPickupPoint(SHOP, rate, listed), null, 'expired')
-      const later = `${Number(expiry) + 86400}.${mac}`
-      assert.equal(carrierService.verifyPickupPoint(SHOP, rate, { ...listed, signature: later }), null, 'moved expiry')
-    } finally {
-      mock.restoreAll()
-    }
+    const verify = (minutes: number, value: unknown = listed) =>
+      carrierService.verifyPickupPoint(SHOP, rate, value, now + minutes * 60 * 1000)
+    assert.ok(verify(119), 'still valid under two hours')
+    assert.equal(verify(121), null, 'expired')
+    const later = `${Number(expiry) + 86400}.${mac}`
+    assert.equal(verify(0, { ...listed, signature: later }), null, 'moved expiry')
   })
 
   test('cleanPickupPoint keeps a point a buyer can find, in the stored shape, and refuses the rest', () => {
