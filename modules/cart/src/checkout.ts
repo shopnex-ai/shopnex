@@ -194,7 +194,7 @@ export function missingField(
 const MISSING_MESSAGE: Record<keyof CheckoutFields, string> = {
   phone: 'Enter a phone number',
   company: 'Enter a company',
-  address2: 'Enter the second address line',
+  address2: 'Enter the apartment, suite, etc.',
 }
 
 // What tax depends on besides the cart: the shop's rates (public — they're shown at checkout) and settings.
