@@ -58,6 +58,7 @@ export type ExternalNavItem = {
   icon: LucideIcon
   external: true
   superAdminOnly?: boolean
+  needsLanguage?: boolean
 }
 
 // Add screens here as they're built
