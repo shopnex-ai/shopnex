@@ -273,13 +273,16 @@ export function cleanPickupPoint(value: unknown): PickupPoint | null {
 export type SignedPickupPoint = PickupPoint & { signature: string }
 
 const pickupKey = () => createHmac('sha256', shopnexSecret()).update('shopnex:pickup-point:v1').digest()
-// Over the shop, the carrier rate and every stored field in a fixed order: a point listed for one rate (or shop)
-// can't be reused with another, and no field can be changed
-const pickupSignature = (shopId: string, carrierRateId: string, p: PickupPoint) =>
+// A listed point can be ordered for this long: a point that has closed since is not accepted forever
+const PICKUP_POINT_TTL_SECONDS = 2 * 60 * 60
+// Over the shop, the carrier rate, the expiry and every stored field in a fixed order: a point listed for one rate
+// (or shop) can't be reused with another, no field can be changed, and the expiry can't be moved
+const pickupMac = (shopId: string, carrierRateId: string, expires: number, p: PickupPoint) =>
   createHmac('sha256', pickupKey())
     .update(
       JSON.stringify([
         shopId,
+        expires,
         carrierRateId,
         p.id,
         p.name,
@@ -296,16 +299,26 @@ const pickupSignature = (shopId: string, carrierRateId: string, p: PickupPoint) 
     )
     .digest('base64url')
 
+/** `{expiry in unix seconds}.{mac}` */
+const pickupSignature = (shopId: string, carrierRateId: string, p: PickupPoint) => {
+  const expires = Math.floor(Date.now() / 1000) + PICKUP_POINT_TTL_SECONDS
+  return `${expires}.${pickupMac(shopId, carrierRateId, expires, p)}`
+}
+
 /**
  * The point the buyer sent when placing the order, in the stored shape, if it is one this instance listed for that
- * shop and carrier rate (see pickupPoints); null otherwise (unsigned, changed, or listed for another rate).
+ * shop and carrier rate (see pickupPoints) and not long ago; null otherwise (unsigned, changed, expired, or listed
+ * for another rate).
  */
 export function verifyPickupPoint(shopId: string, carrierRateId: string, value: unknown): PickupPoint | null {
   const point = cleanPickupPoint(value)
   const given = (value as { signature?: unknown } | null)?.signature
   if (!point || typeof given !== 'string') return null
-  const expected = Buffer.from(pickupSignature(shopId, carrierRateId, point))
-  const actual = Buffer.from(given)
+  const [expiry, mac = ''] = given.split('.')
+  const expires = Number(expiry)
+  if (!Number.isInteger(expires) || expires < Date.now() / 1000) return null
+  const expected = Buffer.from(pickupMac(shopId, carrierRateId, expires, point))
+  const actual = Buffer.from(mac)
   return actual.length === expected.length && timingSafeEqual(actual, expected) ? point : null
 }
 

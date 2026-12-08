@@ -363,7 +363,8 @@ export const storefrontContract = {
           shippingRateId: z.string().max(200).optional(),
           /**
            * From checkout.pickupPoints for this rate, unchanged (signature included): required when the rate has
-           * `pickupPoint: true`, ignored otherwise. Any other point is refused (PICKUP_POINT_REQUIRED).
+           * `pickupPoint: true`, ignored otherwise. Any other point, or one listed over two hours ago, is refused
+           * (PICKUP_POINT_REQUIRED).
            */
           pickupPoint: ListedPickupPoint.optional(),
           /** From checkout.options; defaults to the first method */
