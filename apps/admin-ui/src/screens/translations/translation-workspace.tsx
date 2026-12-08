@@ -2,7 +2,7 @@
 // the records on the left with whether each is translated, outdated or missing, and the open record on the right, each field with
 // the original beside the translation. The two panes scroll on their own under a fixed toolbar (the layout of the theme editors).
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Navigate } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { sourceDigest } from '@shopnex/languages/contract'
@@ -238,6 +238,9 @@ export function TranslationWorkspace({
         <Skeleton className="m-4 h-24" />
       ) : languages.error ? (
         <p className="p-4 text-sm text-destructive">{languages.error.message}</p>
+      ) : published.length === 0 || !language ? (
+        // Nothing to translate into: the sidebar hides this page, so a link to it lands in Settings → Languages
+        <Navigate to="/admin/settings/languages" replace />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 border-b px-4 py-2 sm:flex sm:flex-wrap sm:items-center">
@@ -301,75 +304,65 @@ export function TranslationWorkspace({
             />
           </div>
 
-          {!language ? (
-            <p className="m-4 max-w-xl text-sm text-muted-foreground">
-              You have not published another language yet.{' '}
-              <Link to="/admin/settings/languages" className="underline">
-                Add a language in Settings → Languages
-              </Link>{' '}
-              and come back here to translate your {noun} into it.
-            </p>
-          ) : (
-            <WorkspaceBody className="flex-col md:flex-row">
-              {/* On a phone the list sits above the record instead of beside it */}
-              <aside className="flex h-52 w-full shrink-0 flex-col border-b md:h-auto md:w-80 md:border-r md:border-b-0">
-                <p className="px-4 py-3 text-sm text-muted-foreground">
-                  {records.loading ? 'Loading…' : `${String(shown.length)} of ${String(records.total)} ${noun}`}
-                </p>
-                <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
-                  {records.error && <li className="p-2 text-sm text-destructive">{records.error.message}</li>}
-                  {shown.map(({ record, status }) => (
-                    <li key={record.id}>
-                      <button
-                        type="button"
-                        onClick={() => onChange({ id: record.id })}
-                        aria-current={open?.record.id === record.id}
-                        className={cn(
-                          'flex w-full flex-col items-start gap-1 rounded-md px-3 py-2 text-left text-sm hover:bg-muted/60',
-                          open?.record.id === record.id && 'bg-muted',
-                        )}
-                      >
-                        <span className="line-clamp-2 font-medium">{record.title || 'Untitled'}</span>
-                        <StatusBadge status={status} checkout={resource === 'checkout'} />
-                      </button>
-                    </li>
-                  ))}
-                  {!records.loading && shown.length === 0 && (
-                    <li className="p-2 text-sm text-muted-foreground">Nothing matches.</li>
-                  )}
-                  {records.more && (
-                    <li className="pt-2">
-                      <Button type="button" variant="outline" size="sm" className="w-full" onClick={records.more}>
-                        Load more
-                      </Button>
-                    </li>
-                  )}
-                </ul>
-              </aside>
-
-              <section className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-                {open && resource === 'checkout' ? (
-                  <CheckoutEditor
-                    key={`${open.record.id}:${language}`}
-                    record={open.record}
-                    language={language}
-                    saved={savedTexts}
-                  />
-                ) : open ? (
-                  <RecordEditor
-                    key={`${resource}:${open.record.id}:${language}`}
-                    resource={resource as Resource}
-                    record={open.record}
-                    language={language}
-                  />
-                ) : (
-                  !records.loading && (
-                    <p className="p-6 text-sm text-muted-foreground">Choose something on the left to translate.</p>
-                  )
+          <WorkspaceBody className="flex-col md:flex-row">
+            {/* On a phone the list sits above the record instead of beside it */}
+            <aside className="flex h-52 w-full shrink-0 flex-col border-b md:h-auto md:w-80 md:border-r md:border-b-0">
+              <p className="px-4 py-3 text-sm text-muted-foreground">
+                {records.loading ? 'Loading…' : `${String(shown.length)} of ${String(records.total)} ${noun}`}
+              </p>
+              <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
+                {records.error && <li className="p-2 text-sm text-destructive">{records.error.message}</li>}
+                {shown.map(({ record, status }) => (
+                  <li key={record.id}>
+                    <button
+                      type="button"
+                      onClick={() => onChange({ id: record.id })}
+                      aria-current={open?.record.id === record.id}
+                      className={cn(
+                        'flex w-full flex-col items-start gap-1 rounded-md px-3 py-2 text-left text-sm hover:bg-muted/60',
+                        open?.record.id === record.id && 'bg-muted',
+                      )}
+                    >
+                      <span className="line-clamp-2 font-medium">{record.title || 'Untitled'}</span>
+                      <StatusBadge status={status} checkout={resource === 'checkout'} />
+                    </button>
+                  </li>
+                ))}
+                {!records.loading && shown.length === 0 && (
+                  <li className="p-2 text-sm text-muted-foreground">Nothing matches.</li>
                 )}
-              </section>
-            </WorkspaceBody>
-          )}
+                {records.more && (
+                  <li className="pt-2">
+                    <Button type="button" variant="outline" size="sm" className="w-full" onClick={records.more}>
+                      Load more
+                    </Button>
+                  </li>
+                )}
+              </ul>
+            </aside>
+
+            <section className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+              {open && resource === 'checkout' ? (
+                <CheckoutEditor
+                  key={`${open.record.id}:${language}`}
+                  record={open.record}
+                  language={language}
+                  saved={savedTexts}
+                />
+              ) : open ? (
+                <RecordEditor
+                  key={`${resource}:${open.record.id}:${language}`}
+                  resource={resource as Resource}
+                  record={open.record}
+                  language={language}
+                />
+              ) : (
+                !records.loading && (
+                  <p className="p-6 text-sm text-muted-foreground">Choose something on the left to translate.</p>
+                )
+              )}
+            </section>
+          </WorkspaceBody>
         </>
       )}
     </Workspace>

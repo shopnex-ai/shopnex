@@ -39,6 +39,7 @@ export type NavItem = {
   icon: LucideIcon
   /** Only this exact path is active */ exact?: boolean
   /** Hidden from everyone else */ superAdminOnly?: boolean
+  /** Hidden until the shop has published a language besides its own */ needsLanguage?: boolean
   /** Pages that belong to this one: shown under it while you are in it or in any of them */
   children?: NavChild[]
   external?: undefined
@@ -81,7 +82,7 @@ export const nav: { label: string; items: NavItem[] }[] = [
           { href: '/admin/online-store/navigation', label: 'Navigation', icon: MenuIcon },
         ],
       },
-      { href: '/admin/translations', label: 'Translations', icon: LanguagesIcon },
+      { href: '/admin/translations', label: 'Translations', icon: LanguagesIcon, needsLanguage: true },
       { href: '/admin/apps', label: 'Apps', icon: BlocksIcon, exact: true },
       { href: '/admin/automations', label: 'Automations', icon: WorkflowIcon },
     ],
