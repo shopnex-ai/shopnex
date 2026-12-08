@@ -238,7 +238,7 @@ export function TranslationWorkspace({
         <Skeleton className="m-4 h-24" />
       ) : languages.error ? (
         <p className="p-4 text-sm text-destructive">{languages.error.message}</p>
-      ) : published.length === 0 ? (
+      ) : published.length === 0 || !language ? (
         // Nothing to translate into: the sidebar hides this page, so a link to it lands in Settings → Languages
         <Navigate to="/admin/settings/languages" replace />
       ) : (
