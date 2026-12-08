@@ -3,10 +3,11 @@
 // rates with a signed request (see @shopnex/marketplace-sdk/shipping). A slow, failing or invalid answer only
 // means no rates from that app: the shop's flat rates and the other apps still show. A rate can need a pickup
 // point: the app then lists the points near the buyer (`pickupPoints`) and the buyer chooses one.
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { callApp, instanceSigner, instanceUrl } from '@shopnex/apps'
 import { type Conn } from '@shopnex/db'
+import { shopnexSecret } from '@shopnex/db/secrets'
 import {
   signPickupPointsRequest,
   signRatesRequest,
@@ -241,8 +242,8 @@ const coordinate = (v: unknown, limit: number) =>
 
 /**
  * A pickup point as stored on an order: only known fields, trimmed and bounded. Null when it lacks what a buyer
- * needs to find it (an id, a name, a street, a city, a country). Used on the app's answer and on what the buyer
- * sends back when placing the order.
+ * needs to find it (an id, a name, a street, a city, a country). Used on the app's answer; what the buyer sends
+ * back goes through verifyPickupPoint.
  */
 export function cleanPickupPoint(value: unknown): PickupPoint | null {
   const p = (value ?? {}) as Record<string, unknown>
@@ -268,13 +269,58 @@ export function cleanPickupPoint(value: unknown): PickupPoint | null {
   }
 }
 
+/** A point as listed to the buyer: signed by this instance, so placing the order can tell it came from the app */
+export type SignedPickupPoint = PickupPoint & { signature: string }
+
+const pickupKey = () => createHmac('sha256', shopnexSecret()).update('shopnex:pickup-point:v1').digest()
+// Over the shop, the carrier rate and every stored field in a fixed order: a point listed for one rate (or shop)
+// can't be reused with another, and no field can be changed
+const pickupSignature = (shopId: string, carrierRateId: string, p: PickupPoint) =>
+  createHmac('sha256', pickupKey())
+    .update(
+      JSON.stringify([
+        shopId,
+        carrierRateId,
+        p.id,
+        p.name,
+        p.address1,
+        p.address2,
+        p.zip,
+        p.city,
+        p.countryCode,
+        p.latitude,
+        p.longitude,
+        p.distanceMeters,
+        p.openingHours,
+      ]),
+    )
+    .digest('base64url')
+
+/**
+ * The point the buyer sent when placing the order, in the stored shape, if it is one this instance listed for that
+ * shop and carrier rate (see pickupPoints); null otherwise (unsigned, changed, or listed for another rate).
+ */
+export function verifyPickupPoint(shopId: string, carrierRateId: string, value: unknown): PickupPoint | null {
+  const point = cleanPickupPoint(value)
+  const given = (value as { signature?: unknown } | null)?.signature
+  if (!point || typeof given !== 'string') return null
+  const expected = Buffer.from(pickupSignature(shopId, carrierRateId, point))
+  const actual = Buffer.from(given)
+  return actual.length === expected.length && timingSafeEqual(actual, expected) ? point : null
+}
+
 export type PickupSearch = PickupPointsRequest['near']
 
 /**
  * The pickup points the app behind a carrier rate offers near a place, for the buyer to choose from. Empty when the
  * rate isn't one of an active, ready service that lists points, or when the app fails (the buyer can search again).
  */
-export async function pickupPoints(shopId: string, carrierRateId: string, near: PickupSearch, conn: Conn) {
+export async function pickupPoints(
+  shopId: string,
+  carrierRateId: string,
+  near: PickupSearch,
+  conn: Conn,
+): Promise<SignedPickupPoint[]> {
   const parsed = parseRateId(carrierRateId)
   if (!parsed || !UUID.test(parsed.serviceId) || !/^[A-Z]{2}$/.test(near.countryCode)) return []
   const [service] = await conn
@@ -300,12 +346,12 @@ export async function pickupPoints(shopId: string, carrierRateId: string, near: 
     })) as { points?: unknown } | null
     if (!Array.isArray(answer?.points)) throw new Error('The app answered without points')
     const seen = new Set<string>()
-    const points: PickupPoint[] = []
+    const points: SignedPickupPoint[] = []
     for (const raw of answer.points) {
       const p = cleanPickupPoint(raw)
       if (!p || seen.has(p.id)) continue
       seen.add(p.id)
-      points.push(p)
+      points.push({ ...p, signature: pickupSignature(shopId, carrierRateId, p) })
       if (points.length === MAX_PICKUP_POINTS) break
     }
     return points

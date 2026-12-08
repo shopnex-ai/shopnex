@@ -8,7 +8,7 @@ import {
   CartLineInput,
   CartLineUpdateInput,
   CheckoutOptions,
-  PickupPoint,
+  ListedPickupPoint,
   Collection,
   Customer,
   CustomerOrder,
@@ -349,7 +349,7 @@ export const storefrontContract = {
         }),
       )
       .errors(notFound)
-      .output(z.object({ points: z.array(PickupPoint) })),
+      .output(z.object({ points: z.array(ListedPickupPoint) })),
     complete: oc
       .route({ method: 'POST', path: '/storefront/carts/{cartId}/complete' })
       .input(
@@ -361,8 +361,11 @@ export const storefrontContract = {
           shippingAddress: MailingAddressInput.optional(),
           /** From checkout.options; defaults to the first rate. No rates configured = no shipping charge */
           shippingRateId: z.string().max(200).optional(),
-          /** From checkout.pickupPoints: required when the rate has `pickupPoint: true`, ignored otherwise */
-          pickupPoint: PickupPoint.optional(),
+          /**
+           * From checkout.pickupPoints for this rate, unchanged (signature included): required when the rate has
+           * `pickupPoint: true`, ignored otherwise. Any other point is refused (PICKUP_POINT_REQUIRED).
+           */
+          pickupPoint: ListedPickupPoint.optional(),
           /** From checkout.options; defaults to the first method */
           paymentMethodId: z.uuid().optional(),
           note: z.string().trim().max(1000).optional(),

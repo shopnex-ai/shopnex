@@ -359,6 +359,12 @@ export const PickupPoint = z.object({
   openingHours: z.string().max(500).nullable().optional(),
 })
 
+/** A pickup point as checkout.pickupPoints lists it: send it back unchanged, signature included, to complete */
+export const ListedPickupPoint = PickupPoint.extend({
+  /** Proves the point was listed for this shop and shipping rate; placing the order checks it */
+  signature: z.string().min(1).max(200),
+})
+
 export const OrderFulfillment = z.object({
   trackingCompany: z.string().nullable(),
   trackingNumber: z.string().nullable(),
@@ -454,6 +460,7 @@ export type CustomFields = z.infer<typeof CustomFields>
 export type Customer = z.infer<typeof Customer>
 export type CustomerOrder = z.infer<typeof CustomerOrder>
 export type PickupPoint = z.infer<typeof PickupPoint>
+export type ListedPickupPoint = z.infer<typeof ListedPickupPoint>
 export type OrderAddress = z.infer<typeof OrderAddress>
 export type SelectedOption = z.infer<typeof SelectedOption>
 export type ProductOptionValue = z.infer<typeof ProductOptionValue>

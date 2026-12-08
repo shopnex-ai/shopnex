@@ -1,7 +1,7 @@
 import { publicFn } from '@/lib/server-fn'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
-import { CartError, carrierService, cartService, checkoutService } from '@shopnex/cart'
+import { CartError, carrierService, cartService, checkoutService, type CheckoutInput } from '@shopnex/cart'
 import { clientIp } from '@shopnex/auth'
 import { abandonedCartService } from '@shopnex/email'
 import { OrderError, orderService } from '@shopnex/orders'
@@ -201,7 +201,8 @@ export const placeOrder = publicFn({ method: 'POST' })
           phone,
           shippingAddress: checkoutService.toMailingAddress({ ...address, phone }),
           shippingRateId,
-          pickupPoint: pickupPoint ? carrierService.cleanPickupPoint(parseJson(pickupPoint)) : null,
+          // As listed (signature included): checkout checks it is a point listed for this rate
+          pickupPoint: pickupPoint ? (parseJson(pickupPoint) as CheckoutInput['pickupPoint']) : null,
           paymentMethodId,
           note,
           giftCardCode: data.giftCardCode,

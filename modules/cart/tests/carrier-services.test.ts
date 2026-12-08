@@ -503,7 +503,9 @@ describe('pickup points', () => {
         : { status: 200, body: { rates: [] } }
     const points = await carrierService.pickupPoints(SHOP, `carrier:${service.id}:relay:fr`, near, db)
     assert.equal(points.length, 50)
-    assert.deepEqual(points[0], {
+    assert.ok(points.every((p) => typeof p.signature === 'string' && p.signature.length > 20))
+    const { signature: _signature, ...first } = points[0]!
+    assert.deepEqual(first, {
       id: 'A',
       name: 'Tabac du Port',
       address1: '1 quai du Port',
@@ -563,6 +565,20 @@ describe('pickup points', () => {
       answer = () => a
       assert.deepEqual(await carrierService.pickupPoints(SHOP, `carrier:${service.id}:relay`, near, db), [])
     }
+  })
+
+  test('verifyPickupPoint accepts a listed point, unchanged, for its shop and rate only', async () => {
+    const { service } = await configured({ pickupPath: '/points' })
+    answer = () => ({ status: 200, body: { points: [point('A')] } })
+    const rate = `carrier:${service.id}:relay`
+    const [listed] = await carrierService.pickupPoints(SHOP, rate, near, db)
+    const { signature: _s, ...stored } = listed!
+    assert.deepEqual(carrierService.verifyPickupPoint(SHOP, rate, listed), stored)
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, stored), null, 'unsigned')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, { ...listed, city: 'Aix' }), null, 'changed')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, `carrier:${service.id}:home`, listed), null, 'other rate')
+    assert.equal(carrierService.verifyPickupPoint(OTHER_SHOP, rate, listed), null, 'other shop')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, { ...listed, signature: 'short' }), null, 'bad signature')
   })
 
   test('cleanPickupPoint keeps a point a buyer can find, in the stored shape, and refuses the rest', () => {

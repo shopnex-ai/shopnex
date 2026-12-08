@@ -27,8 +27,11 @@ export type CheckoutInput = {
   shippingAddress?: MailingAddress
   /** Defaults to the shop's first active rate */
   shippingRateId?: string
-  /** Where to collect the parcel, when the chosen carrier rate needs a pickup point (ignored otherwise) */
-  pickupPoint?: PickupPoint | null
+  /**
+   * Where to collect the parcel, when the chosen carrier rate needs a pickup point (ignored otherwise): one of the
+   * points listed for that rate (carrierService.pickupPoints), unchanged, with its signature
+   */
+  pickupPoint?: (PickupPoint & { signature?: string }) | null
   /** Defaults to the shop's first active method */
   paymentMethodId?: string
   note?: string
@@ -334,11 +337,11 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
   // price is its answer now (asked again here, outside the transaction since it calls another server), whatever the
   // browser showed
   let carrierRate: Awaited<ReturnType<typeof carrierService.quote>>[number] | null = null
-  // Kept only for a rate that needs one, and only in the shape stored on orders
-  const point = input.pickupPoint ? carrierService.cleanPickupPoint(input.pickupPoint) : null
+  // Only a point this instance listed for the chosen rate counts (the API can send anything); stored shape
+  const chose = input.shippingRateId
+  const point = input.pickupPoint && chose ? carrierService.verifyPickupPoint(shopId, chose, input.pickupPoint) : null
   const found = await cartService.findByToken(shopId, token, conn)
   if (found && found.status !== 'completed') {
-    const chose = input.shippingRateId
     if (input.shippingAddress?.countryCode) {
       const quoted = await carrierService.quote(
         shopId,
@@ -348,7 +351,8 @@ async function placeOrder(shopId: string, token: string, input: CheckoutInput, c
       if (quoted.length > 0) {
         carrierRate = (chose ? quoted.find((r) => r.id === chose) : quoted[0]) ?? null
         if (!carrierRate) throw new CartError('INVALID_SHIPPING_RATE', 'Choose an available shipping method')
-        if (carrierRate.pickupPoint && !point) throw new CartError('PICKUP_POINT_REQUIRED', 'Choose a pickup point')
+        if (carrierRate.pickupPoint && !point)
+          throw new CartError('PICKUP_POINT_REQUIRED', 'Choose a pickup point from the list for this shipping method')
       }
     }
     if (!carrierRate && chose && carrierService.isCarrierRateId(chose)) {
