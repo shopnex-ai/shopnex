@@ -476,7 +476,9 @@ describe('checking out', () => {
       giftCardError: null,
       dueAmount: money(4500),
     })
-    assert.deepEqual(o.shippingRates, [{ id: rate.id, title: 'Standard', description: null, price: money(500) }])
+    assert.deepEqual(o.shippingRates, [
+      { id: rate.id, title: 'Standard', description: null, price: money(500), pickupPoint: false },
+    ])
     assert.deepEqual(o.paymentMethods, [
       { id: method.id, name: 'Bank transfer', additionalDetails: 'Details', offsite: false },
     ])
@@ -493,6 +495,23 @@ describe('checking out', () => {
     await assert.rejects(
       run(sf.checkout!.options, { cartId: cart.id, countryCode: 'france' }),
       (e: unknown) => e instanceof ORPCError && e.code === 'BAD_REQUEST',
+    )
+  })
+
+  test('pickupPoints: none for a rate that needs none; an unknown cart is NOT_FOUND', async () => {
+    const { rate, cart } = await ready()
+    assert.deepEqual(
+      await run(sf.checkout!.pickupPoints, {
+        cartId: cart.id,
+        shippingRateId: rate.id,
+        countryCode: 'FR',
+        zip: '13002',
+      }),
+      { points: [] },
+    )
+    await assert.rejects(
+      run(sf.checkout!.pickupPoints, { cartId: MISSING, shippingRateId: rate.id, countryCode: 'FR' }),
+      (e: unknown) => e instanceof ORPCError && e.code === 'NOT_FOUND',
     )
   })
 

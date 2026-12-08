@@ -246,6 +246,7 @@ export function toCustomerOrder(o: OrderRow, fields: FieldsView): CustomerOrder 
       createdAt: f.createdAt.toISOString(),
     })),
     shippingAddress: toOrderAddress(o.shippingAddress),
+    pickupPoint: o.shippingLines[0]?.pickupPoint ?? null,
     customFields: fields(o.customFields),
   }
 }
