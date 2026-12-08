@@ -57,7 +57,7 @@ touch .env && chmod 600 .env && printf 'SHOPNEX_VERSION=%s\nDOMAIN=%s\nAPP_URL=%
 docker compose pull -q
 docker compose up -d --remove-orphans
 
-printf '\nShopNex %s is starting. Open %s/admin/setup in a minute to create the owner account.\n' "$VERSION" "$APP_URL"
-printf 'The setup page asks for this token, so only you can create the owner account: %s\n' "$SETUP_TOKEN"
+printf '\nShopNex %s is starting. Give it a minute, then create the owner account.\n' "$VERSION"
+printf 'Open this link to create the owner account (the setup page asks for the token in it, so only you can): %s/admin/setup#token=%s\n' "$APP_URL" "$SETUP_TOKEN"
 printf 'Finish setup right away. The token stays in %s/.env.\n' "$DIR"
 printf 'Config: %s/.env   Logs: cd %s && docker compose logs -f   Update: run this command again.\n' "$DIR" "$DIR"

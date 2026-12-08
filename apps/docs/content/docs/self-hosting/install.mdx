@@ -9,9 +9,9 @@ The installer sets up Docker if needed, then runs the released ShopNex images an
 
 <code>{`curl -fsSL ${SITE_URL}/install.sh | sudo sh`}</code>
 
-When it finishes, open the address it prints and complete the setup wizard at `/admin/setup`. The wizard asks for the
-setup token the installer printed (it is also the `SETUP_TOKEN` line in `/opt/shopnex/.env`), so a stranger who finds
-the address first cannot create the owner account.
+When it finishes, open the setup link it prints (it ends in `#token=…`) to complete the setup wizard. The wizard asks for
+a setup token, which the link fills in. It is also the `SETUP_TOKEN` line in `/opt/shopnex/.env`, to type by hand if you
+open `/admin/setup` without the link. A stranger who finds the address first cannot create the owner account.
 
 <Callout type="warn">
   Complete the setup wizard right after installing, and keep the token private until you have. Installs that do not set
