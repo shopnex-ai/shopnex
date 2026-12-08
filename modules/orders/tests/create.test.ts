@@ -6,6 +6,7 @@ import { after, before, beforeEach, describe, test } from 'node:test'
 import { shops } from '@shopnex/core/schema'
 import * as fx from './fixtures'
 import { orders } from '../src/orders.schema'
+import { orderDetailOutput } from '../src/orders.contract'
 import { productVariants } from '@shopnex/catalog/schema'
 
 const { db, eq, orderService, SHOP, OTHER_SHOP } = fx
@@ -188,6 +189,33 @@ describe('shipping', () => {
       o.shippingLines.map((s) => [s.title, s.code, s.priceCents, s.discountCents]),
       [['Standard', 'std', 599, 0]],
     )
+  })
+
+  test('a pickup point is kept on the shipping line, in the admin API shape and in the order.created webhook', async () => {
+    const pickupPoint = {
+      id: '012345',
+      name: 'Tabac du Port',
+      address1: '1 quai du Port',
+      address2: null,
+      zip: '13002',
+      city: 'Marseille',
+      countryCode: 'FR',
+      latitude: 43.29,
+      longitude: 5.37,
+      distanceMeters: 350,
+      openingHours: 'Lun-Sam 8-19',
+    }
+    const sent = await fx.hook(['order.created'])
+    const o = await fx.place({
+      shipping: { title: 'Mondial Relay', code: 'carrier:x:relay', priceCents: 490, freeAboveCents: null, pickupPoint },
+    })
+    assert.deepEqual(o.shippingLines[0]?.pickupPoint, pickupPoint)
+    const [delivery] = await sent()
+    assert.deepEqual((delivery?.data.shippingLines as { pickupPoint: unknown }[])[0]?.pickupPoint, pickupPoint)
+    // The admin API / webhook schema keeps it as is
+    assert.deepEqual(orderDetailOutput.shape.shippingLines.element.shape.pickupPoint.parse(pickupPoint), pickupPoint)
+    const home = await fx.place({ shipping: { title: 'Home', code: 'home', priceCents: 790, freeAboveCents: null } })
+    assert.equal(home.shippingLines[0]?.pickupPoint, null)
   })
 
   test('free once the subtotal reaches the threshold, exactly', async () => {

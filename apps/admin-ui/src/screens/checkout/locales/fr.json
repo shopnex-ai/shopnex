@@ -52,6 +52,16 @@
     "checkFields": "Vérifiez les champs en surbrillance.",
     "expired": "Ce panier a expiré."
   },
+  "pickup": {
+    "title": "Point relais",
+    "hint": "Choisissez où retirer votre colis.",
+    "near": "Code postal ou ville",
+    "search": "Rechercher",
+    "searching": "Recherche des points relais…",
+    "none": "Aucun point relais trouvé ici. Essayez un autre code postal ou une autre ville.",
+    "choose": "Choisissez un point relais",
+    "away": "à {{ distance }}"
+  },
   "validation": {
     "email": "Saisissez une adresse e-mail valide",
     "lastName": "Saisissez un nom",
@@ -90,7 +100,8 @@
     "contactYou": "La boutique vous contactera au sujet du paiement. Total à payer : {{ total }}.",
     "reference": "Utilisez {{ name }} comme référence de paiement. Votre commande est expédiée dès réception du paiement.",
     "shippingTo": "Livraison à",
-    "continueShopping": "Continuer mes achats"
+    "continueShopping": "Continuer mes achats",
+    "pickupAt": "Point relais"
   },
   "offsite": {
     "waiting": "En attente de la confirmation de votre paiement. Cette page se met à jour toute seule. Si vous n'avez pas terminé de payer, continuez ci-dessous.",

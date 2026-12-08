@@ -58,6 +58,8 @@ export const buyerIn = (say: Say) =>
       phone: optional(40),
       // A flat rate's id, or carrier:{service}:{code} for a carrier service's live rate
       shippingRateId: z.string().max(200).optional(),
+      // The chosen pickup point (JSON, as the carrier app listed it) when the rate needs one; the server checks it
+      pickupPoint: z.string().max(4000).optional(),
       paymentMethodId: z.uuid(say('validation.paymentMethod')),
       note: optional(1000),
     })

@@ -495,6 +495,17 @@ describe('shop B’s storefront cannot reach shop A by id or handle', () => {
     )
     assertRefused(
       await attack(
+        '/storefront/carts/{cartId}/pickup-points',
+        {
+          method: 'GET',
+          path: `${base}/pickup-points?shippingRateId=${encodeURIComponent('carrier:none:none')}&countryCode=FR`,
+        },
+        keyB,
+      ),
+      'GET pickup-points',
+    )
+    assertRefused(
+      await attack(
         '/storefront/carts/{cartId}/lines',
         { method: 'POST', path: `${base}/lines`, body: { lines: [{ merchandiseId: variant.id, quantity: 1 }] } },
         keyB,
