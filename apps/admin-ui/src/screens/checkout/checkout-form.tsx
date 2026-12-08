@@ -13,7 +13,7 @@ import {
   FieldSet,
 } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
-import { buyerIn, postalCodeRequired, regionRequired } from './buyer-schema'
+import { buyerIn, postalCodeRequired, regionRequired, type FieldRules } from './buyer-schema'
 import { findPickupPoints, placeOrder, quoteRates, saveReminderContact, type CheckoutFields } from './functions'
 import type { PickupPoint } from '@shopnex/marketplace-sdk/shipping'
 import { useSay } from './say-context'
@@ -35,6 +35,8 @@ export type CheckoutOptionsView = {
   liveRates: boolean
   shippingRates: ShippingRateView[]
   paymentMethods: { id: string; name: string; additionalDetails: string | null; offsite: boolean }[]
+  /** The shop's rules for the buyer's phone, company and second address line */
+  fields: FieldRules
 }
 
 export function CheckoutForm({
@@ -55,7 +57,7 @@ export function CheckoutForm({
 }) {
   const { language, say } = useSay()
   // The server's schema, so the browser rejects exactly what `placeOrder` would. Values stay the raw strings typed
-  const buyer = useMemo(() => buyerIn(say), [say])
+  const buyer = useMemo(() => buyerIn(say, options.fields), [say, options.fields])
   const form = useZodForm(buyer, {
     mode: 'onTouched',
     defaultValues: {
@@ -213,11 +215,14 @@ export function CheckoutForm({
       ? say('form.continueToPayment')
       : say('form.placeOrder')
 
-  const optionalAddressFields: OptionalField[] = [
+  // The shop decides for each one: hidden (not asked), optional (behind "+ Add") or required (always shown)
+  const extraAddressFields: OptionalField[] = [
     { name: 'address2', label: say('form.address2'), props: { autoComplete: 'address-line2' } },
     { name: 'company', label: say('form.company'), props: { autoComplete: 'organization' } },
     { name: 'phone', label: say('form.phone'), props: { type: 'tel', autoComplete: 'tel' } },
   ]
+  const optionalAddressFields = extraAddressFields.filter((f) => options.fields[f.name] === 'optional')
+  const requiredAddressFields = extraAddressFields.filter((f) => options.fields[f.name] === 'required')
 
   return (
     <form
@@ -309,6 +314,9 @@ export function CheckoutForm({
               autoComplete="address-level1"
             />
           </div>
+          {requiredAddressFields.map((item) => (
+            <TextField key={item.name} control={control} name={item.name} label={item.label} required {...item.props} />
+          ))}
           {optionalFields(optionalAddressFields)}
           {addLinks(optionalAddressFields)}
         </FieldGroup>

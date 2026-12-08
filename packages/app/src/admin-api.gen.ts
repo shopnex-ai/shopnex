@@ -2353,6 +2353,12 @@ export interface operations {
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
+                        /** @enum {string} */
+                        checkoutPhone: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutCompany: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutAddress2: "hidden" | "optional" | "required";
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;
@@ -2386,6 +2392,12 @@ export interface operations {
                     cookieBanner?: boolean;
                     customerAccounts?: boolean;
                     shipToCountries?: string[];
+                    /** @enum {string} */
+                    checkoutPhone?: "hidden" | "optional" | "required";
+                    /** @enum {string} */
+                    checkoutCompany?: "hidden" | "optional" | "required";
+                    /** @enum {string} */
+                    checkoutAddress2?: "hidden" | "optional" | "required";
                 };
             };
         };
@@ -2417,6 +2429,12 @@ export interface operations {
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
+                        /** @enum {string} */
+                        checkoutPhone: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutCompany: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutAddress2: "hidden" | "optional" | "required";
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;

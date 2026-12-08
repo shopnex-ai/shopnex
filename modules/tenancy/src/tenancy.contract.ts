@@ -3,7 +3,7 @@
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod'
 import { z } from 'zod'
 import { STAFF_ROLES, shopDomains, shopInvitations, shopMembers } from './tenancy.schema'
-import { API_SCOPES, apiTokens, shops } from '@shopnex/core/schema'
+import { API_SCOPES, CHECKOUT_FIELD_RULES, apiTokens, shops } from '@shopnex/core/schema'
 import { canonicalLanguage } from '@shopnex/languages/contract'
 
 const scopes = z.array(z.enum(API_SCOPES))
@@ -31,6 +31,10 @@ export const shopInput = createInsertSchema(shops, {
   taxId: (s) => s.trim().max(50),
   // ISO 3166-1 alpha-2, upper case
   shipToCountries: () => z.array(z.string().regex(/^[A-Z]{2}$/)).max(250),
+  // Checkout fields: hidden, optional (the default) or required
+  checkoutPhone: () => z.enum(CHECKOUT_FIELD_RULES),
+  checkoutCompany: () => z.enum(CHECKOUT_FIELD_RULES),
+  checkoutAddress2: () => z.enum(CHECKOUT_FIELD_RULES),
 }).pick({
   name: true,
   currency: true,
@@ -47,9 +51,15 @@ export const shopInput = createInsertSchema(shops, {
   cookieBanner: true,
   customerAccounts: true,
   shipToCountries: true,
+  checkoutPhone: true,
+  checkoutCompany: true,
+  checkoutAddress2: true,
 })
 
 export const shopOutput = createSelectSchema(shops).extend({
+  checkoutPhone: z.enum(CHECKOUT_FIELD_RULES),
+  checkoutCompany: z.enum(CHECKOUT_FIELD_RULES),
+  checkoutAddress2: z.enum(CHECKOUT_FIELD_RULES),
   /** True when the Storefront URL is derived from the shop's domains and can't be set (multi-tenant mode) */
   storefrontUrlManaged: z.boolean(),
 })

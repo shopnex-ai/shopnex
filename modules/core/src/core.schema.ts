@@ -23,6 +23,9 @@ export const user = pgTable('user', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
+export const CHECKOUT_FIELD_RULES = ['hidden', 'optional', 'required'] as const
+export type CheckoutFieldRule = (typeof CHECKOUT_FIELD_RULES)[number]
+
 export const shops = pgTable('shops', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -67,6 +70,12 @@ export const shops = pgTable('shops', {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
+  // Settings -> General -> Checkout fields (Shopify: Settings → Checkout → Customer information). The buyer's phone,
+  // company and second address line at checkout: hidden, optional (behind "+ Add", the default) or required. Required
+  // is enforced by the server too, so the Storefront API's complete refuses an order without it.
+  checkoutPhone: text('checkout_phone').$type<CheckoutFieldRule>().notNull().default('optional'),
+  checkoutCompany: text('checkout_company').$type<CheckoutFieldRule>().notNull().default('optional'),
+  checkoutAddress2: text('checkout_address2').$type<CheckoutFieldRule>().notNull().default('optional'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 

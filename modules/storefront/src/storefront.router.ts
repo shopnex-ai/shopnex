@@ -372,6 +372,7 @@ export const storefrontRouter = storefront.router({
           pickupPoint: r.pickupPoint,
         })),
         paymentMethods: options.paymentMethods,
+        fields: options.fields,
       }
     }),
     pickupPoints: storefront.checkout.pickupPoints.handler(async ({ input, context }) => {

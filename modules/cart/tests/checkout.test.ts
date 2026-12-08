@@ -116,6 +116,7 @@ describe('what the buyer can choose', () => {
 
   test('a shop with nothing set up offers nothing', async () => {
     assert.deepEqual(await checkoutService.options(SHOP, 1000, db), {
+      fields: { phone: 'optional', company: 'optional', address2: 'optional' },
       liveRates: false,
       shippingRates: [],
       paymentMethods: [],
@@ -233,6 +234,77 @@ describe('placing the order', () => {
     return { rate, method, p, c }
   }
   const order = async (id: string) => (await db.select().from(orders).where(eq(orders.id, id)))[0]!
+
+  test('checkout fields: the options carry the shop’s rules; a required field is enforced by the server, hidden and optional are not', async () => {
+    const { rate, c } = await ready()
+    const place = (extra: { phone?: string; address?: Partial<typeof ADDRESS> } = {}) =>
+      checkoutService.complete(
+        SHOP,
+        c.token,
+        {
+          email: 'a@example.test',
+          phone: extra.phone,
+          shippingAddress: { ...ADDRESS, ...extra.address },
+          shippingRateId: rate.id,
+        },
+        RETURN,
+        db,
+      )
+    const missing = (field: string) => (e: unknown) =>
+      e instanceof CartError && e.code === 'CHECKOUT_FIELD_REQUIRED' && e.data.field === field
+    const rules = (phone: string, company: string, address2: string) =>
+      db
+        .update(shops)
+        .set({ checkoutPhone: phone as never, checkoutCompany: company as never, checkoutAddress2: address2 as never })
+        .where(eq(shops.id, SHOP))
+    try {
+      assert.deepEqual((await checkoutService.options(SHOP, 0, db)).fields, {
+        phone: 'optional',
+        company: 'optional',
+        address2: 'optional',
+      })
+      await rules('required', 'required', 'hidden')
+      assert.deepEqual((await checkoutService.options(SHOP, 0, db)).fields, {
+        phone: 'required',
+        company: 'required',
+        address2: 'hidden',
+      })
+      await assert.rejects(place({ address: { company: 'Acme' } }), missing('phone'))
+      await assert.rejects(place({ phone: '   ', address: { company: 'Acme' } }), missing('phone'))
+      await assert.rejects(place({ phone: '+33612345678' }), missing('company'))
+      assert.equal((await cartService.findByToken(SHOP, c.token, db))?.status, 'active', 'nothing placed')
+      // The phone counts from the buyer or the shipping address
+      assert.equal((await place({ address: { company: 'Acme', phone: '+33612345678' } })).alreadyCompleted, false)
+    } finally {
+      await rules('optional', 'optional', 'optional')
+    }
+  })
+
+  test('checkout fields: a required second address line is enforced like the others', async () => {
+    const { rate, c } = await ready()
+    try {
+      await db.update(shops).set({ checkoutAddress2: 'required' }).where(eq(shops.id, SHOP))
+      const place = (address2?: string) =>
+        checkoutService.complete(
+          SHOP,
+          c.token,
+          {
+            email: 'a@example.test',
+            shippingAddress: { ...ADDRESS, address2: address2 ?? null },
+            shippingRateId: rate.id,
+          },
+          RETURN,
+          db,
+        )
+      await assert.rejects(
+        place(),
+        (e: unknown) => e instanceof CartError && e.code === 'CHECKOUT_FIELD_REQUIRED' && e.data.field === 'address2',
+      )
+      assert.equal((await place('Apt 4')).alreadyCompleted, false)
+    } finally {
+      await db.update(shops).set({ checkoutAddress2: 'optional' }).where(eq(shops.id, SHOP))
+    }
+  })
 
   test('a shop that lists its ship-to countries refuses an address elsewhere; an empty list has no limit', async () => {
     const { rate, c } = await ready()
