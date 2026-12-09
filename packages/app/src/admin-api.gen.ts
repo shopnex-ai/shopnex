@@ -2353,6 +2353,12 @@ export interface operations {
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
+                        /** @enum {string} */
+                        checkoutPhone: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutCompany: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutAddress2: "hidden" | "optional" | "required";
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;
@@ -2386,6 +2392,12 @@ export interface operations {
                     cookieBanner?: boolean;
                     customerAccounts?: boolean;
                     shipToCountries?: string[];
+                    /** @enum {string} */
+                    checkoutPhone?: "hidden" | "optional" | "required";
+                    /** @enum {string} */
+                    checkoutCompany?: "hidden" | "optional" | "required";
+                    /** @enum {string} */
+                    checkoutAddress2?: "hidden" | "optional" | "required";
                 };
             };
         };
@@ -2417,6 +2429,12 @@ export interface operations {
                         cookieBanner: boolean;
                         customerAccounts: boolean;
                         shipToCountries: string[];
+                        /** @enum {string} */
+                        checkoutPhone: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutCompany: "hidden" | "optional" | "required";
+                        /** @enum {string} */
+                        checkoutAddress2: "hidden" | "optional" | "required";
                         /** Format: date-time */
                         createdAt: string;
                         storefrontUrlManaged: boolean;
@@ -4541,6 +4559,19 @@ export interface operations {
                             code: string | null;
                             priceCents: number;
                             discountCents: number;
+                            pickupPoint: {
+                                id: string;
+                                name: string;
+                                address1: string;
+                                address2?: string | null;
+                                zip: string | null;
+                                city: string;
+                                countryCode: string;
+                                latitude?: number | null;
+                                longitude?: number | null;
+                                distanceMeters?: number | null;
+                                openingHours?: string | null;
+                            } | null;
                         }[];
                     };
                 };
@@ -4634,6 +4665,19 @@ export interface operations {
                             code: string | null;
                             priceCents: number;
                             discountCents: number;
+                            pickupPoint: {
+                                id: string;
+                                name: string;
+                                address1: string;
+                                address2?: string | null;
+                                zip: string | null;
+                                city: string;
+                                countryCode: string;
+                                latitude?: number | null;
+                                longitude?: number | null;
+                                distanceMeters?: number | null;
+                                openingHours?: string | null;
+                            } | null;
                         }[];
                         transactions: {
                             /** Format: uuid */
@@ -4779,6 +4823,19 @@ export interface operations {
                             code: string | null;
                             priceCents: number;
                             discountCents: number;
+                            pickupPoint: {
+                                id: string;
+                                name: string;
+                                address1: string;
+                                address2?: string | null;
+                                zip: string | null;
+                                city: string;
+                                countryCode: string;
+                                latitude?: number | null;
+                                longitude?: number | null;
+                                distanceMeters?: number | null;
+                                openingHours?: string | null;
+                            } | null;
                         }[];
                         transactions: {
                             /** Format: uuid */
@@ -8643,6 +8700,7 @@ export interface operations {
                     name: string;
                     /** Format: uri */
                     ratesUrl: string;
+                    pickupPointsUrl?: string | null;
                     ready: boolean;
                 };
             };

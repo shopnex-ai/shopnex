@@ -99,6 +99,8 @@ export const carrierServices = pgTable(
     // Shown at checkout next to the rates it quotes, e.g. "CJ Dropshipping"
     name: text('name').notNull(),
     ratesUrl: text('rates_url').notNull(),
+    // Receives signed PickupPointsRequests, for rates that need the buyer to choose a pickup point (null: none)
+    pickupPointsUrl: text('pickup_points_url'),
     active: boolean('active').notNull().default(true),
     ready: boolean('ready').notNull().default(true),
     createdAt: timestamp('created_at').notNull().defaultNow(),

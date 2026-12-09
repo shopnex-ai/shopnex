@@ -56,6 +56,8 @@ function fromCart(error: CartError) {
         : undefined
     case 'INVALID_SHIPPING_RATE':
     case 'INVALID_PAYMENT_METHOD':
+    case 'PICKUP_POINT_REQUIRED':
+    case 'CHECKOUT_FIELD_REQUIRED':
     case 'GIFT_CARD_NOT_APPLICABLE':
       return badRequest(error)
   }

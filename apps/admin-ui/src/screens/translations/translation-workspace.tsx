@@ -2,7 +2,7 @@
 // the records on the left with whether each is translated, outdated or missing, and the open record on the right, each field with
 // the original beside the translation. The two panes scroll on their own under a fixed toolbar (the layout of the theme editors).
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Navigate } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { sourceDigest } from '@shopnex/languages/contract'
@@ -192,8 +192,7 @@ export function TranslationWorkspace({
   const [filter, setFilter] = useState<Filter>('all')
 
   const published = languages.data?.languages ?? []
-  // A shop with no other language has the checkout to reword in its own
-  const resource = search.resource ?? (languages.data && published.length === 0 ? 'checkout' : 'product')
+  const resource = search.resource ?? 'product'
   // The checkout can be reworded in the shop's own language too; records are only translated into the others
   const choices = resource === 'checkout' && languages.data ? [languages.data.default, ...published] : published
   const language = search.language && choices.includes(search.language) ? search.language : choices[0]
@@ -239,21 +238,9 @@ export function TranslationWorkspace({
         <Skeleton className="m-4 h-24" />
       ) : languages.error ? (
         <p className="p-4 text-sm text-destructive">{languages.error.message}</p>
-      ) : !language ? (
-        <div className="m-4 max-w-xl space-y-2 text-sm text-muted-foreground">
-          <p>You have not published another language yet.</p>
-          <p>
-            <Link to="/admin/translations" search={{ resource: 'checkout' }} className="underline">
-              Reword the checkout in your own language
-            </Link>
-          </p>
-          <p>
-            <Link to="/admin/settings/languages" className="underline">
-              Add a language in Settings → Languages
-            </Link>{' '}
-            and come back here to translate your products, collections and pages into it.
-          </p>
-        </div>
+      ) : published.length === 0 || !language ? (
+        // Nothing to translate into: the sidebar hides this page, so a link to it lands in Settings → Languages
+        <Navigate to="/admin/settings/languages" replace />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 border-b px-4 py-2 sm:flex sm:flex-wrap sm:items-center">

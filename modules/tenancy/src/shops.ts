@@ -73,6 +73,9 @@ export async function updateShop(
       | 'cookieBanner'
       | 'customerAccounts'
       | 'shipToCountries'
+      | 'checkoutPhone'
+      | 'checkoutCompany'
+      | 'checkoutAddress2'
     >
   >,
 ) {
