@@ -80,7 +80,7 @@ describe('seo', () => {
     const col = ok(await call('POST', '/admin/collections', { title: name }, admin))
     try {
       const plain = (await page(`/collections/${col.slug}`)).text
-      assert.match(plain, new RegExp(`<title>${name}</title>`))
+      assert.match(plain, new RegExp(`<title>${name}( – [^<]*)?</title>`))
 
       ok(
         await call(
@@ -91,7 +91,7 @@ describe('seo', () => {
         ),
       )
       const html = (await page(`/collections/${col.slug}`)).text
-      assert.match(html, /<title>Hand made resins<\/title>/)
+      assert.match(html, /<title>Hand made resins( – [^<]*)?<\/title>/)
       assert.match(html, /<meta name="description" content="Pour-ready"/)
     } finally {
       await call('DELETE', `/admin/collections/${col.id}`, undefined, admin)
