@@ -17,7 +17,8 @@
 ' -%}
 <main class="mx-auto max-w-[1240px] px-4 xl:px-0">
   <hr class="m-0 border-line" />
-  {% render 'breadcrumbs', parent: collections.all, current: product.title %}
+  {% assign crumb_parent = product.collections.first | default: collections.all %}
+  {% render 'breadcrumbs', parent: crumb_parent, current: product.title %}
 
   <section class="flex flex-col gap-5 pb-12 md:flex-row md:gap-10 md:pb-20" data-product-form>
     <script type="application/json" data-product-json>

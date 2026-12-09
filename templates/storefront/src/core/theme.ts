@@ -282,7 +282,7 @@ function templateObjects(
     }
     case 'product': {
       const { product } = page
-      const drop = new ProductDrop(product, url.searchParams.get('variant'))
+      const drop = new ProductDrop(product, url.searchParams.get('variant'), loader)
       // Shopify's product recommendations: others from the product's first collection
       const first = product.collectionHandles[0]
       const recommendations = {
@@ -412,6 +412,13 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
   const say = (key: string, vars?: Record<string, string>) =>
     key in messages ? translateKey(theme.dir, language, key, vars) : undefined
   const [objects, meta] = templateObjects(page, url, loader, say)
+  // The collection a breadcrumb goes through: the page's own, or the product's first
+  const crumbCollection =
+    page.template === 'collection'
+      ? page.collection
+      : page.template === 'product'
+        ? ((await loader.collections()).find((c) => c.handle === page.product.collectionHandles[0]) ?? null)
+        : null
   // The account pages' words: core's, or the theme's own `customer.*` text
   const account = page.template === 'account' ? page.build(accountText(language, messages), language) : null
   if (account) meta.title = account.title
@@ -469,7 +476,7 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
     content_for_header: new SafeHtml(
       contentForHeader(
         loaded.preview,
-        seoTags(page, url, shop, loaded.preview),
+        seoTags(page, url, shop, loaded.preview, crumbCollection),
         Boolean(shop?.cookieBanner),
         appHeaderTags(page, shop?.scripts ?? [], loaded.preview),
         scriptMessages(theme.dir, localization.language.iso_code),

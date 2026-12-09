@@ -98,6 +98,31 @@ describe('seo', () => {
     }
   })
 
+  test('breadcrumbs: a product goes through its first collection, a collection page is home › collection', async () => {
+    await fx.init()
+    const admin = await fx.token(['write_products'])
+    const run = Date.now().toString(36)
+    const col = ok(await call('POST', '/admin/collections', { title: `E2E crumb ${run}` }, admin))
+    const product = ok(
+      await call('POST', '/admin/products', { title: `E2E crumb product ${run}`, priceCents: 900 }, admin),
+    )
+    try {
+      ok(await call('POST', `/admin/collections/${col.id}/products`, { productId: product.id }, admin))
+      const names = (html: string) =>
+        jsonLd(html)
+          .find((d) => d['@type'] === 'BreadcrumbList')
+          ?.itemListElement.map((i: { name: string }) => i.name)
+
+      const productPage = (await page(`/products/${product.slug}`)).text
+      assert.deepEqual(names(productPage), ['Home', `E2E crumb ${run}`, `E2E crumb product ${run}`])
+      const collectionPage = (await page(`/collections/${col.slug}`)).text
+      assert.deepEqual(names(collectionPage), ['Home', `E2E crumb ${run}`])
+    } finally {
+      await call('DELETE', '/admin/products/bulk', { ids: [product.id] }, admin)
+      await call('DELETE', `/admin/collections/${col.id}`, undefined, admin)
+    }
+  })
+
   test('a missing page is kept out of search results', async () => {
     const missing = await page(`/products/e2e-missing-${Date.now()}`)
     assert.equal(missing.status, 404)
