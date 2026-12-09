@@ -246,11 +246,14 @@ export class ProductDrop extends Drop {
   #variants: VariantDrop[]
   #selected: VariantDrop | null
   #current: ProductVariant | undefined
+  #loader?: Loader
+  #collections?: Lazy<CollectionDrop[]>
 
-  /** `selectedVariantId`: ?variant= on the product page */
-  constructor(product: Product, selectedVariantId?: string | null) {
+  /** `selectedVariantId`: ?variant= on the product page. `loader` lets `product.collections` look its collections up. */
+  constructor(product: Product, selectedVariantId?: string | null, loader?: Loader) {
     super()
     this.#product = product
+    this.#loader = loader
     const selected = product.variants.find((v) => v.id === selectedVariantId)
     this.#variants = product.variants.map((v) => new VariantDrop(v, product, v === selected))
     this.#selected = selected ? this.#variants[product.variants.indexOf(selected)]! : null
@@ -277,6 +280,19 @@ export class ProductDrop extends Drop {
   }
   get tags() {
     return this.#product.tags
+  }
+  /** The collections the product is in that are live on this channel, oldest first (empty outside the product page) */
+  get collections() {
+    const loader = this.#loader
+    if (!loader) return []
+    this.#collections ??= new Lazy(async () => {
+      const all = await loader.collections()
+      return this.#product.collectionHandles.flatMap((handle) => {
+        const found = all.find((c) => c.handle === handle)
+        return found ? [new CollectionDrop(found, loader)] : []
+      })
+    })
+    return this.#collections
   }
   /** The shop's custom fields shown on the storefront: `product.custom_fields.material` (empty unless set) */
   get custom_fields() {
