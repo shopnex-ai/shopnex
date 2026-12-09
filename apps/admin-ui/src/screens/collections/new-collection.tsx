@@ -11,12 +11,12 @@ import { CollectionFields, useCollectionForm } from './collection-fields'
 export function NewCollection() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const form = useCollectionForm({ title: '', slug: undefined, description: null })
+  const form = useCollectionForm({ title: '', slug: undefined, description: null, descriptionHtml: '' })
   const create = useMutation(orpc.admin.collections.create.mutationOptions())
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const onSubmit = form.handleSubmit(async ({ descriptionHtml, ...values }) => {
     try {
-      const created = await create.mutateAsync(values)
+      const created = await create.mutateAsync({ ...values, descriptionHtml: descriptionHtml || null })
       await queryClient.invalidateQueries({ queryKey: orpc.admin.collections.key() })
       toast.success('Collection created')
       // Products are added on its page

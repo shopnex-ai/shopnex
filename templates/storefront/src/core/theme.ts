@@ -274,7 +274,7 @@ function templateObjects(
               ? page.search
                 ? `Search: ${page.search}`
                 : 'Search'
-              : (collection?.title ?? 'All products'),
+              : (collection?.seo.title ?? collection?.title ?? 'All products'),
           description: collection ? (collection.seo.description ?? collection.description) || null : null,
           image: collection?.image?.url ?? null,
         },

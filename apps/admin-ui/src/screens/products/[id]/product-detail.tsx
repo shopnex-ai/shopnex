@@ -16,7 +16,7 @@ import {
 } from '@/components/admin/form'
 import { PageHeader } from '@/components/admin/page-header'
 import { LoadError } from '@/components/not-found'
-import { RichTextEditor } from '@/components/admin/rich-text-editor'
+import { RichTextEditor, plainTextToHtml } from '@/components/admin/rich-text-editor'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -55,17 +55,6 @@ const statusOptions = [
 ] as const
 
 const back = { to: '/admin/products', label: 'Products' } as const
-
-function plainTextToHtml(text: string | null) {
-  if (!text) return ''
-  return text
-    .split(/\n{2,}/)
-    .map(
-      (paragraph) =>
-        `<p>${paragraph.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\n', '<br>')}</p>`,
-    )
-    .join('')
-}
 
 type CustomFieldDefinition = Outputs['admin']['customFields']['list'][number]
 
@@ -300,6 +289,7 @@ function ProductEditor({
                     name="seo.title"
                     label="Page title"
                     nullable
+                    target={60}
                     placeholder={product.title}
                   />
                   <TextareaField
@@ -307,6 +297,7 @@ function ProductEditor({
                     name="seo.description"
                     label="Meta description"
                     nullable
+                    target={160}
                     rows={3}
                   />
                 </FieldGroup>

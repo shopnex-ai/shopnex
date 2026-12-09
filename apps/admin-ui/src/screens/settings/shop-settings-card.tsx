@@ -105,6 +105,7 @@ function ShopForm({ shop }: { shop: Shop }) {
           name="seoTitle"
           label="Homepage title"
           nullable
+          target={60}
           placeholder={shop.name}
           description="Shown in search results and browser tabs. Leave empty to use the shop name."
           autoComplete="off"
@@ -114,6 +115,7 @@ function ShopForm({ shop }: { shop: Shop }) {
           name="seoDescription"
           label="Homepage meta description"
           nullable
+          target={160}
           rows={3}
           description="A sentence or two about your store, shown under its title in search results."
         />

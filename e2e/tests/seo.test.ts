@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import { getShopById, updateShop } from '@shopnex/tenancy'
-import { SHOP, call, closeDb, ok } from '../lib'
+import { Fixtures, SHOP, call, closeDb, ok } from '../lib'
 
 const STOREFRONT = (process.env.STOREFRONT_URL ?? 'http://localhost:4321').replace(/\/$/, '')
 
@@ -15,6 +15,7 @@ const page = async (path: string) => {
 const jsonLd = (html: string) =>
   [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]!))
 
+const fx = new Fixtures()
 let original: { seoTitle: string | null; seoDescription: string | null }
 
 describe('seo', () => {
@@ -25,6 +26,7 @@ describe('seo', () => {
   })
 
   after(async () => {
+    await fx.cleanup()
     await updateShop(SHOP, original)
     await closeDb()
   })
@@ -69,6 +71,31 @@ describe('seo', () => {
     assert.equal(data.name, product.title)
     assert.equal(data.offers.length, product.variants.length)
     assert.equal(data.offers[0].priceCurrency, product.variants[0].price.currencyCode)
+  })
+
+  test('a collection page uses its page title and meta description, else its name', async () => {
+    await fx.init()
+    const admin = await fx.token(['write_products'])
+    const name = `E2E seo col ${Date.now().toString(36)}`
+    const col = ok(await call('POST', '/admin/collections', { title: name }, admin))
+    try {
+      const plain = (await page(`/collections/${col.slug}`)).text
+      assert.match(plain, new RegExp(`<title>${name}( – [^<]*)?</title>`))
+
+      ok(
+        await call(
+          'PATCH',
+          `/admin/collections/${col.id}`,
+          { seo: { title: 'Hand made resins', description: 'Pour-ready' } },
+          admin,
+        ),
+      )
+      const html = (await page(`/collections/${col.slug}`)).text
+      assert.match(html, /<title>Hand made resins( – [^<]*)?<\/title>/)
+      assert.match(html, /<meta name="description" content="Pour-ready"/)
+    } finally {
+      await call('DELETE', `/admin/collections/${col.id}`, undefined, admin)
+    }
   })
 
   test('a missing page is kept out of search results', async () => {
