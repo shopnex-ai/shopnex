@@ -19,12 +19,11 @@ const product = {
 } as unknown as Product
 
 const url = new URL('https://shop.test/products/clear-resin')
+const OPEN = '<script type="application/ld+json">'
+const CLOSE = '</script>'
 const trail = (tags: string[]) => {
   const tag = tags.find((t) => t.includes('BreadcrumbList'))
-  return (
-    tag &&
-    JSON.parse(tag.replace(/^<script[^>]*>|<\/script>$/g, '')).itemListElement.map((i: { name: string }) => i.name)
-  )
+  return tag && JSON.parse(tag.slice(OPEN.length, -CLOSE.length)).itemListElement.map((i: { name: string }) => i.name)
 }
 
 describe('product.collections', () => {
