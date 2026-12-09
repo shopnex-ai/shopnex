@@ -181,12 +181,20 @@ function PageForm({ page }: { page: Page | null }) {
                   placeholder={page ? undefined : 'From the title'}
                   description="/pages/…"
                 />
-                <TextField control={form.control} name="seo.title" label="Page title" nullable placeholder={title} />
+                <TextField
+                  control={form.control}
+                  name="seo.title"
+                  label="Page title"
+                  nullable
+                  target={60}
+                  placeholder={title}
+                />
                 <TextareaField
                   control={form.control}
                   name="seo.description"
                   label="Meta description"
                   nullable
+                  target={160}
                   rows={3}
                 />
               </FieldGroup>

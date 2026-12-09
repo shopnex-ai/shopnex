@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelPicker } from '@/components/admin/channel-picker'
 import { FormError, setServerError } from '@/components/admin/form'
+import { plainTextToHtml } from '@/components/admin/rich-text-editor'
 import { PageHeader } from '@/components/admin/page-header'
 import { LoadError } from '@/components/not-found'
 import { UnsavedBar } from '@/components/admin/unsaved-bar'
@@ -34,7 +35,7 @@ const toValues = (
   title: c.title,
   slug: c.slug,
   description: c.description,
-  descriptionHtml: c.descriptionHtml,
+  descriptionHtml: c.descriptionHtml ?? plainTextToHtml(c.description),
   seo: { title: c.seoTitle, description: c.seoDescription },
 })
 
@@ -58,11 +59,16 @@ function CollectionEditor({ collection }: { collection: Collection }) {
   const queryClient = useQueryClient()
   const form = useCollectionForm(toValues(collection))
   const update = useMutation(orpc.admin.collections.update.mutationOptions())
-  const { isDirty, isSubmitting } = form.formState
+  const { isDirty, isSubmitting, dirtyFields } = form.formState
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const onSubmit = form.handleSubmit(async ({ description, descriptionHtml, ...values }) => {
     try {
-      const saved = await update.mutateAsync({ id: collection.id, ...values })
+      const saved = await update.mutateAsync({
+        id: collection.id,
+        ...values,
+        // Only replace the stored description when the rich-text field was edited
+        ...(dirtyFields.descriptionHtml && { descriptionHtml: descriptionHtml || null, description: null }),
+      })
       // The page reads the collection through `get`, so refetch it along with the list
       await queryClient.invalidateQueries({ queryKey: orpc.admin.collections.key() })
       form.reset(toValues(saved))

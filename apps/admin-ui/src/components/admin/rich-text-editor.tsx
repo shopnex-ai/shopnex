@@ -1,4 +1,4 @@
-// Rich text for merchant content (pages; product and collection descriptions later). Edits HTML, which
+// Rich text for merchant content (pages, product and collection descriptions). Edits HTML, which
 // the API sanitizes on save. "HTML" switches to the source, for pasting embeds or fixing markup.
 import Image from '@tiptap/extension-image'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
@@ -33,6 +33,18 @@ const contentClass = cn(
   '[&_a]:text-primary [&_a]:underline [&_img]:my-2 [&_img]:max-h-80 [&_img]:rounded-md',
   '[&_hr]:my-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1',
 )
+
+/** A plain-text description as HTML, for editing one that was saved before descriptions were rich text */
+export function plainTextToHtml(text: string | null) {
+  if (!text) return ''
+  return text
+    .split(/\n{2,}/)
+    .map(
+      (paragraph) =>
+        `<p>${paragraph.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\n', '<br>')}</p>`,
+    )
+    .join('')
+}
 
 type Prompt = 'link' | 'image' | null
 
