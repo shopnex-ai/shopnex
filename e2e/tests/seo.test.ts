@@ -118,7 +118,7 @@ describe('seo', () => {
       const collectionPage = (await page(`/collections/${col.slug}`)).text
       assert.deepEqual(names(collectionPage), ['Home', `E2E crumb ${run}`])
     } finally {
-      await call('DELETE', `/admin/products/${product.id}`, undefined, admin)
+      await call('DELETE', '/admin/products/bulk', { ids: [product.id] }, admin)
       await call('DELETE', `/admin/collections/${col.id}`, undefined, admin)
     }
   })
