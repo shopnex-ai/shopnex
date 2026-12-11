@@ -103,7 +103,11 @@ announce_ready() {
   printf '  %s✔ ShopNex is ready%s\n\n' "${g}${b}" "$r"
   printf '  %sShop %s  %s%s%s\n' "$b" "$r" "$c" "$url" "$r"
   printf '  %sAdmin%s  %s%s/admin%s  %s(first run opens the setup wizard)%s\n' "$b" "$r" "$c" "$url" "$r" "$d" "$r"
-  printf '\n  %sCreate the owner account right away: anyone who reaches a fresh install can claim it.%s\n' "$d" "$r"
+  if [ -n "$SETUP_TOKEN" ]; then
+    printf '\n  %sCreate the owner account right away. The setup page asks for SETUP_TOKEN (see your .env).%s\n' "$d" "$r"
+  else
+    printf '\n  %sCreate the owner account right away: anyone who reaches a fresh install can claim it.%s\n' "$d" "$r"
+  fi
   printf '%s\n\n' "${d}────────────────────────────────────────────────────────────${r}"
 }
 announce_ready &

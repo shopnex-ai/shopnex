@@ -36,6 +36,9 @@ DOMAIN="${SHOPNEX_DOMAIN:-$(old DOMAIN)}"
 LEGACY_SECRET="$(old BETTER_AUTH_SECRET)"
 SNX_SECRET="$(old SHOPNEX_SECRET)"
 [ -n "$SNX_SECRET" ] || SNX_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+# The first-run setup page asks for this, so a stranger who finds the address first cannot claim the shop
+SETUP_TOKEN="$(old SETUP_TOKEN)"
+[ -n "$SETUP_TOKEN" ] || SETUP_TOKEN="$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 # The Stripe app's identity (a snxk_ private key), made once and kept like the secret: a new one is a new app, so the
 # merchants' saved keys could not be read. An Ed25519 key in PKCS#8 is a fixed 16-byte header plus 32 random bytes.
 STRIPE_KEY="$(old STRIPE_APP_KEY)"
@@ -47,13 +50,14 @@ else
   APP_URL="http://$IP:3000"; STRIPE_URL="http://$IP:4600"
 fi
 # chmod first: a umask does not apply under a default ACL, and `>` keeps the mode of an existing file
-touch .env && chmod 600 .env && printf 'SHOPNEX_VERSION=%s\nDOMAIN=%s\nAPP_URL=%s\nSTRIPE_APP_URL=%s\nSHOPNEX_SECRET=%s\nSTRIPE_APP_KEY=%s\n' \
-  "$VERSION" "$DOMAIN" "$APP_URL" "$STRIPE_URL" "$SNX_SECRET" "$STRIPE_KEY" > .env
+touch .env && chmod 600 .env && printf 'SHOPNEX_VERSION=%s\nDOMAIN=%s\nAPP_URL=%s\nSTRIPE_APP_URL=%s\nSHOPNEX_SECRET=%s\nSTRIPE_APP_KEY=%s\nSETUP_TOKEN=%s\n' \
+  "$VERSION" "$DOMAIN" "$APP_URL" "$STRIPE_URL" "$SNX_SECRET" "$STRIPE_KEY" "$SETUP_TOKEN" > .env
 [ -z "$LEGACY_SECRET" ] || printf 'BETTER_AUTH_SECRET=%s\n' "$LEGACY_SECRET" >> .env
 
 docker compose pull -q
 docker compose up -d --remove-orphans
 
-printf '\nShopNex %s is starting. Open %s/admin/setup in a minute to create the owner account.\n' "$VERSION" "$APP_URL"
-printf 'Finish setup right away: until then anyone who finds the address can claim the shop.\n'
+printf '\nShopNex %s is starting. Give it a minute, then create the owner account.\n' "$VERSION"
+printf 'Open this link to create the owner account (the setup page asks for the token in it, so only you can): %s/admin/setup#token=%s\n' "$APP_URL" "$SETUP_TOKEN"
+printf 'Finish setup right away. The token stays in %s/.env.\n' "$DIR"
 printf 'Config: %s/.env   Logs: cd %s && docker compose logs -f   Update: run this command again.\n' "$DIR" "$DIR"
