@@ -7,6 +7,9 @@
 // opted-in elements only (mark an element with data-ph-capture; everything else is ignored because autocapture records
 // element text), no person profiles, and no session replay, except on the public demo (DEMO_MODE=true), where the data
 // is fake and replay shows where visitors get stuck. Even there every input is masked, so nothing typed is recorded.
+// On the demo the theme editor's preview (the storefront, another origin, in an iframe) is recorded too: the admin
+// hands the key to the preview over the editor's channel (see the `record` message in @shopnex/storefront-sdk), and
+// only when replay is on, so a real shop's storefront never receives it.
 
 export interface AnalyticsConfig {
   key: string
@@ -32,8 +35,8 @@ posthog.init(${JSON.stringify(key)}, {
     capture_copied_text: false,
   },
   mask_all_element_attributes: true,
-  disable_session_recording: ${replay ? 'false' : 'true'},${replay ? '\n  session_recording: { maskAllInputs: true },' : ''}
+  disable_session_recording: ${replay ? 'false' : 'true'},${replay ? '\n  session_recording: { maskAllInputs: true, recordCrossOriginIframes: true },' : ''}
   capture_pageview: 'history_change',
 });
-posthog.register({ site: 'app' });`
+posthog.register({ site: 'app' });${replay ? `\nwindow.shopnexReplay = ${JSON.stringify({ key, host })};` : ''}`
 }

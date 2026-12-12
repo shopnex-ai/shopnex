@@ -11,6 +11,10 @@
 //      is picked. Sections are found by their `data-section-id` attribute (the section's id in the document), blocks
 //      by `data-block-id` inside the section (what `{{ block.shopify_attributes }}` prints).
 //
+//   5. Only when the editor itself is being session-recorded (the public demo), it posts `record` after `ready`, so the
+//      preview's content shows up in that recording too: a recording cannot see inside a cross-origin iframe unless
+//      the page in it takes part. The storefront never has the analytics key itself.
+//
 // An editor that never hears `ready` reloads the whole iframe after a save instead.
 
 /** Query parameter carrying the editor's preview token; the theme passes it to `theme.get` */
@@ -27,6 +31,7 @@ export const THEME_PREVIEW_SOURCE = 'shopnex-theme-preview'
 export type ThemeEditorMessage =
   | { source: typeof THEME_EDITOR_SOURCE; type: 'reload' }
   | { source: typeof THEME_EDITOR_SOURCE; type: 'select'; sectionId: string; blockId?: string }
+  | { source: typeof THEME_EDITOR_SOURCE; type: 'record'; key: string; host: string }
 
 /** Storefront → editor: the page is ready, or the merchant clicked a section (and the block under the click, if any) */
 export type ThemePreviewMessage =
@@ -39,6 +44,7 @@ export function isThemeEditorMessage(data: unknown): data is ThemeEditorMessage 
   if (!isRecord(data) || data.source !== THEME_EDITOR_SOURCE) return false
   return (
     data.type === 'reload' ||
+    (data.type === 'record' && typeof data.key === 'string' && typeof data.host === 'string') ||
     (data.type === 'select' &&
       typeof data.sectionId === 'string' &&
       (data.blockId === undefined || typeof data.blockId === 'string'))
@@ -65,6 +71,8 @@ export interface ConnectThemePreviewOptions {
    * `element` is the block's when it is on the page, else the section's, null when not on this page
    */
   onSelect?: (sectionId: string, element: HTMLElement | null, blockId?: string) => void
+  /** The editor is being session-recorded and asks the preview to take part (see `record` above). Nothing by default. */
+  onRecord?: (config: { key: string; host: string }) => void
 }
 
 const SCROLL_KEY = 'shopnex-preview-scroll'
@@ -81,7 +89,12 @@ export const PREVIEW_BLOCKED_SELECTOR =
  * Connects a storefront page to the theme editor. Call it in the browser, only when `theme.get`
  * returned `preview: true`. Returns a function that disconnects.
  */
-export function connectThemePreview({ adminOrigin, onReload, onSelect }: ConnectThemePreviewOptions): () => void {
+export function connectThemePreview({
+  adminOrigin,
+  onReload,
+  onSelect,
+  onRecord,
+}: ConnectThemePreviewOptions): () => void {
   const origin = new URL(adminOrigin).origin
   const saved = sessionStorage.getItem(SCROLL_KEY)
   if (saved) {
@@ -103,7 +116,9 @@ export function connectThemePreview({ adminOrigin, onReload, onSelect }: Connect
 
   function onMessage(event: MessageEvent) {
     if (event.origin !== origin || !isThemeEditorMessage(event.data)) return
-    if (event.data.type === 'reload') {
+    if (event.data.type === 'record') {
+      onRecord?.({ key: event.data.key, host: event.data.host })
+    } else if (event.data.type === 'reload') {
       if (onReload) return onReload()
       sessionStorage.setItem(SCROLL_KEY, String(window.scrollY))
       location.reload()
