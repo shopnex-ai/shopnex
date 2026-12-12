@@ -34,6 +34,8 @@ old() { sed -n "s/^$1=//p" .env 2>/dev/null | head -n 1; }
 DOMAIN="${SHOPNEX_DOMAIN:-$(old DOMAIN)}"
 # Installs from before the single secret have a separate session secret: keep it so nobody is signed out
 LEGACY_SECRET="$(old BETTER_AUTH_SECRET)"
+# Profiles chosen in .env (the updater, optional apps) stay on
+PROFILES="$(old COMPOSE_PROFILES)"
 SNX_SECRET="$(old SHOPNEX_SECRET)"
 [ -n "$SNX_SECRET" ] || SNX_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 # The Stripe app's identity (a snxk_ private key), made once and kept like the secret: a new one is a new app, so the
@@ -50,6 +52,7 @@ fi
 touch .env && chmod 600 .env && printf 'SHOPNEX_VERSION=%s\nDOMAIN=%s\nAPP_URL=%s\nSTRIPE_APP_URL=%s\nSHOPNEX_SECRET=%s\nSTRIPE_APP_KEY=%s\n' \
   "$VERSION" "$DOMAIN" "$APP_URL" "$STRIPE_URL" "$SNX_SECRET" "$STRIPE_KEY" > .env
 [ -z "$LEGACY_SECRET" ] || printf 'BETTER_AUTH_SECRET=%s\n' "$LEGACY_SECRET" >> .env
+[ -z "$PROFILES" ] || printf 'COMPOSE_PROFILES=%s\n' "$PROFILES" >> .env
 
 docker compose pull -q
 docker compose up -d --remove-orphans

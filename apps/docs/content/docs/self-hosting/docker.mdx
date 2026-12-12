@@ -7,6 +7,26 @@ description: Deploy the single-image build.
 
 To run ShopNex, its Stripe app and Postgres from prebuilt images, use `deploy/docker-compose.yml` (see [Dokploy & similar platforms](/docs/self-hosting/dokploy)). The `docker-compose.yml` at the repository root builds the same stack from source, for contributors.
 
+### Update from the admin
+
+By default you update a Compose install by hand: set `SHOPNEX_VERSION` in `.env` to the new release tag, then `docker compose pull && docker compose up -d`. To get an **Update** button in the admin instead, turn on the updater, a small extra container:
+
+```sh
+echo 'COMPOSE_PROFILES=updater' >> .env   # add the other profiles you use here too, for example updater,cj
+docker compose up -d
+```
+
+When a newer release exists, a super admin sees **Update available** in the sidebar. **Update** then:
+
+1. checks that the version is a newer release and that its images are published;
+2. backs up the database to `backups/` next to your `docker-compose.yml` (the last five are kept);
+3. downloads that release's `docker-compose.yml`, pins `SHOPNEX_VERSION` in `.env`, pulls the images and restarts the stack;
+4. waits for the admin to answer. If it does not, your previous `docker-compose.yml` and `.env` are put back and the old version is started again.
+
+Your shop is unavailable for a minute or two. The updater container itself keeps running as it was: the next `docker compose up -d` you run replaces it with the new release's. The backup is not restored by itself: it is there if a release changed data in a way you need to undo.
+
+The updater holds the Docker socket, which is why it is off by default. The ShopNex container never gets it: it can only write the release number it wants, which the updater checks again, and read the progress. Like the install script, it trusts what shopnex-ai/shopnex publishes: it runs the `docker-compose.yml` of the release tag it moves to, with access to Docker. Keep changes of your own in `docker-compose.override.yml`, because each update replaces `docker-compose.yml`. The button shows only while the updater is running.
+
 ## Docker
 
 `deploy/Dockerfile` builds the admin and the default storefront into one Node 24 image with Caddy.
