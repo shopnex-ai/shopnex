@@ -21,13 +21,13 @@ export function snapWidth(raw: unknown) {
 export async function readResizedFile(key: string, width: number) {
   if (key.endsWith('.gif')) return null
   const original = localPath(key)
-  const copy = path.join(localRoot(), '.resized', key.replace(/\.[a-z0-9]+$/, `-${width}.webp`))
+  const copy = path.join(localRoot(), '.resized', key.replace(/\.[a-z0-9]+$/, `-${String(width)}.webp`))
   try {
     let info = await stat(copy).catch(() => null)
     if (!info) {
       const bytes = await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp().toBuffer()
       await mkdir(path.dirname(copy), { recursive: true })
-      const temp = `${copy}.${process.pid}.tmp`
+      const temp = `${copy}.${String(process.pid)}.tmp`
       await writeFile(temp, bytes)
       await rename(temp, copy).catch(() => rm(temp, { force: true }))
       info = await stat(copy)
