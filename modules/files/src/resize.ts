@@ -4,8 +4,16 @@ import { createReadStream } from 'node:fs'
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import sharp from 'sharp'
 import { localPath, localRoot } from './storage'
+
+// sharp is native code: the packaged npx build (plain JavaScript, one file for every OS) ships no binary for it, so it is
+// loaded on first use and without it the original is served
+let sharpModule: Promise<typeof import('sharp') | null> | undefined
+const loadSharp = () =>
+  (sharpModule ??= import('sharp').then(
+    (m) => m,
+    () => null,
+  ))
 
 // Requests snap up to one of these, so a client can't fill the disk with a copy for every width
 export const WIDTHS = [200, 400, 600, 800, 1200, 1600, 2400]
@@ -23,6 +31,8 @@ export async function readResizedFile(key: string, width: number) {
   const original = localPath(key)
   const copy = path.join(localRoot(), '.resized', key.replace(/\.[a-z0-9]+$/, `-${String(width)}.webp`))
   try {
+    const sharp = (await loadSharp())?.default
+    if (!sharp) return null
     let info = await stat(copy).catch(() => null)
     if (!info) {
       const bytes = await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp().toBuffer()
