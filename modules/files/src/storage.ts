@@ -23,9 +23,9 @@ const publicOrigin = () =>
   (process.env.APP_URL ?? process.env.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
 /** Directory for local files; mount a volume here when self-hosting */
-const localRoot = () => path.resolve(process.env.FILES_DIR ?? '.data/files')
+export const localRoot = () => path.resolve(process.env.FILES_DIR ?? '.data/files')
 
-function localPath(key: string) {
+export function localPath(key: string) {
   if (!KEY_PATTERN.test(key)) throw new Error(`Invalid file key: ${key}`)
   return path.join(localRoot(), key)
 }

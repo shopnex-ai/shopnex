@@ -26,7 +26,7 @@
             class="hatch group relative flex aspect-[3/4] w-[64%] flex-none snap-center items-end overflow-hidden border border-line p-2.5 shadow-[0_14px_28px_-18px_oklch(0.22_0.006_0/0.45)] transition hover:border-acc sm:w-auto sm:min-w-0 sm:flex-1"
           >
             <img
-              src="{{ c.image | image_url }}"
+              src="{{ c.image | image_url: width: 1600 }}"
               alt="{{ c.image.alt }}"
               class="absolute inset-0 h-full w-full object-cover"
               loading="lazy"

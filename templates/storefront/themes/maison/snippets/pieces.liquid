@@ -17,7 +17,7 @@
         <a href="{{ p.url }}" class="hatch relative block aspect-[4/5] w-full overflow-hidden border border-line">
           {%- if p.featured_image %}
             <img
-              src="{{ p.featured_image | image_url }}"
+              src="{{ p.featured_image | image_url: width: 600 }}"
               alt="{{ p.featured_image.alt | default: p.title }}"
               loading="lazy"
               class="absolute inset-0 h-full w-full object-cover"
@@ -55,7 +55,7 @@
           >
             {%- if p.featured_image %}
               <img
-                src="{{ p.featured_image | image_url }}"
+                src="{{ p.featured_image | image_url: width: 600 }}"
                 alt="{{ p.featured_image.alt | default: p.title }}"
                 loading="lazy"
                 class="absolute inset-0 h-full w-full object-cover"

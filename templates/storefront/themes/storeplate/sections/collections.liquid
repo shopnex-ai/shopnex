@@ -14,7 +14,7 @@
               <div class="swiper-slide">
                 <div class="relative text-center">
                   <img
-                    src="{% if c.image %}{{ c.image | image_url }}{% else %}{{ 'product-placeholder.jpg' | asset_url }}{% endif %}"
+                    src="{% if c.image %}{{ c.image | image_url: width: 600 }}{% else %}{{ 'product-placeholder.jpg' | asset_url }}{% endif %}"
                     width="424"
                     height="306"
                     alt="{{ c.title }}"

@@ -7,7 +7,8 @@
 // `name` replaces the file's base name (shopnex-v<version>-node), for the rolling edge build: shopnex-edge-node.
 //
 // Contents: admin/ (the admin, API and checkout server, bundled into a few files; the embedded database is the one
-// package left as a real dependency, because it loads its WebAssembly from next to itself), storefront/ (the built
+// package left as a real dependency, because it loads its WebAssembly from next to itself; sharp, native code, is left
+// out: image resizing is off in this build and the originals are served), storefront/ (the built
 // Astro server and the themes), apps/ (the optional Stripe, CJ Dropshipping, Shippo and Reviews servers, one file each), migrations/ and manifest.json. Plain JavaScript and WebAssembly, so one file for
 // every OS and CPU. The file layout is what packages/create-shopnex/src/plan.ts (planFromBundle) runs, and what
 // packages/cli (shopnex migrate-db) finds admin/migrate-db.mjs in.
@@ -65,7 +66,7 @@ await build({
   ...common,
   entryPoints: [join(root, 'apps/admin-ui/server.mjs')],
   outdir: join(stage, 'admin'),
-  external: ['@electric-sql/pglite', 'pg-native'],
+  external: ['@electric-sql/pglite', 'pg-native', 'sharp'],
 })
 cpSync(join(root, 'apps/admin-ui/dist/client'), join(stage, 'admin/dist/client'), { recursive: true })
 // `shopnex migrate-db` (packages/cli) runs this to move the embedded database to PostgreSQL. It sits beside the schema
@@ -75,7 +76,7 @@ await build({
   splitting: false,
   entryPoints: [join(root, 'modules/db/src/migrate-db.ts')],
   outdir: join(stage, 'admin'),
-  external: ['@electric-sql/pglite', 'pg-native'],
+  external: ['@electric-sql/pglite', 'pg-native', 'sharp'],
 })
 // The package's root folder: its package.json is not an export, so walk up from the entry file
 let pglite = dirname(createRequire(join(root, 'modules/db/package.json')).resolve('@electric-sql/pglite'))

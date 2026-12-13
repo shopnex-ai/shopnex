@@ -9,7 +9,7 @@
 >
   {%- if c.image %}
     <img
-      src="{{ c.image | image_url }}"
+      src="{{ c.image | image_url: width: 600 }}"
       alt="{{ c.image.alt }}"
       loading="lazy"
       class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
