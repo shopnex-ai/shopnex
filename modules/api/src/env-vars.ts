@@ -129,7 +129,8 @@ export const ENV_VARS: EnvVar[] = [
     name: 'FILES_DIR',
     required: false,
     default: '.data/files',
-    description: 'Where uploaded files are stored when the shop has no S3 storage configured.',
+    description:
+      'Where uploaded files are stored when the shop has no S3 storage configured. The Docker image defaults it to `/data/files` (the volume); keep it on a volume or use S3, or uploads are lost when the container is recreated.',
   },
   {
     name: 'MARKETPLACE_URL',
