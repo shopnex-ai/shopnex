@@ -6,7 +6,7 @@
   <a href="{{ product.url }}" class="ks-card-media">
     {%- if product.featured_image %}
       <img
-        src="{{ product.featured_image | image_url }}"
+        src="{{ product.featured_image | image_url: width: 600 }}"
         alt="{{ product.featured_image.alt | default: product.title }}"
         loading="lazy"
       >

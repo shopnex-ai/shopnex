@@ -203,13 +203,20 @@ export function createLiquid(themeId: string, dir: string, files: Record<string,
     raw: true,
   })
 
-  /** An image's (or image URL's) absolute URL. Sizes aren't generated yet: `width:` is accepted and ignored. */
-  liquid.registerFilter('image_url', function (this: { context: Context }, value: unknown) {
+  /**
+   * An image's (or image URL's) absolute URL. `{{ image | image_url: width: 600 }}` (or `image_url: 600`) asks for a copy
+   * no wider than that; files stored on the server are resized (WebP, never enlarged), other URLs are left alone.
+   */
+  liquid.registerFilter('image_url', function (this: { context: Context }, value: unknown, ...args: unknown[]) {
     const src = value instanceof ImageDrop ? value.src : text(value)
     if (!src) return ''
     const origin = this.context.getSync(['request', 'origin'])
     try {
-      return new URL(src, typeof origin === 'string' ? origin : undefined).href
+      const url = new URL(src, typeof origin === 'string' ? origin : undefined)
+      const named = args.find((arg) => Array.isArray(arg) && arg[0] === 'width')
+      const width = Math.floor(Number(Array.isArray(named) ? named[1] : args[0]))
+      if (width > 0 && url.pathname.startsWith('/api/files/')) url.searchParams.set('width', String(width))
+      return url.href
     } catch {
       return src
     }

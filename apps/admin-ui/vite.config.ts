@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
   return {
     envDir: appDir,
     server: { port: 3000 },
-    ssr: { external: ['pg'] },
+    ssr: { external: ['pg', 'sharp'] },
     resolve: {
       tsconfigPaths: true,
       alias: [{ find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],

@@ -6,7 +6,7 @@
   <a href="{{ product.url }}" class="group relative block aspect-square overflow-hidden rounded-[13px] bg-photo md:rounded-[20px]">
     {%- if product.featured_image %}
       <img
-        src="{{ product.featured_image | image_url }}"
+        src="{{ product.featured_image | image_url: width: 600 }}"
         alt="{{ product.featured_image.alt | default: product.title }}"
         loading="lazy"
         class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
