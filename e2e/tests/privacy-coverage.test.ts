@@ -46,6 +46,8 @@ const HANDLED: Record<string, string> = {
 const LEFT_ALONE: Record<string, string> = {
   'email_suppressions.email': 'the unsubscribe list stays after an erasure: it is how a "no" is honoured',
   'shop_invitations.email': 'an invitation to join the staff, not a customer',
+  'shops.checkout_address2': "the shop's rule (hidden, optional or required) for the buyer's field, not a buyer's data",
+  'shops.checkout_phone': "the shop's rule (hidden, optional or required) for the buyer's field, not a buyer's data",
   'shops.business_address': "the business's own address, printed on its invoices",
   'user.email_verified': 'a flag, personal data only together with the email next to it',
 }

@@ -15,7 +15,13 @@
   <div class="container">
     <nav aria-label="{{ 'general.breadcrumb' | t }}" class="small mb-4">
       <a href="/">{{ 'general.home' | t }}</a> <span class="text-body-secondary">/</span>
-      <a href="/products">{{ 'general.shop' | t }}</a> <span class="text-body-secondary">/</span>
+      {%- assign crumb = product.collections.first %}
+      {%- if crumb %}
+        <a href="{{ crumb.url }}">{{ crumb.title }}</a>
+      {%- else %}
+        <a href="/products">{{ 'general.shop' | t }}</a>
+      {%- endif %}
+      <span class="text-body-secondary">/</span>
       {{ product.title }}
     </nav>
 

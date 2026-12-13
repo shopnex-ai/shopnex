@@ -52,6 +52,16 @@
     "checkFields": "Revisa los campos resaltados.",
     "expired": "Este carrito ha caducado."
   },
+  "pickup": {
+    "title": "Punto de recogida",
+    "hint": "Elige dónde recoger tu paquete.",
+    "near": "Código postal o ciudad",
+    "search": "Buscar",
+    "searching": "Buscando puntos de recogida…",
+    "none": "No hay puntos de recogida aquí. Prueba con otro código postal o ciudad.",
+    "choose": "Elige un punto de recogida",
+    "away": "a {{ distance }}"
+  },
   "validation": {
     "email": "Introduce un correo electrónico válido",
     "lastName": "Introduce los apellidos",
@@ -63,7 +73,10 @@
     "zipMissing": "Introduce un código postal",
     "zipInvalid": "Introduce un código postal válido",
     "postalMissing": "Introduce un código postal",
-    "postalInvalid": "Introduce un código postal válido"
+    "postalInvalid": "Introduce un código postal válido",
+    "phone": "Introduce un número de teléfono",
+    "company": "Introduce una empresa",
+    "address2": "Introduce el apartamento, local, etc."
   },
   "code": {
     "placeholder": "Código de descuento o tarjeta regalo",
@@ -90,7 +103,8 @@
     "contactYou": "La tienda se pondrá en contacto contigo sobre el pago. Total a pagar: {{ total }}.",
     "reference": "Usa {{ name }} como referencia de pago. Tu pedido se envía en cuanto se reciba el pago.",
     "shippingTo": "Envío a",
-    "continueShopping": "Seguir comprando"
+    "continueShopping": "Seguir comprando",
+    "pickupAt": "Punto de recogida"
   },
   "offsite": {
     "waiting": "Esperando la confirmación de tu pago. Esta página se actualiza sola. Si no terminaste de pagar, continúa más abajo.",

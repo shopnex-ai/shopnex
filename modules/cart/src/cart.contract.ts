@@ -21,6 +21,14 @@ export const carrierServiceConfigureInput = z.object({
   name: z.string().trim().min(1).max(100),
   /** Receives signed RatesRequests; must be on the app's own origin */
   ratesUrl: z.url({ protocol: /^https?$/ }),
+  /**
+   * Receives signed PickupPointsRequests, for rates answered with `pickupPoint: { required: true }`; on the app's own
+   * origin. Omit to leave it as it is, null to remove it.
+   */
+  pickupPointsUrl: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
   /** false hides it at checkout (e.g. until the merchant has connected the carrier) */
   ready: z.boolean(),
 })

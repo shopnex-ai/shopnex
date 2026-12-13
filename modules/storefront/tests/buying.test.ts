@@ -476,7 +476,9 @@ describe('checking out', () => {
       giftCardError: null,
       dueAmount: money(4500),
     })
-    assert.deepEqual(o.shippingRates, [{ id: rate.id, title: 'Standard', description: null, price: money(500) }])
+    assert.deepEqual(o.shippingRates, [
+      { id: rate.id, title: 'Standard', description: null, price: money(500), pickupPoint: false },
+    ])
     assert.deepEqual(o.paymentMethods, [
       { id: method.id, name: 'Bank transfer', additionalDetails: 'Details', offsite: false },
     ])
@@ -494,6 +496,50 @@ describe('checking out', () => {
       run(sf.checkout!.options, { cartId: cart.id, countryCode: 'france' }),
       (e: unknown) => e instanceof ORPCError && e.code === 'BAD_REQUEST',
     )
+  })
+
+  test('pickupPoints: none for a rate that needs none; an unknown cart is NOT_FOUND', async () => {
+    const { rate, cart } = await ready()
+    assert.deepEqual(
+      await run(sf.checkout!.pickupPoints, {
+        cartId: cart.id,
+        shippingRateId: rate.id,
+        countryCode: 'FR',
+        zip: '13002',
+      }),
+      { points: [] },
+    )
+    await assert.rejects(
+      run(sf.checkout!.pickupPoints, { cartId: MISSING, shippingRateId: rate.id, countryCode: 'FR' }),
+      (e: unknown) => e instanceof ORPCError && e.code === 'NOT_FOUND',
+    )
+  })
+
+  test('checkout fields: options show the shop’s rules, and complete refuses an order without a required one', async () => {
+    const { rate, method, cart } = await ready()
+    try {
+      await db
+        .update(fx.shops)
+        .set({ checkoutPhone: 'required', checkoutAddress2: 'hidden' })
+        .where(eq(fx.shops.id, SHOP))
+      const o = await run<Record<string, any>>(sf.checkout!.options, { cartId: cart.id })
+      assert.deepEqual(o.fields, { phone: 'required', company: 'optional', address2: 'hidden' })
+      const input = {
+        cartId: cart.id,
+        email: 'a@example.test',
+        shippingAddress: { lastName: 'Buyer', address1: '1 Main St', city: 'Paris', countryCode: 'FR' },
+        shippingRateId: rate.id,
+        paymentMethodId: method.id,
+      }
+      await assert.rejects(run(sf.checkout!.complete, input), badRequest('CHECKOUT_FIELD_REQUIRED'))
+      const placed = await run<Record<string, any>>(sf.checkout!.complete, { ...input, phone: '+33612345678' })
+      assert.equal(placed.alreadyCompleted, false)
+    } finally {
+      await db
+        .update(fx.shops)
+        .set({ checkoutPhone: 'optional', checkoutAddress2: 'optional' })
+        .where(eq(fx.shops.id, SHOP))
+    }
   })
 
   test('complete places the order with the buyer, address, rate and method; completing again gives the same order', async () => {

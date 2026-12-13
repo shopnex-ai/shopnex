@@ -51,12 +51,15 @@ function FieldShell({
   description,
   error,
   required,
+  count,
   children,
 }: {
   id: string
   label: string
   description?: ReactNode
   error?: { message?: string }
+  /** Length so far and the usual target: a hint that turns to a warning past the target, never a limit */
+  count?: { length: number; target: number }
   /** Marks the label with an asterisk (drawn by CSS, so the accessible name stays the label) */
   required?: boolean
   children: ReactNode
@@ -68,16 +71,32 @@ function FieldShell({
       </FieldLabel>
       {children}
       {description && <FieldDescription>{description}</FieldDescription>}
+      {count && (
+        <p
+          className={cn(
+            'text-xs tabular-nums',
+            count.length > count.target ? 'text-amber-600 dark:text-amber-500' : 'text-muted-foreground',
+          )}
+        >
+          {count.length} / {count.target}
+        </p>
+      )}
       <FieldError errors={[error]} />
     </Field>
   )
 }
+
+// Characters typed, or the placeholder's (what the page falls back to) while the field is empty
+const countOf = (value: unknown, placeholder: string | undefined, target: number | undefined) =>
+  target ? { length: (String(value ?? '') || placeholder || '').length, target } : undefined
 
 type TextFieldProps<T extends FieldValues> = BaseFieldProps<T> & {
   /** Empty input becomes null (for nullable columns) instead of '' */
   nullable?: boolean
   /** A "?" inside the field that explains it on hover or focus */
   hint?: string
+  /** Shows "length / target" under the field (e.g. 60 for a page title) */
+  target?: number
   /** Called with the new text just before the form's value changes (so the old one is still readable) */
   onValueChange?: (value: string) => void
 } & Omit<ComponentProps<'input'>, 'name' | 'value' | 'defaultValue' | 'onChange' | 'onBlur'>
@@ -90,6 +109,7 @@ export function TextField<T extends FieldValues>({
   nullable,
   required,
   hint,
+  target,
   onValueChange,
   ...inputProps
 }: TextFieldProps<T>) {
@@ -113,7 +133,14 @@ export function TextField<T extends FieldValues>({
     />
   )
   return (
-    <FieldShell id={id} label={label} description={description} error={fieldState.error} required={required}>
+    <FieldShell
+      id={id}
+      label={label}
+      description={description}
+      error={fieldState.error}
+      required={required}
+      count={countOf(field.value, inputProps.placeholder, target)}
+    >
       {hint ? (
         <div className="relative">
           {input}
@@ -147,15 +174,22 @@ export function TextareaField<T extends FieldValues>({
   label,
   description,
   nullable,
+  target,
   ...props
-}: BaseFieldProps<T> & { nullable?: boolean } & Omit<
+}: BaseFieldProps<T> & { nullable?: boolean; target?: number } & Omit<
     ComponentProps<'textarea'>,
     'name' | 'value' | 'defaultValue' | 'onChange' | 'onBlur'
   >) {
   const id = useId()
   const { field, fieldState } = useController({ control, name })
   return (
-    <FieldShell id={id} label={label} description={description} error={fieldState.error}>
+    <FieldShell
+      id={id}
+      label={label}
+      description={description}
+      error={fieldState.error}
+      count={countOf(field.value, props.placeholder, target)}
+    >
       <Textarea
         {...props}
         id={id}

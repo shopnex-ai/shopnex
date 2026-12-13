@@ -39,7 +39,12 @@ import {
   verifyLifecycleRequest as verifyLifecycle,
   type AppInstalledRequest,
 } from '@shopnex/marketplace-sdk/lifecycle'
-import { verifyRatesRequest as verifyRates, type RatesRequest } from '@shopnex/marketplace-sdk/shipping'
+import {
+  verifyPickupPointsRequest as verifyPickupPoints,
+  verifyRatesRequest as verifyRates,
+  type PickupPointsRequest,
+  type RatesRequest,
+} from '@shopnex/marketplace-sdk/shipping'
 import { verifySessionToken } from '@shopnex/marketplace-sdk/session-token'
 import {
   createAdminClient,
@@ -62,7 +67,14 @@ export type {
   AiRunResponse,
 } from '@shopnex/marketplace-sdk/ai'
 export type { AppInstalledRequest } from '@shopnex/marketplace-sdk/lifecycle'
-export type { Rate, RatesRequest, RatesResponse } from '@shopnex/marketplace-sdk/shipping'
+export type {
+  PickupPoint,
+  PickupPointsRequest,
+  PickupPointsResponse,
+  Rate,
+  RatesRequest,
+  RatesResponse,
+} from '@shopnex/marketplace-sdk/shipping'
 
 export type ShopnexAppOptions = {
   /** Default: SHOPNEX_CLIENT_ID */
@@ -137,6 +149,11 @@ export type ShopContext = {
     configure(service: {
       name: string
       ratesUrl: string
+      /**
+       * For rates answered with `pickupPoint: { required: true }`: receives signed PickupPointsRequests (see
+       * verifyPickupPointsRequest). On the app's origin; omit to keep it, null to remove it.
+       */
+      pickupPointsUrl?: string | null
       ready: boolean
     }): Promise<{ id: string; name: string; active: boolean; ready: boolean }>
   }
@@ -382,6 +399,19 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
   }
 
   /**
+   * A carrier app's pickup points request (to the `pickupPointsUrl` it configured), checked like verifyRatesRequest.
+   * Answer `{ points: PickupPoint[] }`, nearest first.
+   */
+  async function verifyPickupPointsRequest(
+    c: Context | Request,
+  ): Promise<{ request: PickupPointsRequest; shop: ShopContext }> {
+    const request = c instanceof Request ? c : c.req.raw
+    const verified = await verifyPickupPoints(request.headers, await request.text(), { keys })
+    if (!verified) throw new HTTPException(401, { message: 'Invalid signature' })
+    return { request: verified, shop: await forShop(verified.instance, verified.shopId) }
+  }
+
+  /**
    * A webhook delivery from ShopNex (subscriptions the app made with its token), checked against the instance's
    * keys: no endpoint secret to keep. Throws a 401 HTTPException when the signature doesn't check out.
    */
@@ -454,6 +484,7 @@ export function createShopnexApp(options: ShopnexAppOptions = {}) {
     verifyPaymentsRequest,
     verifyAiRequest,
     verifyRatesRequest,
+    verifyPickupPointsRequest,
     verifyWebhook,
   }
 }

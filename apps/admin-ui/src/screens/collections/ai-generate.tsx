@@ -4,15 +4,6 @@ import { AI_LENGTHS, AI_TONES, aiCapabilities } from '@shopnex/marketplace-sdk/a
 import { AiDialog, options } from '@/components/admin/ai-dialog'
 import { SelectField, TextareaField, useZodForm } from '@/components/admin/form'
 
-/** Collections keep a plain-text description next to the HTML one: paragraphs and list items become lines */
-export function htmlToPlainText(html: string) {
-  const doc = new DOMParser().parseFromString(
-    html.replace(/<\/(p|li|h[1-6])>/gi, '\n').replace(/<li>/gi, '• '),
-    'text/html',
-  )
-  return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim()
-}
-
 const descriptionInput = aiCapabilities['collection.description'].input
 
 export function GenerateCollectionDescription({

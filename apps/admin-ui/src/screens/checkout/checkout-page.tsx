@@ -2,7 +2,7 @@
 // here. Buyer gives contact + shipping address, picks a shipping rate and a payment method; after placing
 // the order the same URL shows the confirmation (with payment instructions for manual methods).
 import { Fragment, type ReactNode } from 'react'
-import { AddressLines } from '@/components/admin/address'
+import { AddressLines, PickupPointLines } from '@/components/admin/address'
 import { Button } from '@/components/ui/button'
 import { orderName } from '@/lib/format'
 import { formatMoney } from '@/lib/money'
@@ -225,11 +225,18 @@ function Confirmation({
           </dl>
         </section>
 
-        {order.shippingAddress && (
+        {order.shippingLines[0]?.pickupPoint ? (
           <section className="space-y-2">
-            <h2 className="font-medium">{say('confirmation.shippingTo')}</h2>
-            <AddressLines address={order.shippingAddress} />
+            <h2 className="font-medium">{say('confirmation.pickupAt')}</h2>
+            <PickupPointLines point={order.shippingLines[0].pickupPoint} />
           </section>
+        ) : (
+          order.shippingAddress && (
+            <section className="space-y-2">
+              <h2 className="font-medium">{say('confirmation.shippingTo')}</h2>
+              <AddressLines address={order.shippingAddress} />
+            </section>
+          )
         )}
 
         {storefrontUrl && (

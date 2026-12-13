@@ -195,7 +195,25 @@ function orderScope(order: OrderView) {
       image_url: i.imageUrl,
     })),
     item_count: order.items.reduce((sum, i) => sum + i.quantity, 0),
-    shipping_method: shipping ? { title: shipping.title, price: shipping.priceCents - shipping.discountCents } : null,
+    shipping_method: shipping
+      ? {
+          title: shipping.title,
+          price: shipping.priceCents - shipping.discountCents,
+          // Where the buyer collects the parcel (a carrier rate with pickup points), else nil
+          pickup_point: shipping.pickupPoint
+            ? {
+                id: shipping.pickupPoint.id,
+                name: shipping.pickupPoint.name,
+                address1: shipping.pickupPoint.address1,
+                address2: shipping.pickupPoint.address2 ?? null,
+                zip: shipping.pickupPoint.zip,
+                city: shipping.pickupPoint.city,
+                country_code: shipping.pickupPoint.countryCode,
+                opening_hours: shipping.pickupPoint.openingHours ?? null,
+              }
+            : null,
+        }
+      : null,
     shipping_address: addressScope(order.shippingAddress),
     billing_address: addressScope(order.billingAddress),
     customer: {
@@ -551,7 +569,15 @@ function sampleOrder(shop: Shop): OrderView {
     updatedAt: now,
     items: [item('Classic T-shirt', 'M / Black', 2400, 2), item('Canvas tote bag', null, 2000, 1)],
     shippingLines: [
-      { id: 'sample', orderId: 'sample', title: 'Standard', code: null, priceCents: 500, discountCents: 0 },
+      {
+        id: 'sample',
+        orderId: 'sample',
+        title: 'Standard',
+        code: null,
+        priceCents: 500,
+        discountCents: 0,
+        pickupPoint: null,
+      },
     ],
     fulfillments: [
       {
