@@ -20,6 +20,9 @@ ensure_secret() {
     export "$name=$(cat "$path")"
   fi
 }
+# Uploaded files (when no S3 storage is configured) live on the /data volume too, so they survive the container
+# being recreated. FILES_DIR overrides it.
+export FILES_DIR="${FILES_DIR:-${DATA_DIR:-/data}/files}"
 ensure_secret SHOPNEX_SECRET shopnex-secret
 # Installs from before the single secret generated a separate session secret: keep using it so nobody is signed out
 legacy="${DATA_DIR:-/data}/better-auth-secret"
