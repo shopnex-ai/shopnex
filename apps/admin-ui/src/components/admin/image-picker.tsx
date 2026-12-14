@@ -103,14 +103,6 @@ export function ImagePickerDialog({
             if (usable) choose({ url: typed, alt: null })
           }}
         >
-          {/^https?:\/\//i.test(typed) && (
-            <img
-              src={typed}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="size-8 shrink-0 rounded border bg-muted object-cover"
-            />
-          )}
           <Input
             value={url}
             placeholder="Or paste an image URL: https://…"
