@@ -1,14 +1,10 @@
-// The theme editor's input for an `image` setting: upload a file, or paste an image URL. The stored value is the URL either way.
-import { ImageIcon, Images, Upload, X } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { FilePickerDialog } from '@/components/admin/file-picker'
+// The theme editor's input for an `image` setting: choose one of the shop's images, add one, or paste a URL (all in the
+// image picker), or drop a file on the field. The stored value is the URL.
+import { ImageIcon, Upload, X } from 'lucide-react'
+import { useState } from 'react'
+import { ImagePickerDialog, useImageUpload } from '@/components/admin/image-picker'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { isShowableImage, storedImageUrl } from '@/lib/image-url'
-import { client } from '@/lib/orpc'
-
-const ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,image/avif'
 
 export function ImageSetting({
   id,
@@ -19,23 +15,11 @@ export function ImageSetting({
   value: string
   onChange: (value: string) => void
 }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [library, setLibrary] = useState(false)
+  const { upload, uploading } = useImageUpload()
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return
-    setUploading(true)
-    try {
-      const saved = await client.admin.files.upload({ file })
-      onChange(storedImageUrl(saved.url, window.location.origin))
-    } catch (error) {
-      toast.error(`${file.name}: ${error instanceof Error ? error.message : 'Upload failed'}`)
-    } finally {
-      setUploading(false)
-    }
-  }
+  const choose = (url: string) => onChange(storedImageUrl(url, window.location.origin))
 
   return (
     <div
@@ -48,7 +32,7 @@ export function ImageSetting({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        void upload(e.dataTransfer.files[0])
+        void upload(e.dataTransfer.files[0]).then((saved) => saved && choose(saved.url))
       }}
     >
       {isShowableImage(value) && (
@@ -60,13 +44,9 @@ export function ImageSetting({
         />
       )}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
+        <Button id={id} type="button" variant="outline" size="sm" disabled={uploading} onClick={() => setPicking(true)}>
           {value ? <ImageIcon /> : <Upload />}
-          {uploading ? 'Uploading…' : value ? 'Replace' : 'Upload'}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setLibrary(true)}>
-          <Images />
-          Library
+          {uploading ? 'Uploading…' : value ? 'Replace' : 'Choose image'}
         </Button>
         {value && (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')}>
@@ -74,28 +54,9 @@ export function ImageSetting({
             Remove
           </Button>
         )}
-        <input
-          ref={input}
-          type="file"
-          accept={ACCEPT}
-          hidden
-          onChange={(e) => {
-            void upload(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
       </div>
-      <FilePickerDialog
-        open={library}
-        onOpenChange={setLibrary}
-        onPick={(file) => onChange(storedImageUrl(file.url, window.location.origin))}
-      />
-      <Input
-        id={id}
-        value={value}
-        placeholder="or paste an image URL: https://…"
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {value && <p className="truncate text-xs text-muted-foreground">{value}</p>}
+      <ImagePickerDialog open={picking} onOpenChange={setPicking} onPick={(image) => choose(image.url)} />
     </div>
   )
 }

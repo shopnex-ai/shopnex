@@ -9,7 +9,6 @@ import {
   Heading2Icon,
   Heading3Icon,
   ImageIcon,
-  ImagesIcon,
   ItalicIcon,
   LinkIcon,
   ListIcon,
@@ -18,15 +17,12 @@ import {
   Redo2Icon,
   UnderlineIcon,
   Undo2Icon,
-  UploadIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
-import { FilePickerDialog } from '@/components/admin/file-picker'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ImagePickerDialog } from '@/components/admin/image-picker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { client } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
 
 // Content styles (no typography plugin in the admin)
@@ -51,7 +47,7 @@ export function plainTextToHtml(text: string | null) {
     .join('')
 }
 
-type Prompt = 'link' | 'image' | null
+type Prompt = 'link' | null
 
 const extensions = [
   StarterKit.configure({
@@ -84,9 +80,7 @@ export function RichTextEditor({
   const [source, setSource] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [promptValue, setPromptValue] = useState('')
-  const [library, setLibrary] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
 
   const editor = useEditor({
     extensions,
@@ -111,43 +105,17 @@ export function RichTextEditor({
     if (value !== current) editor.commands.setContent(value, { emitUpdate: false })
   }, [editor, value, source])
 
-  function openPrompt(kind: Exclude<Prompt, null>) {
-    setPromptValue(kind === 'link' ? (editor?.getAttributes('link').href ?? '') : '')
-    setPrompt(kind)
+  function openLinkPrompt() {
+    setPromptValue(editor?.getAttributes('link').href ?? '')
+    setPrompt('link')
   }
 
   function applyPrompt() {
     if (!editor) return
     const url = promptValue.trim()
-    if (prompt === 'link') {
-      if (url) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
-      else editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    } else if (prompt === 'image' && url) {
-      editor.chain().focus().setImage({ src: url }).run()
-    }
+    if (url) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    else editor.chain().focus().extendMarkRange('link').unsetLink().run()
     setPrompt(null)
-  }
-
-  function insertImage(src: string, alt?: string | null) {
-    editor
-      ?.chain()
-      .focus()
-      .setImage({ src, alt: alt ?? undefined })
-      .run()
-    setPrompt(null)
-  }
-
-  async function uploadImage(file: File | undefined) {
-    if (!file) return
-    setUploading(true)
-    try {
-      const saved = await client.admin.files.upload({ file })
-      insertImage(saved.url, saved.alt)
-    } catch (error) {
-      toast.error(`${file.name}: ${error instanceof Error ? error.message : 'Upload failed'}`)
-    } finally {
-      setUploading(false)
-    }
   }
 
   return (
@@ -158,7 +126,7 @@ export function RichTextEditor({
         inert={readOnly}
       >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
-          {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
+          {editor && !source && <Formatting editor={editor} onLink={openLinkPrompt} onImage={() => setPicking(true)} />}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {actions}
@@ -180,9 +148,7 @@ export function RichTextEditor({
           <Input
             autoFocus
             value={promptValue}
-            placeholder={
-              prompt === 'link' ? 'https://… or /pages/about (empty removes the link)' : 'Image URL (https://…)'
-            }
+            placeholder="https://… or /pages/about (empty removes the link)"
             onChange={(e) => setPromptValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -193,42 +159,24 @@ export function RichTextEditor({
             }}
           />
           <Button type="button" size="sm" onClick={applyPrompt}>
-            {prompt === 'link' ? 'Apply' : 'Insert'}
+            Apply
           </Button>
-          {prompt === 'image' && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={uploading}
-                onClick={() => fileInput.current?.click()}
-              >
-                <UploadIcon />
-                {uploading ? 'Uploading…' : 'Upload'}
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setLibrary(true)}>
-                <ImagesIcon />
-                Library
-              </Button>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
-                hidden
-                onChange={(e) => {
-                  void uploadImage(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-            </>
-          )}
           <Button type="button" size="sm" variant="ghost" onClick={() => setPrompt(null)}>
             Cancel
           </Button>
         </div>
       )}
-      <FilePickerDialog open={library} onOpenChange={setLibrary} onPick={(file) => insertImage(file.url, file.alt)} />
+      <ImagePickerDialog
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={(image) =>
+          editor
+            ?.chain()
+            .focus()
+            .setImage({ src: image.url, alt: image.alt ?? undefined })
+            .run()
+        }
+      />
       {source ? (
         <Textarea
           id={id}
@@ -244,7 +192,7 @@ export function RichTextEditor({
   )
 }
 
-function Formatting({ editor, onPrompt }: { editor: Editor; onPrompt: (kind: 'link' | 'image') => void }) {
+function Formatting({ editor, onLink, onImage }: { editor: Editor; onLink: () => void; onImage: () => void }) {
   // Re-renders the toolbar when the selection's formatting changes
   const state = useEditorState({
     editor,
@@ -289,8 +237,8 @@ function Formatting({ editor, onPrompt }: { editor: Editor; onPrompt: (kind: 'li
       {tool('Bulleted list', <ListIcon />, state.bulletList, () => chain().toggleBulletList().run())}
       {tool('Numbered list', <ListOrderedIcon />, state.orderedList, () => chain().toggleOrderedList().run())}
       {tool('Quote', <QuoteIcon />, state.blockquote, () => chain().toggleBlockquote().run())}
-      {tool('Link', <LinkIcon />, state.link, () => onPrompt('link'))}
-      {tool('Image', <ImageIcon />, false, () => onPrompt('image'))}
+      {tool('Link', <LinkIcon />, state.link, onLink)}
+      {tool('Image', <ImageIcon />, false, onImage)}
       {tool('Undo', <Undo2Icon />, false, () => chain().undo().run(), !state.canUndo)}
       {tool('Redo', <Redo2Icon />, false, () => chain().redo().run(), !state.canRedo)}
     </>
