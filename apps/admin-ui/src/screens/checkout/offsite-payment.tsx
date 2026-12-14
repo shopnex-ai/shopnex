@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { payNow } from './functions'
+import { useSay } from './say-context'
 
 // An unpaid order paid through a payments app. Back from the provider the payment is usually still being
 // confirmed (the app hears from the provider a moment later): poll until the order turns paid. Otherwise the
@@ -16,6 +17,7 @@ export function OffsitePayment({
   status: 'pending' | 'resolved' | 'rejected' | 'expired' | null
 }) {
   const router = useRouter()
+  const { say } = useSay()
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const confirming = status === 'pending'
@@ -32,24 +34,22 @@ export function OffsitePayment({
     try {
       const result = await payNow({ data: token })
       if (result.redirectTo) return window.location.assign(result.redirectTo)
-      setError(result.error ?? "Payment couldn't be started.")
+      setError(result.error ?? say('offsite.couldNotStart'))
     } catch {
-      setError("Payment couldn't be started.")
+      setError(say('offsite.couldNotStart'))
     }
     setStarting(false)
   }
 
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="font-medium">Payment{methodName ? `: ${methodName}` : ''}</h2>
-      <p className="text-sm text-muted-foreground">
-        {confirming
-          ? "Waiting for your payment to be confirmed. This page updates by itself. If you didn't finish paying, continue below."
-          : "Your payment didn't go through. You can try again."}
-      </p>
+      <h2 className="font-medium">
+        {methodName ? say('confirmation.paymentMethod', { method: methodName }) : say('confirmation.payment')}
+      </h2>
+      <p className="text-sm text-muted-foreground">{confirming ? say('offsite.waiting') : say('offsite.failed')}</p>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button size="lg" onClick={onPay} disabled={starting}>
-        {starting ? 'Opening payment…' : confirming ? 'Continue to payment' : 'Pay now'}
+        {starting ? say('offsite.opening') : confirming ? say('offsite.continue') : say('offsite.payNow')}
       </Button>
     </section>
   )

@@ -24,7 +24,33 @@ export type OverviewTotals = {
 const localDate = (timezone: string) => sql`(o.created_at::timestamptz at time zone ${timezone})::date`
 const counted = sql`o.cancelled_at is null and o.financial_status not in ('voided', 'refunded')`
 
-export async function overview(shopId: string, { days, timezone }: OverviewInput, conn: Conn) {
+// Browsers report some zones under their old names ("Asia/Saigon"), which Node knows but a Postgres built without
+// the legacy aliases rejects ("time zone not recognized"). Ask Postgres, try the current name, else use UTC.
+const RENAMED: Record<string, string> = {
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'Europe/Kiev': 'Europe/Kyiv',
+}
+const known = new Map<string, boolean>()
+async function inPostgres(name: string, conn: Conn) {
+  let ok = known.get(name)
+  if (ok === undefined) {
+    ok = (await conn.execute(sql`select 1 from pg_timezone_names where name = ${name}`)).rows.length > 0
+    known.set(name, ok)
+  }
+  return ok
+}
+async function resolveTimezone(timezone: string, conn: Conn) {
+  for (const name of [timezone, RENAMED[timezone]]) if (name && (await inPostgres(name, conn))) return name
+  return 'UTC'
+}
+
+export async function overview(shopId: string, input: OverviewInput, conn: Conn) {
+  const { days } = input
+  const timezone = await resolveTimezone(input.timezone, conn)
   const today = sql`(now() at time zone ${timezone})::date`
   const start = sql`(${today} - ${days - 1}::int)`
   const previousStart = sql`(${start} - ${days}::int)`

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Rebuilds the README hero, docs/images/dashboard.png (the docs site home uses it too): the headline, the three tiles and
-// an admin screenshot in a macOS window, rendered by Chromium from hero.html at 1800x1320.
+// Rebuilds the README hero, docs/images/dashboard.png: the headline, the three tiles and an admin screenshot in a macOS
+// window, rendered by Chromium from hero.html at 1800x1320. It also writes admin.png next to it, a crop of just the window
+// (no headline), which the docs site home shows.
 //
-//   node scripts/readme-hero/build.mjs <admin-screenshot.png> [out.png]
+//   node scripts/readme-hero/build.mjs <admin-screenshot.png> [out.png]   (admin.png is written beside out.png)
 //
 // The screenshot is the admin Home page (dark, about 3000 px wide), shown from the top and cut off at the bottom of the
 // window. out.png defaults to docs/images/dashboard.png. Needs Playwright's Chromium (`pnpm exec playwright install
@@ -38,6 +39,11 @@ try {
   await page.waitForLoadState('load')
   await page.waitForTimeout(500)
   await page.screenshot({ path: resolve(out) })
+  // The window alone: hero.html puts it at left 150, top 640, 1500 wide, bleeding off the bottom
+  await page.screenshot({
+    path: join(dirname(resolve(out)), 'admin.png'),
+    clip: { x: 150, y: 640, width: 1500, height: 680 },
+  })
   await browser.close()
   console.log(`written ${resolve(out)}`)
 } finally {

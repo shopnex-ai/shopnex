@@ -45,6 +45,10 @@ type DataTableProps<TData extends RowData> = {
   empty?: ReactNode
   /** When there are no rows at all: shown in place of the table, as a panel. Leave out while a search or filter is on. */
   blank?: ReactNode
+  /** Whole row runs this (e.g. opens a dialog); the first cell is also a real button (keyboard). Not with `rowLink`. */
+  onRowClick?: (row: TData) => void
+  /** A checkbox column to select rows. Turn off for short lists that have no bulk actions. Default: on */
+  selectable?: boolean
   /** Extra actions for the selected rows, next to "N selected" */
   selectionActions?: (ids: string[], clearSelection: () => void) => ReactNode
   /** "Delete selected" for the selected rows: `entity` is the singular name, `invalidate` the list's query key */
@@ -71,10 +75,12 @@ export function DataTable<TData extends RowData>({
   data,
   getRowId,
   rowLink,
+  onRowClick,
   isPending,
   error,
   empty = 'Nothing here yet.',
   blank,
+  selectable = true,
   selectionActions,
   bulkDelete,
   pagination,
@@ -107,13 +113,18 @@ export function DataTable<TData extends RowData>({
   }, [loading])
   const selectedIds = table.getSelectedRowIds()
 
-  const onRowClick = (link: ToOptions) => (e: MouseEvent) => {
-    // Let links/buttons inside the row, and text selection, behave normally
+  // A click on the row itself: links, buttons and inputs inside it, and text selection, behave normally
+  const whenPlainClick = (run: (e: MouseEvent) => void) => (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('a, button, input, [role="button"]')) return
     if (window.getSelection()?.toString()) return
+    run(e)
+  }
+  const openLink = (link: ToOptions) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey) window.open(router.buildLocation(link).href, '_blank')
     else navigate(link)
   }
+  const clickRow = (row: TData) =>
+    rowLink ? whenPlainClick(openLink(rowLink(row))) : onRowClick ? whenPlainClick(() => onRowClick(row)) : undefined
 
   // The count is known: an empty list shows its empty state at once, a list with rows shows skeleton rows to match
   if (loading && blank && known === 0)
@@ -132,27 +143,30 @@ export function DataTable<TData extends RowData>({
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
-                <TableHead className="w-10 min-w-10">
-                  <div
-                    className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      if ((event.target as HTMLElement).tagName !== 'INPUT') table.toggleAllPageRowsSelected()
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label="Select all rows on this page"
-                      checked={table.getIsAllPageRowsSelected()}
-                      ref={(element) => {
-                        if (element)
-                          element.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+                {selectable && (
+                  <TableHead className="w-10 min-w-10">
+                    <div
+                      className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        if ((event.target as HTMLElement).tagName !== 'INPUT') table.toggleAllPageRowsSelected()
                       }}
-                      onChange={table.getToggleAllPageRowsSelectedHandler()}
-                      className="size-4 cursor-pointer accent-primary"
-                    />
-                  </div>
-                </TableHead>
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label="Select all rows on this page"
+                        checked={table.getIsAllPageRowsSelected()}
+                        ref={(element) => {
+                          if (element)
+                            element.indeterminate =
+                              table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+                        }}
+                        onChange={table.getToggleAllPageRowsSelectedHandler()}
+                        className="size-4 cursor-pointer accent-primary"
+                      />
+                    </div>
+                  </TableHead>
+                )}
                 {selectedIds.length > 0 ? (
                   <TableHead colSpan={columns.length} className="h-10">
                     <div className="flex flex-wrap items-center gap-3">
@@ -185,12 +199,14 @@ export function DataTable<TData extends RowData>({
             {loading ? (
               Array.from({ length: known ? Math.min(known, PAGE_SIZE) : 5 }, (_, i) => (
                 <TableRow key={i}>
-                  <TableCell className="w-10 min-w-10">
-                    {/* The same box as the real checkbox, so the two line up */}
-                    <div className="-m-2 flex min-h-10 min-w-10 items-center justify-center">
-                      <Skeleton className="size-4 rounded-[4px]" />
-                    </div>
-                  </TableCell>
+                  {selectable && (
+                    <TableCell className="w-10 min-w-10">
+                      {/* The same box as the real checkbox, so the two line up */}
+                      <div className="-m-2 flex min-h-10 min-w-10 items-center justify-center">
+                        <Skeleton className="size-4 rounded-[4px]" />
+                      </div>
+                    </TableCell>
+                  )}
                   {columns.map((column, j) => (
                     <TableCell key={j} className={column.meta?.className}>
                       {column.meta?.skeleton ?? <Skeleton className="h-4 w-full max-w-40" />}
@@ -200,13 +216,19 @@ export function DataTable<TData extends RowData>({
               ))
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} className="py-8 text-center text-destructive">
+                <TableCell
+                  colSpan={columns.length + (selectable ? 1 : 0)}
+                  className="py-8 text-center text-destructive"
+                >
                   {error.message}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} className="py-8 text-center text-muted-foreground">
+                <TableCell
+                  colSpan={columns.length + (selectable ? 1 : 0)}
+                  className="py-8 text-center text-muted-foreground"
+                >
                   {empty}
                 </TableCell>
               </TableRow>
@@ -214,32 +236,42 @@ export function DataTable<TData extends RowData>({
               rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  onClick={rowLink ? onRowClick(rowLink(row.original)) : undefined}
-                  className={rowLink ? 'cursor-pointer' : undefined}
+                  onClick={clickRow(row.original)}
+                  className={rowLink || onRowClick ? 'cursor-pointer' : undefined}
                 >
-                  <TableCell
-                    className="w-10 min-w-10 cursor-pointer"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      if ((event.target as HTMLElement).tagName !== 'INPUT') row.toggleSelected()
-                    }}
-                  >
-                    <div className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select row ${row.id}`}
-                        checked={row.getIsSelected()}
-                        onChange={row.getToggleSelectedHandler()}
-                        className="size-4 cursor-pointer accent-primary"
-                      />
-                    </div>
-                  </TableCell>
+                  {selectable && (
+                    <TableCell
+                      className="w-10 min-w-10 cursor-pointer"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        if ((event.target as HTMLElement).tagName !== 'INPUT') row.toggleSelected()
+                      }}
+                    >
+                      <div className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select row ${row.id}`}
+                          checked={row.getIsSelected()}
+                          onChange={row.getToggleSelectedHandler()}
+                          className="size-4 cursor-pointer accent-primary"
+                        />
+                      </div>
+                    </TableCell>
+                  )}
                   {row.getAllCells().map((cell, i) => (
                     <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
                       {i === 0 && rowLink ? (
                         <Link {...rowLink(row.original)} className="font-medium hover:underline">
                           <table.FlexRender cell={cell} />
                         </Link>
+                      ) : i === 0 && onRowClick ? (
+                        <button
+                          type="button"
+                          onClick={() => onRowClick(row.original)}
+                          className="cursor-pointer text-left font-medium hover:underline"
+                        >
+                          <table.FlexRender cell={cell} />
+                        </button>
                       ) : (
                         <table.FlexRender cell={cell} />
                       )}

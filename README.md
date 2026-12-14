@@ -13,9 +13,17 @@
   <a href="https://discord.gg/xQ8xKV6MdF"><img src="https://img.shields.io/badge/Discord-join%20chat-5865F2?logo=discord&logoColor=white" alt="Join the ShopNex Discord"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/shopnex-ai/shopnex-screenshots/blob/main/readme/a1-zero-to-first-order.mp4"><img src="https://raw.githubusercontent.com/shopnex-ai/shopnex-screenshots/main/readme/a1-zero-to-first-order.gif" alt="From zero to a first order in 28 seconds: create the owner account, name the shop and add sample products, check out as a customer on the storefront, then see the order in the admin." width="900"></a>
+  <br>
+  <sub>Zero to first order in 28 seconds. <a href="https://github.com/shopnex-ai/shopnex-screenshots/blob/main/readme/a1-zero-to-first-order.mp4">Watch it in full quality</a>.</sub>
+</p>
+
 ## Quick start
 
-Requires [Node](https://nodejs.org) 22.22+. No Docker, no clone, no database to install.
+### Try it on your machine (no Docker, no clone)
+
+Requires [Node](https://nodejs.org) 22.22+.
 
 ```sh
 npx create-shopnex@latest my-shop
@@ -23,9 +31,25 @@ npx create-shopnex@latest my-shop
 
 Open http://localhost:3000, follow the setup wizard, and your storefront is on http://localhost:4321.
 
-- Add optional apps: `--with stripe,cj,shippo`.
+- The bundled apps (Stripe, CJ, Shippo, Reviews) start by default. Pick some with `--with stripe,cj`, or start the shop alone with `--no-apps`.
 - Everything lives in the `my-shop` folder (`.env`, embedded database in `.pglite/`). Delete it to start over.
-- It's a trial setup. For production, set `DATABASE_URL` to PostgreSQL or see the [self-hosting guide](apps/docs/content/docs/self-hosting/install.mdx).
+- **Production: the only thing to change is the database.** Set `DATABASE_URL` in `.env` to PostgreSQL
+  (`postgres://user:password@host:5432/shopnex`) and start again; migrations run on start. To keep your data, run
+  `npx shopnex migrate-db`. The default embedded database (`.pglite/`) is for trying it out.
+- The folder also gets a ready `docker-compose.yml` (ShopNex, the apps and PostgreSQL). See below to run it in Docker.
+
+### Production (Docker)
+
+Requires [Docker](https://docs.docker.com/get-docker/). The `my-shop` folder from `npx create-shopnex` already has the compose file:
+
+```sh
+cd my-shop
+docker compose up
+```
+
+Open http://localhost:3000 once the logs settle and follow the setup wizard. Add `-d` to keep it running in the background. Anyone who reaches a fresh install can claim it, so finish setup right after deploying.
+
+No `.env` needed. For a public server, set `DOMAIN` for HTTPS and pin `SHOPNEX_VERSION` to a release tag; see the [self-hosting guide](apps/docs/content/docs/self-hosting/install.mdx).
 
 <p align="center">
   <img src="docs/images/storefront.webp" alt="ShopNex storefront home page with a hero banner and a Shop now button" width="900">
@@ -34,7 +58,7 @@ Open http://localhost:3000, follow the setup wizard, and your storefront is on h
 ## What you get
 
 - **Admin**: products, collections, orders, discounts, shipping, taxes, staff and settings in the browser
-- **Storefront**: a bundled Astro storefront with Liquid themes, or bring your own through the typed REST Storefront API
+- **Storefront**: a bundled Astro storefront with 5 Liquid themes, or bring your own through the typed REST Storefront API
 - **Hosted checkout**: shipping rates, payment methods, discount codes, order confirmation
 - **Extensible**: scoped API tokens, signed webhooks, embedded apps and an app marketplace. No third-party code in the core
 - **Multi-tenant**: one shop by default, many with `TENANCY_MODE`

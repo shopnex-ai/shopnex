@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { appVersion } from '@shopnex/cli-core/version'
 import type { Extra } from './extras'
 
 export type ProcessPlan = {
@@ -34,8 +35,10 @@ export function planFromBundle(input: {
   extras: Extra[]
   /** The private key of each optional app, by name (see app-keys.ts) */
   appKeys?: Record<string, string>
+  /** The version the bundle was built as (its manifest.json); unknown on a dry run, before anything is downloaded */
+  version?: string
 }): Plan {
-  const { root, shopDir, databaseUrl, port, storefrontPort, secret, env, extras, appKeys = {} } = input
+  const { root, shopDir, databaseUrl, port, storefrontPort, secret, env, extras, appKeys = {}, version } = input
   const extraUrl = (extra: Extra) => `http://localhost:${extra.port}`
   const appUrl = `http://localhost:${port}`
   return {
@@ -58,6 +61,9 @@ export function planFromBundle(input: {
           // PostgreSQL from the shop's .env is migrated at start, like the embedded database
           SHOPNEX_AUTO_MIGRATE: 'true',
           SHOPNEX_SECRET: secret,
+          // Shown in the account menu. A trial install is updated by running create-shopnex again, so it never asks
+          // GitHub for a newer release (the badge would offer steps that do not apply here)
+          ...(version && { APP_VERSION: appVersion(version), SHOPNEX_UPDATE_CHECK: 'false' }),
           BETTER_AUTH_URL: appUrl,
           APP_URL: appUrl,
           // Where the admin finds the storefront (Themes, the theme editor) until a Storefront URL is saved in Settings

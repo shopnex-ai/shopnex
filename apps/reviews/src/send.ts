@@ -10,7 +10,14 @@ type ShopRef = { instance: string; shopId: string }
 /** The mailer for a shop, with the shop's name for the email; null when the shop can't be reached */
 export type MailerFor = (shop: ShopRef) => Promise<{ mailer: Mailer; shopName: string | null } | null>
 
-export async function sendDue(store: Store, options: { appUrl: string; mailerFor: MailerFor; now?: number }) {
+/** How long a shop with email off is left alone before the next try */
+export const EMAIL_OFF_HOLD_MS = 15 * 60_000
+
+export async function sendDue(
+  store: Store,
+  // holdUntil remembers, per shop, when to look again; pass the same Map on every pass
+  options: { appUrl: string; mailerFor: MailerFor; now?: number; holdUntil?: Map<string, number> },
+) {
   const now = options.now ?? Date.now()
   const mailers = new Map<string, Awaited<ReturnType<MailerFor>>>()
   // Shops that have email off: one answer is enough for this pass, the rest of their requests wait
@@ -18,7 +25,7 @@ export async function sendDue(store: Store, options: { appUrl: string; mailerFor
   let sent = 0
   for (const request of await store.due(now)) {
     const key = `${request.instance}|${request.shopId}`
-    if (off.has(key)) continue
+    if (off.has(key) || (options.holdUntil?.get(key) ?? 0) > now) continue
     if (!mailers.has(key)) {
       mailers.set(
         key,
@@ -40,8 +47,10 @@ export async function sendDue(store: Store, options: { appUrl: string; mailerFor
       await store.markSent(request.token, now)
       sent++
     } catch (error) {
-      if (error instanceof EmailOffError) off.add(key)
-      else log.error({ err: error, shopId: request.shopId }, 'could not send a review request')
+      if (error instanceof EmailOffError) {
+        off.add(key)
+        options.holdUntil?.set(key, now + EMAIL_OFF_HOLD_MS)
+      } else log.error({ err: error, shopId: request.shopId }, 'could not send a review request')
     }
   }
   return sent

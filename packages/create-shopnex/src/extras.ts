@@ -36,6 +36,7 @@ export const extras: Extra[] = [
     keyEnv: 'REVIEWS_APP_KEY',
     database: true,
   },
+  { name: 'paypal', label: 'PayPal', dir: 'paypal', port: 5300, urlEnv: 'PAYPAL_APP_URL', keyEnv: 'PAYPAL_APP_KEY' },
 ]
 
 /**

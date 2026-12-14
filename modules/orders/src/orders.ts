@@ -26,6 +26,7 @@ import {
   orders,
   orderShippingLines,
   orderTransactions,
+  type PickupPoint,
 } from './orders.schema'
 import { customers } from '@shopnex/customers/schema'
 
@@ -44,12 +45,21 @@ export type CreateOrderInput = {
   shippingAddress?: MailingAddress
   billingAddress?: MailingAddress
   // Delivery method chosen at checkout; free when the subtotal reaches freeAboveCents
-  shipping?: { title: string; code: string | null; priceCents: number; freeAboveCents: number | null }
+  shipping?: {
+    title: string
+    code: string | null
+    priceCents: number
+    freeAboveCents: number | null
+    /** Where the buyer collects the parcel (a carrier rate that needs a pickup point) */
+    pickupPoint?: PickupPoint | null
+  }
   // Payment method chosen at checkout (manual methods: paid outside ShopNex, marked as paid by staff)
   payment?: { gateway: string; name: string; instructions: string | null }
   // Case-insensitive. An unusable code fails the order (the buyer was shown the discounted total).
   discountCode?: string
   note?: string
+  // Values for the shop's order custom fields (the cart's, from checkout); checked like the admin's
+  customFields?: CustomFieldUpdates
   // The channel the order is placed on (checkout passes the cart's); orders made by staff go to the Online Store
   channelId?: string
 }
@@ -434,6 +444,7 @@ export async function create(shopId: string, input: CreateOrderInput, conn: Conn
         paymentMethodName: input.payment?.name ?? null,
         paymentInstructions: input.payment?.instructions ?? null,
         note: input.note ?? null,
+        customFields: await customFieldService.merge(shopId, 'order', input.customFields ?? {}, {}, tx),
       })
       .returning()
     const items = await tx
@@ -449,6 +460,7 @@ export async function create(shopId: string, input: CreateOrderInput, conn: Conn
             code: input.shipping.code,
             priceCents: shippingCents,
             discountCents: totals.shippingDiscountCents,
+            pickupPoint: input.shipping.pickupPoint ?? null,
           })
           .returning()
       : []

@@ -12,7 +12,8 @@ apps/*/app-key
 
 /** package.json: `npm start` runs this shop again, with the same create-shopnex version that made the folder, fetched by npx (nothing to install) */
 const packageJson = (name: string, version: string) => {
-  const run = `npx --yes create-shopnex@${version} .`
+  // --loglevel=error: pnpm exports its own settings as npm_config_* and npm warns "Unknown env config" for each
+  const run = `npx --yes --loglevel=error create-shopnex@${version} .`
   return (
     JSON.stringify(
       {

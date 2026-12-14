@@ -129,7 +129,7 @@ const activeRow = async (shopId: string, conn: Conn): Promise<EmailSettings | nu
 export async function send(shopId: string, email: EmailMessage, conn: Conn) {
   const row = await activeRow(shopId, conn)
   if (!row) {
-    log.info({ shopId, subject: email.subject, to: email.to }, 'email is off, not sent')
+    log.info({ shopId, subject: email.subject }, 'email is off, not sent')
     return { sent: false }
   }
   const transport = await transportFor(row.config, row.password === null ? null : decryptSecret(row.password))

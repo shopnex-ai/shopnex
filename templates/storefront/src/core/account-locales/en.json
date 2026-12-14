@@ -1,0 +1,74 @@
+{
+  "customer": {
+    "login": {
+      "title": "Sign in",
+      "intro": "Enter your email and we'll send you a code to sign in. No password needed, and your account is created the first time you sign in.",
+      "email": "Email",
+      "sendCode": "Email me a code"
+    },
+    "code": {
+      "title": "Check your email",
+      "sent": "We sent a 6-digit code to {{ email }}. It expires in 10 minutes.",
+      "label": "Code",
+      "signIn": "Sign in",
+      "resend": "Send a new code",
+      "wrongAddress": "wrong address?",
+      "startOver": "Start over"
+    },
+    "account": {
+      "title": "Your account",
+      "signOut": "Sign out",
+      "orders": "Orders",
+      "noOrders": "You haven't placed any orders yet.",
+      "startShopping": "Start shopping",
+      "older": "Older orders",
+      "details": "Details",
+      "signedInAs": "Signed in as {{ email }}",
+      "name": "Name",
+      "phone": "Phone",
+      "save": "Save",
+      "saved": "Your details were saved."
+    },
+    "orders": {
+      "order": "Order",
+      "date": "Date",
+      "status": "Status",
+      "total": "Total"
+    },
+    "order": {
+      "title": "Order #{{ number }}",
+      "placedOn": "Placed on {{ date }}",
+      "howToPay": "How to pay",
+      "howToPayWith": "How to pay ({{ method }})",
+      "tracking": "Tracking",
+      "trackPackage": "Track your package",
+      "items": "Items",
+      "subtotal": "Subtotal",
+      "discounts": "Discounts",
+      "shipping": "Shipping",
+      "tax": "Tax",
+      "total": "Total",
+      "shippingAddress": "Shipping address"
+    },
+    "status": {
+      "pending": "Payment pending",
+      "authorized": "Payment authorized",
+      "partially_paid": "Partially paid",
+      "paid": "Paid",
+      "partially_refunded": "Partially refunded",
+      "refunded": "Refunded",
+      "voided": "Voided",
+      "unfulfilled": "Not shipped yet",
+      "partially_fulfilled": "Partially shipped",
+      "fulfilled": "Shipped",
+      "cancelled": "Cancelled"
+    },
+    "errors": {
+      "invalidCode": "That code is wrong or has expired. Check it or ask for a new one.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again.",
+      "unavailable": "Signing in is not available right now. Please try again later.",
+      "invalidEmail": "Enter a valid email address.",
+      "generic": "Something went wrong. Please try again."
+    }
+  }
+}

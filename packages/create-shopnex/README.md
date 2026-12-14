@@ -35,7 +35,7 @@ cd shopnex
 npm start     # or: npm run dev
 ```
 
-No `npm install` first: both scripts run `npx --yes create-shopnex@<version> .`, the version that made the folder, and
+No `npm install` first: both scripts run `npx --yes --loglevel=error create-shopnex@<version> .`, the version that made the folder, and
 npx fetches it into its cache the first time. The same works from the folder above: `npx create-shopnex@latest shopnex`.
 
 ## What it does, and why you can trust it

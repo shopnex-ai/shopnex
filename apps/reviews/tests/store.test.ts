@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import { sql } from 'drizzle-orm'
 import { EmailOffError, type Mailer } from '../src/mailer'
-import { sendDue } from '../src/send'
+import { EMAIL_OFF_HOLD_MS, sendDue } from '../src/send'
 import { productKey, ReviewError, type ShopKey, type Store } from '../src/store'
 import { testDatabase } from './db'
 
@@ -118,6 +118,27 @@ describe('review requests', () => {
     assert.equal(await store.unsent(other, 1), 2)
     assert.equal(await store.unsent(shop, 1), 0)
     assert.equal(await store.unsent(other, -1), 0, 'not due yet is not waiting')
+  })
+})
+
+describe('email off', () => {
+  test('a shop with email off is left alone for a while, then asked again', async () => {
+    await store.addRequests(shop, order('h1'), 0)
+    let asked = 0
+    const mailerFor = async () => ({
+      mailer: (() => {
+        asked++
+        throw new EmailOffError()
+      }) as Mailer,
+      shopName: 'Mugs',
+    })
+    const holdUntil = new Map<string, number>()
+    const pass = (now: number) => sendDue(store, { appUrl: 'https://reviews.example.com', mailerFor, now, holdUntil })
+    await pass(1)
+    await pass(1 + 60_000)
+    assert.equal(asked, 1, 'the next minute does not ask again')
+    await pass(2 + EMAIL_OFF_HOLD_MS)
+    assert.equal(asked, 2, 'after the hold it does')
   })
 })
 

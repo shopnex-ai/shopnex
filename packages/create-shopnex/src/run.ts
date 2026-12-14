@@ -130,6 +130,7 @@ export function runPlan(plan: Plan, { open, verbose, from }: { open: boolean; ve
         ].join('\n'),
         'Open',
       )
+      p.log.message(`${pc.dim('Like it? Star us on GitHub:')} ${brand('https://github.com/shopnex-ai/shopnex')}`)
       p.outro('Create the owner account right away. Ctrl+C stops everything.')
       if (open) openBrowser(adminEntry(plan.appUrl, from))
     })()

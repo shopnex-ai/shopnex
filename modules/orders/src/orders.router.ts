@@ -138,6 +138,8 @@ export const orders = {
           customerId: z.uuid().optional(),
           email: z.email().optional(),
           name: z.string().min(1).optional(),
+          phone: z.string().trim().min(1).max(50).optional(),
+          note: z.string().trim().min(1).max(5000).optional(),
           // Each line names a variantId, or a productId for single-variant products
           items: z
             .array(

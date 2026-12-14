@@ -3,3 +3,14 @@
 /plugins/stripe /docs/apps/stripe 301
 /getting-started /docs/quickstart 301
 /docs/getting-started /docs/quickstart 301
+# The docs used to live at the site root; Google still crawls those addresses
+/ /docs 301
+/quickstart /docs/quickstart 301
+/getting-started/quick-start /docs/quickstart 301
+/why-shopnex /docs 301
+/ai/run /docs/apps/ai 301
+/deployment/docker /docs/self-hosting/docker 301
+/design/custom-storefront /docs/storefronts/headless 301
+/shipping/rates /docs/apps/carrier-services 301
+/api/v1/openapi.json /openapi.json 301
+/api/v1/docs /reference/ 301

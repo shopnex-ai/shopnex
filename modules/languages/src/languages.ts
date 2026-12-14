@@ -3,11 +3,12 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import type { Conn } from '@shopnex/db'
 import { shops } from '@shopnex/core/schema'
-import { sourceDigest } from './languages.contract'
+import { MAX_CHECKOUT_TEXT, sourceDigest } from './languages.contract'
 import { LanguageError } from './languages.errors'
 import {
   MAX_LANGUAGES,
   TRANSLATABLE_FIELDS,
+  checkoutTexts,
   isTranslatableField,
   shopLanguages,
   translations,
@@ -20,7 +21,9 @@ export async function list(shopId: string, conn: Conn) {
     conn.select({ language: shops.language }).from(shops).where(eq(shops.id, shopId)),
     conn.select().from(shopLanguages).where(eq(shopLanguages.shopId, shopId)).orderBy(asc(shopLanguages.code)),
   ])
-  return { default: shop?.language ?? 'en', languages: rows.map((r) => r.code) }
+  const own = shop?.language ?? 'en'
+  // The shop's own language is never "another" language: it may have been published before it became the default
+  return { default: own, languages: rows.map((r) => r.code).filter((code) => code !== own) }
 }
 
 /** Publishes a language (a canonical code). Publishing the default or an already published one changes nothing. */
@@ -192,4 +195,48 @@ export async function removeFor(
 export async function countFor(shopId: string, conn: Conn) {
   const [row] = await conn.select({ n: count() }).from(translations).where(eq(translations.shopId, shopId))
   return row?.n ?? 0
+}
+
+/** The shop's own wording of the checkout in a language, by key */
+export async function checkoutTextsOf(shopId: string, language: string, conn: Conn) {
+  const rows = await conn
+    .select({ key: checkoutTexts.key, value: checkoutTexts.value })
+    .from(checkoutTexts)
+    .where(and(eq(checkoutTexts.shopId, shopId), eq(checkoutTexts.language, language)))
+    .orderBy(asc(checkoutTexts.key))
+  return rows
+}
+
+/**
+ * Words one text of the checkout in a language: the shop's own language or one it publishes. An empty text removes the override,
+ * which brings back the checkout's own. Whether the key exists is the checkout's to know: one it doesn't know is never shown.
+ */
+export async function setCheckoutText(
+  shopId: string,
+  input: { language: string; key: string; value: string },
+  conn: Conn,
+) {
+  const { default: own, languages } = await list(shopId, conn)
+  if (input.language !== own && !languages.includes(input.language)) {
+    throw new LanguageError('LANGUAGE_NOT_PUBLISHED', `Publish ${input.language} before wording the checkout in it`)
+  }
+  const where = and(
+    eq(checkoutTexts.shopId, shopId),
+    eq(checkoutTexts.language, input.language),
+    eq(checkoutTexts.key, input.key),
+  )
+  const value = input.value.trim().slice(0, MAX_CHECKOUT_TEXT)
+  if (value === '') {
+    await conn.delete(checkoutTexts).where(where)
+    return null
+  }
+  const [row] = await conn
+    .insert(checkoutTexts)
+    .values({ shopId, language: input.language, key: input.key, value })
+    .onConflictDoUpdate({
+      target: [checkoutTexts.shopId, checkoutTexts.language, checkoutTexts.key],
+      set: { value, updatedAt: new Date() },
+    })
+    .returning()
+  return row!
 }

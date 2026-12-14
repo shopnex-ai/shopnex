@@ -83,6 +83,14 @@ describe('the period', () => {
       assert.deepEqual([series.at(-1)?.salesCents, current.salesCents], [700, 700], timezone)
     }
   })
+
+  test('a legacy zone name the database does not know is read by its current name, and an unknown one as UTC', async () => {
+    await order(0, { totalCents: 700 })
+    for (const timezone of ['Asia/Saigon', 'Not/AZone']) {
+      const { current } = await overview(3, timezone)
+      assert.equal(current.salesCents, 700, timezone)
+    }
+  })
 })
 
 describe('what counts as a sale', () => {

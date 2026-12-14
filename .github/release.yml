@@ -9,6 +9,12 @@ changelog:
       - dependabot
       - dependabot[bot]
   categories:
+    - title: Breaking changes
+      labels:
+        - breaking-api-change
+    - title: Deprecations
+      labels:
+        - deprecation
     - title: New features and improvements
       labels:
         - enhancement

@@ -762,6 +762,14 @@ const BUNDLED_APPS = [
     // write_email: ask buyers for a review through the shop's own email settings (to its customers only)
     scopes: ['read_orders', 'read_products', 'write_email'] as ApiScope[],
   },
+  {
+    clientId: 'app_paypal',
+    urlEnv: 'PAYPAL_APP_URL',
+    internalUrl: 'http://paypal:5300',
+    name: 'PayPal',
+    description: 'Accept PayPal, Pay Later and card payments with PayPal Checkout.',
+    scopes: ['read_orders', 'write_payment_sessions'] as ApiScope[],
+  },
 ]
 
 type BundledApp = (typeof BUNDLED_APPS)[number]

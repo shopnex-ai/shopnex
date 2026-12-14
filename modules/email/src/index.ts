@@ -1,6 +1,8 @@
 import './email.hooks'
 export * as emailService from './email'
 export * as notificationService from './notifications'
+export * as customTemplateService from './custom-templates'
+export type { SendTemplateResult } from './custom-templates'
 export type { EmailMessage, SmtpInput, TestStep } from './email'
 export {
   LOGIN_CODE_MINUTES,

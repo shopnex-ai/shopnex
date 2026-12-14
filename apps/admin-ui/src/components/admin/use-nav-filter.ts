@@ -1,14 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { orpc } from '@/lib/orpc'
 import type { ExternalNavItem, NavItem } from '@/components/admin/nav'
+import { orpc } from '@/lib/orpc'
 
-/**
- * Which nav items to show: not the super admin ones to everyone else, and not the ones that need another language (Translations)
- * until the shop has published one. The sidebar and the ⌘K search both use it.
- */
+/** Which nav items to show: not the super admin ones to everyone else, not Translations before there is a language. The sidebar and the ⌘K search both use it. */
 export function useNavFilter(superAdmin: boolean) {
-  const languages = useQuery({ ...orpc.admin.languages.list.queryOptions(), staleTime: 60_000 })
-  const hasLanguage = (languages.data?.languages.length ?? 0) > 0
+  const languages = useQuery(orpc.admin.languages.list.queryOptions())
+  const hasLanguage = !!languages.data?.languages.length
   return (item: NavItem | ExternalNavItem) =>
-    (!item.superAdminOnly || superAdmin) && (item.external || !item.needsLanguage || hasLanguage)
+    (superAdmin || !item.superAdminOnly) && (hasLanguage || !item.needsLanguage)
 }

@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import { apps, shops } from '@shopnex/core/schema'
 import * as fx from './fixtures'
+import { customFieldService } from '@shopnex/custom-fields'
 import { carts, shippingRates } from '../src/cart.schema'
 import { orderItems, orders, orderShippingLines } from '@shopnex/orders/schema'
 import { products, productVariants } from '@shopnex/catalog/schema'
@@ -32,16 +33,24 @@ const view = async (token: string) => cartService.get(SHOP, token, db)
 // ── a fake carrier app
 let server: Server
 let origin = ''
-let carrierRates: { code: string; name: string; priceCents: number }[] = []
+let carrierRates: { code: string; name: string; priceCents: number; pickupPoint?: { required: boolean } }[] = []
 let carrierDown = false
 let asked = 0
+// What the carrier was last asked (rates requests only)
+let lastRatesRequest: Record<string, unknown> | null = null
+// What the carrier lists at /points
+let carrierPoints: Record<string, unknown>[] = []
 
 before(async () => {
   await fx.prepareDatabase()
-  server = createServer((req, res) => {
+  server = createServer(async (req, res) => {
     asked++
-    req.resume()
+    let body = ''
+    for await (const chunk of req) body += chunk
     if (carrierDown) return res.writeHead(500).end('down')
+    if (req.url === '/points')
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ points: carrierPoints }))
+    if (req.url === '/rates') lastRatesRequest = JSON.parse(body) as Record<string, unknown>
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rates: carrierRates }))
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -52,6 +61,7 @@ beforeEach(async () => {
   carrierRates = []
   carrierDown = false
   asked = 0
+  lastRatesRequest = null
 })
 after(async () => {
   await fx.cleanup()
@@ -59,7 +69,7 @@ after(async () => {
   await db.update(shops).set({ taxesIncluded: false, taxShipping: false }).where(eq(shops.id, SHOP))
 })
 
-async function withCarrier(name = 'Carrier') {
+async function withCarrier(name = 'Carrier', opts: { pickupPoints?: boolean } = {}) {
   const [app] = await db
     .insert(apps)
     .values({
@@ -71,7 +81,17 @@ async function withCarrier(name = 'Carrier') {
     })
     .returning()
   fx.trackApp(app!.id)
-  return carrierService.configure(SHOP, app!.id, { name, ratesUrl: `${origin}/rates`, ready: true }, db)
+  return carrierService.configure(
+    SHOP,
+    app!.id,
+    {
+      name,
+      ratesUrl: `${origin}/rates`,
+      ready: true,
+      ...(opts.pickupPoints ? { pickupPointsUrl: `${origin}/points` } : {}),
+    },
+    db,
+  )
 }
 
 describe('what the buyer can choose', () => {
@@ -96,6 +116,7 @@ describe('what the buyer can choose', () => {
 
   test('a shop with nothing set up offers nothing', async () => {
     assert.deepEqual(await checkoutService.options(SHOP, 1000, db), {
+      fields: { phone: 'optional', company: 'optional', address2: 'optional' },
       liveRates: false,
       shippingRates: [],
       paymentMethods: [],
@@ -213,6 +234,77 @@ describe('placing the order', () => {
     return { rate, method, p, c }
   }
   const order = async (id: string) => (await db.select().from(orders).where(eq(orders.id, id)))[0]!
+
+  test('checkout fields: the options carry the shop’s rules; a required field is enforced by the server, hidden and optional are not', async () => {
+    const { rate, c } = await ready()
+    const place = (extra: { phone?: string; address?: Partial<typeof ADDRESS> } = {}) =>
+      checkoutService.complete(
+        SHOP,
+        c.token,
+        {
+          email: 'a@example.test',
+          phone: extra.phone,
+          shippingAddress: { ...ADDRESS, ...extra.address },
+          shippingRateId: rate.id,
+        },
+        RETURN,
+        db,
+      )
+    const missing = (field: string) => (e: unknown) =>
+      e instanceof CartError && e.code === 'CHECKOUT_FIELD_REQUIRED' && e.data.field === field
+    const rules = (phone: string, company: string, address2: string) =>
+      db
+        .update(shops)
+        .set({ checkoutPhone: phone as never, checkoutCompany: company as never, checkoutAddress2: address2 as never })
+        .where(eq(shops.id, SHOP))
+    try {
+      assert.deepEqual((await checkoutService.options(SHOP, 0, db)).fields, {
+        phone: 'optional',
+        company: 'optional',
+        address2: 'optional',
+      })
+      await rules('required', 'required', 'hidden')
+      assert.deepEqual((await checkoutService.options(SHOP, 0, db)).fields, {
+        phone: 'required',
+        company: 'required',
+        address2: 'hidden',
+      })
+      await assert.rejects(place({ address: { company: 'Acme' } }), missing('phone'))
+      await assert.rejects(place({ phone: '   ', address: { company: 'Acme' } }), missing('phone'))
+      await assert.rejects(place({ phone: '+33612345678' }), missing('company'))
+      assert.equal((await cartService.findByToken(SHOP, c.token, db))?.status, 'active', 'nothing placed')
+      // The phone counts from the buyer or the shipping address
+      assert.equal((await place({ address: { company: 'Acme', phone: '+33612345678' } })).alreadyCompleted, false)
+    } finally {
+      await rules('optional', 'optional', 'optional')
+    }
+  })
+
+  test('checkout fields: a required second address line is enforced like the others', async () => {
+    const { rate, c } = await ready()
+    try {
+      await db.update(shops).set({ checkoutAddress2: 'required' }).where(eq(shops.id, SHOP))
+      const place = (address2?: string) =>
+        checkoutService.complete(
+          SHOP,
+          c.token,
+          {
+            email: 'a@example.test',
+            shippingAddress: { ...ADDRESS, address2: address2 ?? null },
+            shippingRateId: rate.id,
+          },
+          RETURN,
+          db,
+        )
+      await assert.rejects(
+        place(),
+        (e: unknown) => e instanceof CartError && e.code === 'CHECKOUT_FIELD_REQUIRED' && e.data.field === 'address2',
+      )
+      assert.equal((await place('Apt 4')).alreadyCompleted, false)
+    } finally {
+      await db.update(shops).set({ checkoutAddress2: 'optional' }).where(eq(shops.id, SHOP))
+    }
+  })
 
   test('a shop that lists its ship-to countries refuses an address elsewhere; an empty list has no limit', async () => {
     const { rate, c } = await ready()
@@ -343,6 +435,85 @@ describe('placing the order', () => {
     const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
     const o = await order(placed.orderId)
     assert.deepEqual([o.discountCents, o.totalCents, o.discountCodes], [1000, 3500, [d.code]])
+  })
+
+  describe('custom fields', () => {
+    const field = (key: string, storefront = true) =>
+      customFieldService.create(SHOP, { resource: 'order', key, label: key, type: 'text', storefront }, db)
+
+    test('the cart carries values for order fields, and checkout copies them to the order', async () => {
+      const pickup = await field('pickup_point')
+      try {
+        const { c } = await ready()
+        const set = await cartService.setCustomFields(SHOP, c.token, { pickup_point: 'MR-12345' }, db)
+        assert.deepEqual(set.customFields, { pickup_point: 'MR-12345' })
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, { pickup_point: 'MR-12345' })
+        // Keys left out stay; null clears
+        await field('gift_message')
+        await cartService.setCustomFields(SHOP, c.token, { gift_message: 'Happy birthday' }, db)
+        const cleared = await cartService.setCustomFields(SHOP, c.token, { gift_message: null }, db)
+        assert.deepEqual(cleared.customFields, { pickup_point: 'MR-12345' })
+        const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        assert.deepEqual((await order(placed.orderId)).customFields, { pickup_point: 'MR-12345' })
+      } finally {
+        await customFieldService.remove(SHOP, pickup.id, db)
+        for (const d of await customFieldService.list(SHOP, 'order', db))
+          await customFieldService.remove(SHOP, d.id, db)
+      }
+    })
+
+    test('refuses a key without a definition, a field the shop keeps private, and a value of the wrong type', async () => {
+      await field('shown')
+      await field('internal', false)
+      try {
+        const { c } = await ready()
+        await assert.rejects(
+          cartService.setCustomFields(SHOP, c.token, { nope: 'x' }, db),
+          /no order custom field "nope"/,
+        )
+        await assert.rejects(
+          cartService.setCustomFields(SHOP, c.token, { internal: 'x' }, db),
+          /no order custom field "internal"/,
+        )
+        await assert.rejects(cartService.setCustomFields(SHOP, c.token, { shown: 5 }, db), /expected text/)
+        // A refused update changes nothing
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, {})
+        // A private field the shop set itself is not shown on the cart
+        await db
+          .update(carts)
+          .set({ customFields: { shown: 'a', internal: 'b' } })
+          .where(eq(carts.token, c.token))
+        assert.deepEqual((await cartService.get(SHOP, c.token, db)).customFields, { shown: 'a' })
+      } finally {
+        for (const d of await customFieldService.list(SHOP, 'order', db))
+          await customFieldService.remove(SHOP, d.id, db)
+      }
+    })
+
+    test('a field deleted after the buyer chose does not stop the checkout; its value is left off the order', async () => {
+      const keep = await field('keep')
+      const gone = await field('gone')
+      try {
+        const { c } = await ready()
+        await cartService.setCustomFields(SHOP, c.token, { keep: 'a', gone: 'b' }, db)
+        await customFieldService.remove(SHOP, gone.id, db)
+        const placed = await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        assert.deepEqual((await order(placed.orderId)).customFields, { keep: 'a' })
+      } finally {
+        await customFieldService.remove(SHOP, keep.id, db)
+      }
+    })
+
+    test('a completed cart takes no more values', async () => {
+      const f = await field('late')
+      try {
+        const { c } = await ready()
+        await checkoutService.complete(SHOP, c.token, { email: 'buyer@example.test' }, RETURN, db)
+        await assert.rejects(cartService.setCustomFields(SHOP, c.token, { late: 'x' }, db), { code: 'CART_COMPLETED' })
+      } finally {
+        await customFieldService.remove(SHOP, f.id, db)
+      }
+    })
   })
 
   test('refuses: an empty cart, an unknown or expired cart, a cart whose product was archived or unpublished', async () => {
@@ -493,5 +664,101 @@ describe('placing the order with a carrier service', () => {
       db,
     )
     assert.equal((await db.select().from(orders).where(eq(orders.id, placed.orderId)))[0]?.shippingCents, 700)
+  })
+})
+
+describe('placing the order with a pickup point', () => {
+  const to = { ...ADDRESS, countryCode: 'FR' }
+  const relay = {
+    id: '012345',
+    name: 'Tabac du Port',
+    address1: '1 quai du Port',
+    zip: '13002',
+    city: 'Marseille',
+    countryCode: 'FR',
+  }
+  const near = { countryCode: 'FR', zip: '13002', city: null, address1: null }
+  async function relayCart() {
+    const service = await withCarrier('Relay', { pickupPoints: true })
+    carrierRates = [
+      { code: 'relay', name: 'Relay', priceCents: 490, pickupPoint: { required: true } },
+      { code: 'home', name: 'Home', priceCents: 790 },
+    ]
+    carrierPoints = [relay, { ...relay, id: '067890', name: 'Pressing Noailles' }]
+    const p = await fx.product({ priceCents: 2000 })
+    const c = await fx.cart([{ variantId: variantOf(p), quantity: 1 }])
+    const relayId = `carrier:${service.id}:relay`
+    const listed = await carrierService.pickupPoints(SHOP, relayId, near, db)
+    return { service, c, relayId, homeId: `carrier:${service.id}:home`, listed }
+  }
+  const place = (token: string, shippingRateId: string, pickupPoint?: unknown) =>
+    checkoutService.complete(
+      SHOP,
+      token,
+      { email: 'a@example.test', shippingAddress: to, shippingRateId, pickupPoint: pickupPoint as never },
+      RETURN,
+      db,
+    )
+  const refused = (e: unknown) => e instanceof CartError && e.code === 'PICKUP_POINT_REQUIRED'
+
+  test('the options say which rates need a pickup point', async () => {
+    const { c } = await relayCart()
+    const shown = await checkoutService.options(SHOP, 2000, db, {
+      cart: await view(c.token),
+      address: { countryCode: 'FR' },
+    })
+    assert.deepEqual(
+      shown.shippingRates.map((r) => [r.title, r.pickupPoint]),
+      [
+        ['Relay', true],
+        ['Home', false],
+      ],
+    )
+  })
+
+  test('the server refuses a rate that needs a point without one, or with one the app didn’t list for it', async () => {
+    const { c, relayId, homeId, listed } = await relayCart()
+    const [first] = listed
+    assert.ok(first?.signature)
+    const forListedElsewhere = (await carrierService.pickupPoints(SHOP, homeId, near, db))[0]
+    for (const [why, point] of [
+      ['none', undefined],
+      ['null', null],
+      ['not a point', { id: 'x' }],
+      ['unsigned (as an API client could send it)', relay],
+      ['a listed point with a field changed', { ...first, name: 'Somewhere else' }],
+      ['another point with this one’s signature', { ...relay, id: '999', signature: first.signature }],
+      ['a forged signature', { ...first, signature: 'x'.repeat(43) }],
+      ['a point listed for another rate', forListedElsewhere],
+    ] as const)
+      await assert.rejects(place(c.token, relayId, point), refused, why)
+    assert.equal((await cartService.findByToken(SHOP, c.token, db))?.status, 'active', 'no order placed')
+  })
+
+  test('a listed point is stored on the shipping line (without its signature) and sent to the app with the order’s rates request', async () => {
+    const { c, relayId, listed } = await relayCart()
+    const placed = await place(c.token, relayId, listed[1])
+    const [line] = await db.select().from(orderShippingLines).where(eq(orderShippingLines.orderId, placed.orderId))
+    assert.deepEqual([line?.title, line?.priceCents], ['Relay', 490])
+    const stored = {
+      ...relay,
+      id: '067890',
+      name: 'Pressing Noailles',
+      address2: null,
+      latitude: null,
+      longitude: null,
+      distanceMeters: null,
+      openingHours: null,
+    }
+    assert.deepEqual(line?.pickupPoint, stored)
+    assert.deepEqual(lastRatesRequest?.pickupPoint, stored)
+    assert.deepEqual(lastRatesRequest?.customFields, {})
+  })
+
+  test('a point sent with a rate that needs none is not kept', async () => {
+    const { c, homeId, listed } = await relayCart()
+    const placed = await place(c.token, homeId, listed[0])
+    const [line] = await db.select().from(orderShippingLines).where(eq(orderShippingLines.orderId, placed.orderId))
+    assert.deepEqual([line?.title, line?.pickupPoint], ['Home', null])
   })
 })

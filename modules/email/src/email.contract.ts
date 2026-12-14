@@ -2,7 +2,7 @@
 // server code (the admin imports the inputs for form validation).
 import { createSelectSchema } from 'drizzle-zod'
 import { z } from 'zod'
-import { NOTIFICATIONS, SMTP_PRESETS, emailDeliveries } from './email.schema'
+import { NOTIFICATIONS, SMTP_PRESETS, emailCustomTemplates, emailDeliveries } from './email.schema'
 
 export const smtpInput = z.object({
   preset: z.enum(SMTP_PRESETS),
@@ -87,7 +87,7 @@ export const notificationOutput = z.object({
   defaults: z.object({ subject: z.string(), body: z.string() }),
 })
 export const notificationDeliveryOutput = createSelectSchema(emailDeliveries, {
-  notification: z.enum(NOTIFICATIONS),
+  notification: z.enum([...NOTIFICATIONS, 'custom']),
   status: z.enum(['pending', 'failed', 'sent', 'skipped']),
 }).pick({
   id: true,
@@ -113,3 +113,16 @@ export const notificationPreviewOutput = z.object({
   problem: z.object({ message: z.string(), line: z.number().int().nullable() }).nullable(),
 })
 export const notificationTestOutput = z.object({ to: z.string() })
+
+// Settings → Notifications → Your own emails: Liquid a shop writes for automations to send
+export const customTemplateParam = z.object({ id: z.uuid() })
+export const customTemplateInput = templateInput.extend({ name: z.string().trim().min(1, 'Give it a name').max(200) })
+// Creating needs only a name: the subject and body start from a starter email
+export const customTemplateCreateInput = customTemplateInput.partial({ subject: true, body: true })
+export const customTemplateOutput = createSelectSchema(emailCustomTemplates)
+export const customTemplateListItemOutput = customTemplateOutput.pick({
+  id: true,
+  name: true,
+  subject: true,
+  updatedAt: true,
+})

@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { PlusIcon } from 'lucide-react'
+import { CreditCardIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { paymentMethodInput } from '@shopnex/payments/contract'
+import { AddSampleButton } from '@/components/admin/add-sample-button'
 import { DataTable, columnHelper } from '@/components/admin/data-table'
+import { EmptyState } from '@/components/admin/empty-state'
 import { DialogDeleteButton } from '@/components/admin/dialog-delete-button'
 import { CheckboxField, FormError, TextField, TextareaField, setServerError, useZodForm } from '@/components/admin/form'
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +23,7 @@ import {
 import { Field, FieldGroup } from '@/components/ui/field'
 import { orpc, type Outputs } from '@/lib/orpc'
 import { AppIcon, InstallButton } from '../apps/installed-apps-card'
+import { samplePaymentMethod } from './samples'
 
 type Method = Outputs['admin']['paymentMethods']['list'][number]
 
@@ -56,7 +59,6 @@ const columns = (installations: Map<string, { id: string; name: string }>) => [
               Manage
             </Button>
           )}
-          <MethodDialog method={m} />
         </span>
       )
     },
@@ -67,6 +69,7 @@ const columns = (installations: Map<string, { id: string; name: string }>) => [
 export function PaymentMethodsCard() {
   const { data, error, isPending } = useQuery(orpc.admin.paymentMethods.list.queryOptions())
   const apps = useQuery(orpc.admin.apps.list.queryOptions())
+  const [editing, setEditing] = useState<Method | null>(null)
   // appId → its installation in this shop ("Manage" opens the app)
   const installations = new Map((apps.data ?? []).map((i) => [i.appId, { id: i.id, name: i.app.name }]))
   return (
@@ -86,21 +89,64 @@ export function PaymentMethodsCard() {
           columns={columns(installations)}
           data={data}
           getRowId={(m) => m.id}
+          selectable={false}
+          onRowClick={setEditing}
           isPending={isPending}
           error={error}
           empty="No payment methods — buyers can't check out yet."
+          blank={
+            <EmptyState
+              icon={CreditCardIcon}
+              title="Add a way to get paid"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <MethodDialog size="default" />
+                  <AddSample />
+                </div>
+              }
+            >
+              Buyers can't check out until there's at least one payment method. Add your own, or try checkout with a
+              sample.
+            </EmptyState>
+          }
         />
+        {editing && <MethodDialog key={editing.id} method={editing} onClose={() => setEditing(null)} />}
       </CardContent>
     </Card>
+  )
+}
+
+// For an empty list: one manual method to try checkout with
+function AddSample() {
+  const add = useMutation(orpc.admin.paymentMethods.create.mutationOptions())
+  return (
+    <AddSampleButton
+      icon={CreditCardIcon}
+      label="Add sample payment method"
+      added="Sample payment method added"
+      invalidate={orpc.admin.paymentMethods.key()}
+      onAdd={() => add.mutateAsync(samplePaymentMethod)}
+    />
   )
 }
 
 const empty = { name: '', additionalDetails: null, instructions: null, active: true }
 
 // Create when `method` is omitted, otherwise edit (or delete) it
-function MethodDialog({ method }: { method?: Method }) {
+function MethodDialog({
+  method,
+  size = 'sm',
+  onClose,
+}: {
+  method?: Method
+  size?: 'sm' | 'default'
+  onClose?: () => void
+}) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  // Editing: the list opens it from a row and closes it. Creating: it has its own button
+  const editing = Boolean(method)
+  const close = () => (editing ? onClose?.() : setOpen(false))
   // Uninstalling the app removes it; deleting it here would just be configured again
   const appMethod = method?.provider === 'app'
   const toValues = () =>
@@ -124,7 +170,7 @@ function MethodDialog({ method }: { method?: Method }) {
       else await create.mutateAsync(values)
       await refresh()
       toast.success(method ? 'Payment method saved' : 'Payment method added')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -135,7 +181,7 @@ function MethodDialog({ method }: { method?: Method }) {
       await remove.mutateAsync({ id: method!.id })
       await refresh()
       toast.success('Payment method deleted')
-      setOpen(false)
+      close()
     } catch (error) {
       setServerError(form, error)
     }
@@ -143,22 +189,22 @@ function MethodDialog({ method }: { method?: Method }) {
 
   return (
     <Dialog
-      open={open}
+      open={editing || open}
       onOpenChange={(next) => {
+        if (editing) {
+          if (!next) onClose?.()
+          return
+        }
         setOpen(next)
         if (next) form.reset(toValues())
       }}
     >
-      <DialogTrigger render={<Button variant={method ? 'ghost' : 'outline'} size="sm" />}>
-        {method ? (
-          'Edit'
-        ) : (
-          <>
-            <PlusIcon />
-            Add manual method
-          </>
-        )}
-      </DialogTrigger>
+      {!method && (
+        <DialogTrigger render={<Button variant="outline" size={size} />}>
+          <PlusIcon />
+          Add manual method
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{method ? 'Edit payment method' : 'Add manual payment method'}</DialogTitle>

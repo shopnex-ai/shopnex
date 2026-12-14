@@ -179,6 +179,7 @@ export function toCart(c: CartView): Cart {
     cost: { subtotalAmount: m(c.subtotalCents), totalAmount: m(c.totalCents) },
     discountCodes: c.discountCode ? [c.discountCode] : [],
     discountAllocations: allocations(c.discountCents),
+    customFields: c.customFields,
     orderId: c.orderId,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
@@ -245,6 +246,7 @@ export function toCustomerOrder(o: OrderRow, fields: FieldsView): CustomerOrder 
       createdAt: f.createdAt.toISOString(),
     })),
     shippingAddress: toOrderAddress(o.shippingAddress),
+    pickupPoint: o.shippingLines[0]?.pickupPoint ?? null,
     customFields: fields(o.customFields),
   }
 }

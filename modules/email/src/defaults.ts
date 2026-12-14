@@ -36,6 +36,13 @@ const ADDRESS = `{% if order.shipping_address %}
   {{ order.shipping_address.city }}{% if order.shipping_address.province %}, {{ order.shipping_address.province }}{% endif %} {{ order.shipping_address.zip }}<br>
   {{ order.shipping_address.country }}
 </p>
+{% endif %}{% if order.shipping_method.pickup_point %}
+<h2 style="font-size:15px;margin:24px 0 4px;">Pickup point</h2>
+<p style="margin:0;color:#3f3f46;">
+  {{ order.shipping_method.pickup_point.name }}<br>
+  {{ order.shipping_method.pickup_point.address1 }}{% if order.shipping_method.pickup_point.address2 %}, {{ order.shipping_method.pickup_point.address2 }}{% endif %}<br>
+  {{ order.shipping_method.pickup_point.zip }} {{ order.shipping_method.pickup_point.city }}
+</p>
 {% endif %}`
 
 const LAYOUT = `<!doctype html>

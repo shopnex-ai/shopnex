@@ -379,6 +379,62 @@
       "when": 1795859679425,
       "tag": "0053_theme_documents_to_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796298752813,
+      "tag": "0054_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796299563806,
+      "tag": "0055_custom_email_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796460145454,
+      "tag": "0056_trigram_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796554445083,
+      "tag": "0057_cart_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796558081731,
+      "tag": "0058_checkout_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796581850288,
+      "tag": "0059_cart_custom_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796676357725,
+      "tag": "0060_pickup_points",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796732619121,
+      "tag": "0061_checkout_fields",
+      "breakpoints": true
     }
   ]
 }

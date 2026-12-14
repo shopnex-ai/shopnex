@@ -52,6 +52,19 @@ export const languagesOutput = z.object({
 
 export const languageInput = z.object({ code: language })
 
+/** A key of the checkout's locale file: a word (total) or dotted words (form.placeOrder) */
+export const CHECKOUT_TEXT_KEY = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/
+export const MAX_CHECKOUT_TEXT = 1000
+
+export const checkoutTextsQuery = z.object({ language })
+export const checkoutTextsOutput = z.array(z.object({ key: z.string(), value: z.string() }))
+export const checkoutTextInput = z.object({
+  language,
+  key: z.string().regex(CHECKOUT_TEXT_KEY).max(80),
+  /** The text that replaces the checkout's own; an empty text removes the override */
+  value: z.string().max(MAX_CHECKOUT_TEXT),
+})
+
 export const translationOutput = z.object({
   field: z.string(),
   language: z.string(),

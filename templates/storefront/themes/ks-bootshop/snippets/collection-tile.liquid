@@ -2,7 +2,7 @@
 <a {{ attrs }} href="{{ c.url }}" class="ks-tile">
   <span class="ks-tile-media">
     {%- if c.image %}
-      <img src="{{ c.image | image_url }}" alt="" loading="lazy">
+      <img src="{{ c.image | image_url: width: 600 }}" alt="" loading="lazy">
     {%- endif %}
   </span>
   <span class="ks-tile-title">{{ c.title }}</span>

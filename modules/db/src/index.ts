@@ -50,15 +50,19 @@ function migrationsFolder() {
 }
 
 async function createEmbedded(): Promise<Created> {
-  const [{ PGlite }, { drizzle: drizzlePglite }, { migrate }] = await Promise.all([
+  const [{ PGlite }, { pg_trgm }, { drizzle: drizzlePglite }, { migrate }] = await Promise.all([
     import('@electric-sql/pglite'),
+    // Product search finds misspelled words with it (migration 0056)
+    import('@electric-sql/pglite/contrib/pg_trgm'),
     import('drizzle-orm/pglite'),
     import('drizzle-orm/pglite/migrator'),
   ])
   const location = databaseUrl.slice(EMBEDDED_PREFIX.length).replace(/^\/\/(?=\/)/, '')
   log.info('embedded PGlite (%s)', location === 'memory' ? 'in memory, lost on exit' : location)
   // One connection: see embedded-guard.ts
-  const client = guardEmbeddedClient(new PGlite(location === 'memory' ? undefined : location))
+  const client = guardEmbeddedClient(
+    new PGlite(location === 'memory' ? undefined : location, { extensions: { pg_trgm } }),
+  )
   const embedded = drizzlePglite({ client })
   return {
     // Same query API as node-postgres (select, insert, transaction, execute); only the result type of execute differs

@@ -1,4 +1,4 @@
-// Rich text for merchant content (pages; product and collection descriptions later). Edits HTML, which
+// Rich text for merchant content (pages, product and collection descriptions). Edits HTML, which
 // the API sanitizes on save. "HTML" switches to the source, for pasting embeds or fixing markup.
 import Image from '@tiptap/extension-image'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
@@ -34,7 +34,27 @@ const contentClass = cn(
   '[&_hr]:my-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1',
 )
 
+/** A plain-text description as HTML, for editing one that was saved before descriptions were rich text */
+export function plainTextToHtml(text: string | null) {
+  if (!text) return ''
+  return text
+    .split(/\n{2,}/)
+    .map(
+      (paragraph) =>
+        `<p>${paragraph.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\n', '<br>')}</p>`,
+    )
+    .join('')
+}
+
 type Prompt = 'link' | 'image' | null
+
+const extensions = [
+  StarterKit.configure({
+    heading: { levels: [2, 3] },
+    link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'] },
+  }),
+  Image,
+]
 
 export function RichTextEditor({
   id,
@@ -42,6 +62,8 @@ export function RichTextEditor({
   onChange,
   invalid,
   actions,
+  readOnly,
+  grow,
 }: {
   id?: string
   value: string
@@ -49,23 +71,28 @@ export function RichTextEditor({
   invalid?: boolean
   /** Extra toolbar buttons, at the end next to HTML (e.g. Generate) */
   actions?: ReactNode
+  /** Shown as it is, with the toolbar disabled (the original next to its translation) */
+  readOnly?: boolean
+  /** Fits its content up to a height, then scrolls (two editors side by side keep each other's scroll, see the translations) */
+  grow?: boolean
 }) {
   const [source, setSource] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [promptValue, setPromptValue] = useState('')
 
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'] },
-      }),
-      Image,
-    ],
+    extensions,
     content: value,
     // Rendered on the client only (Next prerenders the page)
     immediatelyRender: false,
-    editorProps: { attributes: { class: contentClass, ...(id && { id }), 'aria-multiline': 'true' } },
+    editable: !readOnly,
+    editorProps: {
+      attributes: {
+        class: cn(contentClass, grow && 'h-auto max-h-[28rem] min-h-40'),
+        ...(id && { id }),
+        'aria-multiline': 'true',
+      },
+    },
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? '' : editor.getHTML()),
   })
 
@@ -95,19 +122,26 @@ export function RichTextEditor({
 
   return (
     <div className={cn('overflow-hidden rounded-lg bg-card shadow-field', invalid && 'ring-1 ring-destructive')}>
-      <div className="flex flex-wrap items-center gap-0.5 border-b p-1">
-        {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
-        <div className="ml-auto flex items-center gap-0.5">
+      {/* One row: the formatting buttons scroll sideways when the editor is narrow, HTML stays at the end */}
+      <div
+        className={cn('flex items-center gap-0.5 border-b p-1', readOnly && 'pointer-events-none opacity-50')}
+        inert={readOnly}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
+          {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {actions}
           <Button
             type="button"
             variant={source ? 'secondary' : 'ghost'}
-            size="sm"
+            size="icon-sm"
+            aria-label="HTML"
+            title="Edit HTML"
             aria-pressed={source}
             onClick={() => setSource(!source)}
           >
             <CodeXmlIcon />
-            HTML
           </Button>
         </div>
       </div>

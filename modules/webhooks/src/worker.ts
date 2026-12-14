@@ -3,7 +3,7 @@
 import { and, eq, inArray, lt, lte, ne, sql } from 'drizzle-orm'
 import type { Conn } from '@shopnex/db'
 import { webhookDeliveries, webhookEndpoints, type WebhookDelivery, type WebhookEndpoint } from './webhooks.schema'
-import { assertPublicHost } from './network'
+import { assertPublicHost, publicFetch } from './network'
 import { signedHeaders } from './sign'
 import { log } from './log'
 
@@ -75,14 +75,17 @@ async function send(delivery: WebhookDelivery, endpoint: WebhookEndpoint, opts: 
       headers['shopnex-instance'] = instance.instance
       headers['shopnex-key-id'] = instance.kid
     }
-    const res = await fetch(opts.resolveUrl ? opts.resolveUrl(url.href) : url, {
+    const target = opts.resolveUrl ? opts.resolveUrl(url.href) : url
+    const request = {
       method: 'POST',
       headers,
       body: delivery.body,
-      // A redirect isn't a success; following it would also bypass the address check
-      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    }
+    // Where private addresses are refused, the request connects to the address that was checked (not to a second answer of the DNS)
+    const res = opts.allowPrivateNetworks
+      ? await fetch(target, { ...request, redirect: 'manual' })
+      : await publicFetch(target, request)
     const text = (await res.text().catch(() => '')).slice(0, 1000)
     return { ok: res.ok, responseStatus: res.status, error: res.ok ? null : text || res.statusText || null }
   } catch (error) {

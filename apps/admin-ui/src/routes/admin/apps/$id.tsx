@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { NoAccess } from '@/components/admin/no-access'
 import { managerAccess } from '@/lib/admin-access'
-import { PreviewLoader } from '@/screens/online-store/themes/preview-loader'
+import { AppLoading } from '@/screens/apps/[id]/app-loading'
 import { EmbeddedApp } from '@/screens/apps/[id]/embedded-app'
 import { getEmbeddedApp } from '@/screens/apps/functions'
 import { NotFound } from '@/components/not-found'
@@ -15,11 +15,7 @@ export const Route = createFileRoute('/admin/apps/$id')({
     return getEmbeddedApp({ data: { id: params.id } })
   },
   pendingMs: 0,
-  pendingComponent: () => (
-    <div className="relative h-[calc(100svh-8rem)] w-full">
-      <PreviewLoader />
-    </div>
-  ),
+  pendingComponent: AppLoading,
   component: EmbeddedAppPage,
 })
 function EmbeddedAppPage() {

@@ -12,6 +12,8 @@ per-resource access, then call the Admin REST API with `Authorization: Bearer sk
 - Webhooks: a token manages only the subscriptions it created, for topics it can read (`order.*` needs `read_orders`).
   Revoking the token deletes them
 
+What stays stable across releases, and the deprecation window: `apps/docs/content/docs/api/compatibility.mdx`.
+
 ## Apps
 
 Admin → Apps. Super admins register apps (name, app URL, the most scopes it may get, optional redirect URLs) and get

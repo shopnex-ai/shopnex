@@ -6,7 +6,7 @@
 <div class="group relative text-center {{ class }}">
   <div class="relative overflow-hidden">
     <img
-      src="{% if product.featured_image %}{{ product.featured_image | image_url }}{% else %}{{ 'product-placeholder.jpg' | asset_url }}{% endif %}"
+      src="{% if product.featured_image %}{{ product.featured_image | image_url: width: 600 }}{% else %}{{ 'product-placeholder.jpg' | asset_url }}{% endif %}"
       width="312"
       height="269"
       alt="{{ product.featured_image.alt | default: product.title }}"

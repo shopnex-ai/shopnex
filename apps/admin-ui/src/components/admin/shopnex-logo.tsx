@@ -1,4 +1,7 @@
+import { useState, type CSSProperties } from 'react'
 import { cn } from 'cn'
+
+const LOADER_CYCLE_MS = 2200
 
 // The ShopNex mark (from the original ShopNex logo). Drawn in currentColor, so it follows the text color.
 export function ShopnexLogo({ className }: { className?: string }) {
@@ -14,10 +17,16 @@ export function ShopnexLogo({ className }: { className?: string }) {
 // other empty panels.
 // Stands still (dimmed) for people who prefer reduced motion.
 export function ShopnexLoader({ className }: { className?: string }) {
+  // Start mid-cycle, where the page's clock is, so a loader that replaces another carries on instead of starting over
+  const [phase] = useState(() =>
+    typeof document === 'undefined' ? 0 : -((document.timeline.currentTime as number) % LOADER_CYCLE_MS),
+  )
   return (
     <svg
       viewBox="0 0 500 500"
       className={cn('shopnex-loader', className)}
+      style={{ '--shopnex-phase': `${phase}ms` } as CSSProperties}
+      suppressHydrationWarning
       fill="none"
       stroke="currentColor"
       strokeWidth={30}
@@ -27,8 +36,8 @@ export function ShopnexLoader({ className }: { className?: string }) {
       aria-label="Loading"
     >
       <style>{`
-        .shopnex-loader path { stroke-dasharray: 1; animation: shopnex-draw 2.2s ease-in-out infinite; }
-        .shopnex-loader path + path { animation-delay: 0.2s; }
+        .shopnex-loader path { stroke-dasharray: 1; animation: shopnex-draw ${LOADER_CYCLE_MS}ms ease-in-out infinite; animation-delay: var(--shopnex-phase, 0ms); }
+        .shopnex-loader path + path { animation-delay: calc(var(--shopnex-phase, 0ms) + 200ms); }
         @keyframes shopnex-draw {
           0% { stroke-dashoffset: 1; }
           45% { stroke-dashoffset: 0; }

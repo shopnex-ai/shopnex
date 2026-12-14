@@ -103,6 +103,8 @@ const cases: Case[] = [
       'OUT_OF_STOCK',
       'INVALID_SHIPPING_RATE',
       'INVALID_PAYMENT_METHOD',
+      'PICKUP_POINT_REQUIRED',
+      'CHECKOUT_FIELD_REQUIRED',
       'GIFT_CARD_NOT_APPLICABLE',
       'NOT_A_CARRIER_APP',
       'INVALID_RATES_URL',
@@ -144,8 +146,24 @@ const cases: Case[] = [
     name: 'EmailError',
     cls: EmailError,
     make: (code, message) => new EmailError(code as never, message),
-    codes: ['EMAIL_FAILED', 'EMAIL_OFF', 'INVALID_TEMPLATE', 'PASSWORD_REQUIRED', 'RECIPIENT_UNKNOWN', 'SEND_LIMIT'],
-    status: (code) => (code === 'SEND_LIMIT' ? 'TOO_MANY_REQUESTS' : 'BAD_REQUEST'),
+    codes: [
+      'EMAIL_FAILED',
+      'EMAIL_OFF',
+      'INVALID_TEMPLATE',
+      'PASSWORD_REQUIRED',
+      'RECIPIENT_UNKNOWN',
+      'SEND_LIMIT',
+      'TEMPLATE_NOT_FOUND',
+      'TOO_MANY_TEMPLATES',
+    ],
+    status: (code) =>
+      code === 'SEND_LIMIT'
+        ? 'TOO_MANY_REQUESTS'
+        : code === 'TEMPLATE_NOT_FOUND'
+          ? 'NOT_FOUND'
+          : code === 'TOO_MANY_TEMPLATES'
+            ? 'CONFLICT'
+            : 'BAD_REQUEST',
   },
   {
     name: 'AppError',

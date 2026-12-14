@@ -195,7 +195,25 @@ function orderScope(order: OrderView) {
       image_url: i.imageUrl,
     })),
     item_count: order.items.reduce((sum, i) => sum + i.quantity, 0),
-    shipping_method: shipping ? { title: shipping.title, price: shipping.priceCents - shipping.discountCents } : null,
+    shipping_method: shipping
+      ? {
+          title: shipping.title,
+          price: shipping.priceCents - shipping.discountCents,
+          // Where the buyer collects the parcel (a carrier rate with pickup points), else nil
+          pickup_point: shipping.pickupPoint
+            ? {
+                id: shipping.pickupPoint.id,
+                name: shipping.pickupPoint.name,
+                address1: shipping.pickupPoint.address1,
+                address2: shipping.pickupPoint.address2 ?? null,
+                zip: shipping.pickupPoint.zip,
+                city: shipping.pickupPoint.city,
+                country_code: shipping.pickupPoint.countryCode,
+                opening_hours: shipping.pickupPoint.openingHours ?? null,
+              }
+            : null,
+        }
+      : null,
     shipping_address: addressScope(order.shippingAddress),
     billing_address: addressScope(order.billingAddress),
     customer: {
@@ -426,7 +444,7 @@ export async function get(shopId: string, notification: Notification, conn: Conn
 
 export type TemplateInput = { subject: string; body: string }
 
-function assertValid(input: TemplateInput) {
+export function assertValid(input: TemplateInput) {
   for (const [part, source] of [
     ['Subject', input.subject],
     ['Body', input.body],
@@ -470,7 +488,7 @@ export const revert = (shopId: string, notification: Notification, conn: Conn) =
   update(shopId, notification, { subject: DEFAULTS[notification].subject, body: DEFAULTS[notification].body }, conn)
 
 // The shop's latest order (so the preview shows real products), or a made-up one for a new shop
-async function previewOrder(shop: Shop, conn: Conn): Promise<{ order: OrderView; sample: boolean }> {
+export async function previewOrder(shop: Shop, conn: Conn): Promise<{ order: OrderView; sample: boolean }> {
   const [order] = await conn
     .select()
     .from(orders)
@@ -551,7 +569,15 @@ function sampleOrder(shop: Shop): OrderView {
     updatedAt: now,
     items: [item('Classic T-shirt', 'M / Black', 2400, 2), item('Canvas tote bag', null, 2000, 1)],
     shippingLines: [
-      { id: 'sample', orderId: 'sample', title: 'Standard', code: null, priceCents: 500, discountCents: 0 },
+      {
+        id: 'sample',
+        orderId: 'sample',
+        title: 'Standard',
+        code: null,
+        priceCents: 500,
+        discountCents: 0,
+        pickupPoint: null,
+      },
     ],
     fulfillments: [
       {
@@ -568,7 +594,7 @@ function sampleOrder(shop: Shop): OrderView {
   }
 }
 
-async function shopOf(shopId: string, conn: Conn) {
+export async function shopOf(shopId: string, conn: Conn) {
   const [shop] = await conn.select().from(shops).where(eq(shops.id, shopId))
   if (!shop) throw new EmailError('EMAIL_FAILED', 'Shop not found')
   return withStorefrontUrl(shop)

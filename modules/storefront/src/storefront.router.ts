@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server'
 import { appService } from '@shopnex/apps'
 import { clientIp } from '@shopnex/auth'
-import { cartService, checkoutService } from '@shopnex/cart'
+import { carrierService, cartService, checkoutService } from '@shopnex/cart'
 import { publicationService } from '@shopnex/channels'
 import { collectionService, productService } from '@shopnex/catalog'
 import { menuService, pageService } from '@shopnex/content'
@@ -38,6 +38,10 @@ import {
   translateProducts,
   translateProduct,
 } from './storefront.translations'
+
+// The language a request shops in: the published one it asks for, else the shop's own
+const languageOf = (context: { shop: { language: string }; language: string | null }) =>
+  context.language ?? context.shop.language
 
 export const storefrontRouter = storefront.router({
   shop: {
@@ -231,38 +235,50 @@ export const storefrontRouter = storefront.router({
           context.channelId,
           db,
           input.lines?.map((l) => ({ variantId: l.merchandiseId, quantity: l.quantity })),
+          languageOf(context),
         ),
       ),
     ),
-    get: storefront.cart.get.handler(async ({ input, context }) =>
-      toCart(await cartService.get(context.shop.id, input.id, db)),
-    ),
-    linesAdd: storefront.cart.linesAdd.handler(async ({ input, context }) =>
-      toCart(
+    get: storefront.cart.get.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.id, languageOf(context), db)
+      return toCart(await cartService.get(context.shop.id, input.id, db))
+    }),
+    linesAdd: storefront.cart.linesAdd.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
         await cartService.addLines(
           context.shop.id,
           input.cartId,
           input.lines.map((l) => ({ variantId: l.merchandiseId, quantity: l.quantity })),
           db,
         ),
-      ),
-    ),
-    linesUpdate: storefront.cart.linesUpdate.handler(async ({ input, context }) =>
-      toCart(
+      )
+    }),
+    linesUpdate: storefront.cart.linesUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
         await cartService.updateLines(
           context.shop.id,
           input.cartId,
           input.lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
           db,
         ),
-      ),
-    ),
-    linesRemove: storefront.cart.linesRemove.handler(async ({ input, context }) =>
-      toCart(await cartService.removeLines(context.shop.id, input.cartId, input.lineIds, db)),
-    ),
-    discountCodesUpdate: storefront.cart.discountCodesUpdate.handler(async ({ input, context }) =>
-      toCart(await cartService.setDiscountCode(context.shop.id, input.cartId, input.discountCodes[0] ?? null, db)),
-    ),
+      )
+    }),
+    linesRemove: storefront.cart.linesRemove.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(await cartService.removeLines(context.shop.id, input.cartId, input.lineIds, db))
+    }),
+    discountCodesUpdate: storefront.cart.discountCodesUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(
+        await cartService.setDiscountCode(context.shop.id, input.cartId, input.discountCodes[0] ?? null, db),
+      )
+    }),
+    customFieldsUpdate: storefront.cart.customFieldsUpdate.handler(async ({ input, context }) => {
+      await cartService.setLanguage(context.shop.id, input.cartId, languageOf(context), db)
+      return toCart(await cartService.setCustomFields(context.shop.id, input.cartId, input.customFields, db))
+    }),
   },
   customer: {
     requestCode: storefront.customer.requestCode.handler(async ({ input, context }) => {
@@ -353,9 +369,28 @@ export const storefrontRouter = storefront.router({
           title: r.title,
           description: r.description,
           price: money(r.priceCents, cart.currency),
+          pickupPoint: r.pickupPoint,
         })),
         paymentMethods: options.paymentMethods,
+        fields: options.fields,
       }
+    }),
+    pickupPoints: storefront.checkout.pickupPoints.handler(async ({ input, context }) => {
+      // An unknown or finished cart answers like the other cart routes
+      await cartService.get(context.shop.id, input.cartId, db)
+      const opt = (v?: string) => (v?.length ? v : null)
+      const points = await carrierService.pickupPoints(
+        context.shop.id,
+        input.shippingRateId,
+        {
+          countryCode: input.countryCode,
+          zip: opt(input.zip),
+          city: opt(input.city),
+          address1: opt(input.address1),
+        },
+        db,
+      )
+      return { points }
     }),
     complete: storefront.checkout.complete.handler(({ input: { cartId, shippingAddress, ...buyer }, context }) =>
       checkoutService.complete(

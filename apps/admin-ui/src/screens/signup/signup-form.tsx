@@ -12,8 +12,8 @@ import { clearAdminContext } from '@/lib/admin-context'
 export function SignupForm({ providers, importUrl }: { providers: SocialProvider[]; importUrl?: string }) {
   const navigate = useNavigate()
   const router = useRouter()
-  // After signing up with Google or GitHub the provider sends them back here
-  const importCallback = importUrl ? `/admin/import?url=${encodeURIComponent(importUrl)}` : undefined
+  // After signing up with Google or GitHub the provider sends them back here: the same place email sign-up goes
+  const afterSignUp = importUrl ? `/admin/import?url=${encodeURIComponent(importUrl)}` : '/admin/welcome'
   const form = useZodForm(setupInput, { defaultValues: { email: '', password: '' } })
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -57,7 +57,7 @@ export function SignupForm({ providers, importUrl }: { providers: SocialProvider
                 {form.formState.isSubmitting ? 'Creating your store…' : 'Create store'}
               </Button>
             </Field>
-            <SocialButtons providers={providers} mode="sign-up" callbackURL={importCallback} />
+            <SocialButtons providers={providers} intent="signup" callbackURL={afterSignUp} />
           </FieldGroup>
         </form>
       </CardContent>

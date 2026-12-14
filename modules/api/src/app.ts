@@ -8,7 +8,8 @@ import { OpenAPIHandler } from '@orpc/openapi/fetch'
 import { OpenAPIReferencePlugin } from '@orpc/openapi/plugins'
 import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4'
 import { auth } from '@shopnex/auth'
-import { readLocalFile, typeOfKey } from '@shopnex/files'
+import { createLogger } from '@shopnex/log'
+import { readLocalFile, readResizedFile, snapWidth, typeOfKey } from '@shopnex/files'
 import { PUBLISHABLE_KEY_HEADER } from '@shopnex/storefront-sdk'
 import { router } from './router'
 import { createContext } from './orpc'
@@ -101,7 +102,15 @@ const openapiHandler = new OpenAPIHandler(router, { interceptors: [onError(logEr
 export const app = new Hono().basePath(BASE)
 
 // --- transport concerns (Hono) ---
-app.use(logger())
+// Not the health check: Docker calls it every few seconds, and those lines would push the ready banner out of the startup
+// logs within a minute
+// Sign-in codes and preview tokens travel in the query string; they stay out of the log
+const hideSecrets = (line: string) => line.replace(/([?&](?:code|state|previewToken)=)[^&\s]*/g, '$1[hidden]')
+const httpLog = createLogger('http')
+const requestLogger = logger((line) => {
+  httpLog.info('%s', hideSecrets(line))
+})
+app.use((c, next) => (c.req.path === `${BASE}/v1/health` ? next() : requestLogger(c, next)))
 
 // --- uploaded files on the local disk (other storage providers serve their own URLs) ---
 // Before secureHeaders, whose same-origin resource policy would keep storefronts on other origins from
@@ -111,9 +120,14 @@ app.get('/files/:shopId/:name', async (c) => {
   const type = typeOfKey(key)
   const file = type && (await readLocalFile(key))
   if (!file) return c.json({ error: 'Not found' }, 404)
-  return c.body(file.body, 200, {
-    'Content-Type': type,
-    'Content-Length': String(file.size),
+  // `?width=600`: a WebP copy no wider than that, made on the first request. Any problem serves the original.
+  const width = snapWidth(c.req.query('width'))
+  const resized = width ? await readResizedFile(key, width) : null
+  if (resized) void file.body.cancel()
+  const sent = resized ?? file
+  return c.body(sent.body, 200, {
+    'Content-Type': resized ? 'image/webp' : type,
+    'Content-Length': String(sent.size),
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Cross-Origin-Resource-Policy': 'cross-origin',
     'X-Content-Type-Options': 'nosniff',

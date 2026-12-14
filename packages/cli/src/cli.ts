@@ -4,6 +4,7 @@ import * as p from '@clack/prompts'
 import { UnavailableError, UsageError } from '@shopnex/cli-core/errors'
 import { assertNode } from '@shopnex/cli-core/node-version'
 import { brandBadge } from '@shopnex/cli-core/theme'
+import { appVersion } from '@shopnex/cli-core/version'
 import { COMMANDS, parse } from './args'
 import { generateApp, KINDS } from './generate'
 import { migrateDb } from './migrate-db'
@@ -46,7 +47,7 @@ async function run(argv: string[]) {
     throw new UsageError(`Unknown command "${options.command}". Run shopnex --help.`)
   }
   assertNode(process.versions.node, pkg.engines.node)
-  p.intro(brandBadge(` shopnex ${options.command} ${pkg.version} `))
+  p.intro(brandBadge(` shopnex ${options.command} ${appVersion(pkg.version)} `))
   if (options.command === 'generate') {
     const [kind, name, ...extra] = options.rest
     if (!(KINDS as readonly (string | undefined)[]).includes(kind) || extra.length > 0) {

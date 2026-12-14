@@ -18,6 +18,27 @@ export const Route = createFileRoute('/admin/login')({
     openSignup: (await context.queryClient.ensureQueryData(adminContextQuery)).openSignup,
     demoLogin: deps.demo ? await getDemoLogin() : null,
   }),
+  // A shared demo link (?demo, only set on a DEMO_MODE deployment) gets a link-preview card; a normal install's login page stays plain
+  head: ({ loaderData }) => {
+    if (!loaderData?.demoLogin) return {}
+    const title = 'ShopNex live demo: open-source Shopify alternative'
+    const description =
+      'Try the ShopNex admin with a shared demo login. Products, orders, checkout and apps, self-hosted and MIT licensed.'
+    return {
+      meta: [
+        { title },
+        { name: 'description', content: description },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'ShopNex' },
+        { property: 'og:title', content: title },
+        { property: 'og:description', content: description },
+        { property: 'og:image', content: 'https://shopnex.ai/og.png' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+      ],
+    }
+  },
   component: LoginPage,
 })
 

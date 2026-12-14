@@ -1,8 +1,8 @@
 // What each webhook topic carries in `data`: the resource as the admin API returns it. The docs build reads this (see reference.ts) to list the
-// fields, so those pages cannot drift from the code. Not used at runtime.
+// fields, so those pages cannot drift from the code. Automations read it at runtime too (automation-fields.ts) to offer the fields of an event.
 import { z } from 'zod'
 import { customerOutput } from '@shopnex/customers/contract'
-import { productOutput } from '@shopnex/catalog/contract'
+import { productDeletedOutput, productOutput } from '@shopnex/catalog/contract'
 import { orderDetailOutput } from '@shopnex/orders/contract'
 import { customerErasedOutput } from '@shopnex/privacy/contract'
 import type { WebhookTopic } from '@shopnex/webhooks/schema'
@@ -28,6 +28,7 @@ export const webhookPayloads: Record<WebhookTopic, z.ZodType> = {
   'order.updated': orderDetailOutput,
   'product.created': productOutput,
   'product.updated': productOutput,
+  'product.deleted': productDeletedOutput,
   'inventory.updated': inventoryEventOutput,
   'customer.created': customerOutput,
   'customer.updated': customerOutput,

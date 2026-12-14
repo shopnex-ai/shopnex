@@ -210,4 +210,18 @@ describe('pages', () => {
     await fx.pageService.remove(SHOP, p.id, db)
     assert.equal(await languages.countFor(SHOP, db), 0)
   })
+
+  test('the cart remembers the language the buyer shops in, for the hosted checkout', async () => {
+    const stored = async (id: string) =>
+      (await db.select().from(fx.schemas.carts).where(eq(fx.schemas.carts.token, id)))[0]?.language
+    const cart = await run<{ id: string }>(sf.cart!.create, {}, FR)
+    assert.equal(await stored(cart.id), 'fr')
+    // Switched back to the shop's own language (or to one it doesn't publish): that is what the checkout speaks
+    await run(sf.cart!.get, { id: cart.id }, { [LANGUAGE_HEADER]: 'en' })
+    assert.equal(await stored(cart.id), 'en')
+    await run(sf.cart!.get, { id: cart.id }, FR)
+    await run(sf.cart!.get, { id: cart.id }, { [LANGUAGE_HEADER]: 'de' })
+    assert.equal(await stored(cart.id), 'en')
+    assert.equal(await stored((await run<{ id: string }>(sf.cart!.create, {})).id), 'en')
+  })
 })

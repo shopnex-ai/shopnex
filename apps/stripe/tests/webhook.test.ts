@@ -433,6 +433,11 @@ describe('webhook endpoint events', () => {
   test('the app subscribes to the decline event', () => {
     assert.ok(WEBHOOK_EVENTS.includes('payment_intent.payment_failed'))
   })
+
+  test('the app subscribes to the events that settle a pending refund', () => {
+    assert.ok(WEBHOOK_EVENTS.includes('refund.updated'))
+    assert.ok(WEBHOOK_EVENTS.includes('refund.failed'))
+  })
 })
 
 describe('paid amount', () => {
@@ -529,5 +534,101 @@ describe('paid amount', () => {
       amountMismatch(session({ metadata: asked })),
       'expected 2500 usd, Stripe reports no amount no currency',
     )
+  })
+})
+
+describe('a refund that was pending', () => {
+  const refundEvent = (
+    type: string,
+    status: string,
+    over: { metadata?: Record<string, string>; failure_reason?: string } = {},
+  ) => ({
+    id: `evt_${++seq}`,
+    object: 'event',
+    type,
+    data: {
+      object: {
+        id: 're_1',
+        object: 'refund',
+        status,
+        failure_reason: over.failure_reason,
+        metadata: {
+          shopnex_session_id: 'rf_1',
+          shopnex_instance: INSTANCE,
+          shopnex_shop_id: SHOP_ID,
+          ...over.metadata,
+        },
+      },
+    },
+  })
+
+  beforeEach(() => sessions.set('rf_1', { status: 'pending' }))
+
+  test('succeeding resolves the refund with the Stripe refund id', async () => {
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 204)
+    assert.equal(state('rf_1').status, 'resolved')
+    assert.equal(state('rf_1').externalId, 're_1')
+  })
+
+  test('failing rejects it, with the reason Stripe gives', async () => {
+    const res = await deliver(refundEvent('refund.failed', 'failed', { failure_reason: 'lost_or_stolen_card' }))
+    assert.equal(res.status, 204)
+    assert.equal(state('rf_1').status, 'rejected')
+    assert.match(state('rf_1').reason!, /failed: lost_or_stolen_card/)
+  })
+
+  test('cancelling rejects it', async () => {
+    assert.equal((await deliver(refundEvent('refund.updated', 'canceled'))).status, 204)
+    assert.equal(state('rf_1').status, 'rejected')
+  })
+
+  test('an update that is still pending changes nothing', async () => {
+    assert.equal((await deliver(refundEvent('refund.updated', 'pending'))).status, 204)
+    assert.equal((await deliver(refundEvent('refund.updated', 'requires_action'))).status, 204)
+    assert.equal(state('rf_1').status, 'pending')
+    assert.deepEqual(calls, [])
+  })
+
+  test('the same event delivered twice settles it once', async () => {
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 204)
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 204)
+    assert.equal(state('rf_1').status, 'resolved')
+  })
+
+  test('a failure for a refund already booked as paid back fails loudly, so Stripe retries and the buyer is not forgotten', async () => {
+    sessions.set('rf_1', { status: 'resolved', externalId: 're_1' })
+    assert.equal((await deliver(refundEvent('refund.failed', 'failed'))).status, 500)
+    assert.equal(state('rf_1').status, 'resolved')
+  })
+
+  test("a refund of another shop's or another system's is ignored", async () => {
+    assert.equal(
+      (await deliver(refundEvent('refund.updated', 'succeeded', { metadata: { shopnex_shop_id: 'shop_2' } }))).status,
+      204,
+    )
+    assert.equal(
+      (await deliver(refundEvent('refund.updated', 'succeeded', { metadata: { shopnex_session_id: '' } }))).status,
+      204,
+    )
+    assert.deepEqual(calls, [])
+    assert.equal(state('rf_1').status, 'pending')
+  })
+
+  test('a refund for a session ShopNex does not have is acknowledged', async () => {
+    sessions.delete('rf_1')
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 204)
+  })
+
+  test('answers 5xx while ShopNex is down so Stripe retries, and the retry settles it', async () => {
+    shopnexDown = true
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 503)
+    shopnexDown = false
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'))).status, 204)
+    assert.equal(state('rf_1').status, 'resolved')
+  })
+
+  test('needs a valid signature', async () => {
+    assert.equal((await deliver(refundEvent('refund.updated', 'succeeded'), { signWith: 'whsec_other' })).status, 400)
+    assert.equal(state('rf_1').status, 'pending')
   })
 })

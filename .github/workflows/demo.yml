@@ -1,8 +1,8 @@
 name: Deploy demo
 
 # Builds the Docker image and pushes it to GHCR (ghcr.io/<owner>/<repo>:edge) for the demo, plus the
-# Stripe, CJ Dropshipping, Shippo and Reviews app images (<repo>-stripe:edge, <repo>-cj-dropshipping:edge, <repo>-shippo:edge,
-# <repo>-reviews:edge).
+# Stripe, CJ Dropshipping, Shippo, Reviews and PayPal app images (<repo>-stripe:edge, <repo>-cj-dropshipping:edge,
+# <repo>-shippo:edge, <repo>-reviews:edge, <repo>-paypal:edge).
 # :latest is reserved for releases (multi-arch, see release.yaml).
 # The Dokploy app uses Provider "Docker" with :edge. If the DOKPLOY_WEBHOOK_URL secret (the app's deploy
 # webhook from Dokploy: Deployments > Webhook URL) is set, a redeploy is triggered after the push; otherwise
@@ -43,7 +43,9 @@ jobs:
 
       - name: Image name
         id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "version=edge-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -59,6 +61,8 @@ jobs:
           file: deploy/Dockerfile
           platforms: linux/amd64
           push: true
+          # Shown as "Version edge-<sha>" in the admin; not a release tag, so it never offers an update
+          build-args: APP_VERSION=${{ steps.image.outputs.version }}
           tags: |
             ${{ steps.image.outputs.name }}:edge
             ${{ steps.image.outputs.name }}:${{ github.sha }}
@@ -116,6 +120,19 @@ jobs:
             ${{ steps.image.outputs.name }}-reviews:${{ github.sha }}
           cache-from: type=gha,scope=reviews
           cache-to: type=gha,mode=max,scope=reviews
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile.app
+          build-args: APP=paypal
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}-paypal:edge
+            ${{ steps.image.outputs.name }}-paypal:${{ github.sha }}
+          cache-from: type=gha,scope=paypal
+          cache-to: type=gha,mode=max,scope=paypal
 
       - name: Deploy on Dokploy
         env:

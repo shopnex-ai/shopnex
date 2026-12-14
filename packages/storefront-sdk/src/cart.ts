@@ -118,6 +118,18 @@ export async function setDiscountCode(code: string) {
   save(await call('PUT', `/storefront/carts/${encodeURIComponent(cart.id)}/discount-codes`, { discountCodes }))
 }
 
+/**
+ * Sets values for the shop's order custom fields on the cart (`{ pickup_point: 'MR-12345' }`); checkout copies them to
+ * the order, where apps read them. null clears a field. The fields must be defined as order custom fields that the
+ * shop shows on the storefront, or this throws. Does nothing without a cart.
+ */
+export async function setCartCustomFields(customFields: Record<string, string | number | boolean | null>) {
+  await loadCart()
+  const cart = $cart.get()
+  if (!cart) return
+  save(await call('PUT', `/storefront/carts/${encodeURIComponent(cart.id)}/custom-fields`, { customFields }))
+}
+
 /** 0 removes the line */
 export async function setLineQuantity(lineId: string, quantity: number) {
   const cart = $cart.get()

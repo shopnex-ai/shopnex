@@ -8,6 +8,7 @@ import {
   CartLineInput,
   CartLineUpdateInput,
   CheckoutOptions,
+  ListedPickupPoint,
   Collection,
   Customer,
   CustomerOrder,
@@ -42,7 +43,10 @@ export const storefrontErrorMap = {
 
 // Narrow a product listing. Values within one filter match any; different filters all apply.
 const ProductFilterArgs = {
-  /** Words in the title, vendor, product type, tags or a variant's SKU (case-insensitive substring) */
+  /**
+   * Words in the title, vendor, product type, tags or a variant's SKU: each word must match (case-insensitive, in any
+   * order), a misspelled word too when the shop's database supports it. Best matches first unless a sort is given.
+   */
   query: z.string().trim().max(200).optional(),
   vendor: z.array(z.string()).max(50).optional(),
   productType: z.array(z.string()).max(50).optional(),
@@ -180,6 +184,24 @@ export const storefrontContract = {
       .input(z.object({ cartId: z.string(), discountCodes: z.array(z.string().trim().min(1).max(100)).max(1) }))
       .errors(cartErrors)
       .output(Cart),
+    /**
+     * Sets values for the shop's order custom fields on the cart; checkout copies them to the order (a pickup point a
+     * carrier's map widget chose, a gift message). A value sets a field, null clears it, keys left out stay. Only fields
+     * the shop shows on the storefront can be set; any other key is refused. ≠ Shopify: cart attributes there are
+     * free-form, ours must be defined as order custom fields first.
+     */
+    customFieldsUpdate: oc
+      .route({ method: 'PUT', path: '/storefront/carts/{cartId}/custom-fields' })
+      .input(
+        z.object({
+          cartId: z.string(),
+          customFields: z
+            .record(z.string().max(100), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+            .refine((v) => Object.keys(v).length <= 50, 'At most 50 fields at a time'),
+        }),
+      )
+      .errors(cartErrors)
+      .output(Cart),
   }),
 
   // The merchant's theme customizations (see ./theme). ≠ Shopify: themes there are Liquid, not API clients.
@@ -312,6 +334,22 @@ export const storefrontContract = {
       )
       .errors(notFound)
       .output(CheckoutOptions),
+    /** Pickup points for a shipping rate that needs one (`pickupPoint: true`), near the address or a place searched */
+    pickupPoints: oc
+      .route({ method: 'GET', path: '/storefront/carts/{cartId}/pickup-points' })
+      .input(
+        z.object({
+          cartId: z.string(),
+          /** A rate from checkout.options with `pickupPoint: true` */
+          shippingRateId: z.string().max(200),
+          countryCode: z.string().regex(/^[A-Z]{2}$/),
+          zip: z.string().trim().max(20).optional(),
+          city: z.string().trim().max(100).optional(),
+          address1: z.string().trim().max(200).optional(),
+        }),
+      )
+      .errors(notFound)
+      .output(z.object({ points: z.array(ListedPickupPoint) })),
     complete: oc
       .route({ method: 'POST', path: '/storefront/carts/{cartId}/complete' })
       .input(
@@ -323,6 +361,12 @@ export const storefrontContract = {
           shippingAddress: MailingAddressInput.optional(),
           /** From checkout.options; defaults to the first rate. No rates configured = no shipping charge */
           shippingRateId: z.string().max(200).optional(),
+          /**
+           * From checkout.pickupPoints for this rate, unchanged (signature included): required when the rate has
+           * `pickupPoint: true`, ignored otherwise. Any other point, or one listed over two hours ago, is refused
+           * (PICKUP_POINT_REQUIRED).
+           */
+          pickupPoint: ListedPickupPoint.optional(),
           /** From checkout.options; defaults to the first method */
           paymentMethodId: z.uuid().optional(),
           note: z.string().trim().max(1000).optional(),

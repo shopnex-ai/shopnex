@@ -97,7 +97,7 @@ export function LoginForm({
                 {pending ? 'Logging in…' : 'Login'}
               </Button>
             </Field>
-            <SocialButtons providers={providers} mode="login" callbackURL={destination} />
+            <SocialButtons providers={providers} intent="login" callbackURL={destination} />
             <Field>
               <FieldDescription className="text-center">
                 {openSignup ? (

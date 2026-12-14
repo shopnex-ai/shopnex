@@ -19,7 +19,7 @@ test('--with takes names comma separated or repeated, once each, and refuses unk
     pickExtras(['cj', 'CJ', 'stripe']).map((e) => e.name),
     ['cj', 'stripe'],
   )
-  assert.throws(() => pickExtras(['paypal']), UsageError)
+  assert.throws(() => pickExtras(['klarna']), UsageError)
   assert.deepEqual(parse(['--with', 'stripe', '--with', 'cj']).with, ['stripe', 'cj'])
   assert.deepEqual(parse([]).with, [])
 })
@@ -62,6 +62,11 @@ test('the plan starts an app per extra, on its port, with its data in the shop f
 test('shippo is an extra on port 4900', () => {
   const [shippo] = pickExtras(['shippo'])
   assert.deepEqual([shippo?.port, shippo?.urlEnv, shippo?.dir], [4900, 'SHIPPO_APP_URL', 'shippo'])
+})
+
+test('paypal is an extra on port 5300', () => {
+  const [paypal] = pickExtras(['paypal'])
+  assert.deepEqual([paypal?.port, paypal?.urlEnv, paypal?.dir], [5300, 'PAYPAL_APP_URL', 'paypal'])
 })
 
 test('reviews is an extra on port 5100 with a database of its own, in the shop folder on the embedded database', () => {
@@ -125,7 +130,7 @@ test('every bundled app starts by default; --with narrows it and --no-apps turns
   assert.deepEqual(selectExtras(parse(['--no-apps'])), [])
   assert.deepEqual(
     extras.map((e) => e.name),
-    ['stripe', 'cj', 'shippo', 'reviews'],
+    ['stripe', 'cj', 'shippo', 'reviews', 'paypal'],
   )
   assert.throws(() => parse(['--no-apps', '--with', 'stripe']), UsageError)
 })

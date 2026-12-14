@@ -2,11 +2,17 @@ import { db } from '@shopnex/db'
 import type { Conn } from '@shopnex/db'
 import { z } from 'zod'
 import { createProcedures } from '@shopnex/rpc'
+import { ORPCError } from '@orpc/server'
 import {
   abandonedCartSettingsInput,
   abandonedCartSettingsOutput,
   appEmailInput,
   appEmailOutput,
+  customTemplateCreateInput,
+  customTemplateInput,
+  customTemplateListItemOutput,
+  customTemplateOutput,
+  customTemplateParam,
   emailInput,
   emailSettingsOutput,
   notificationDeliveryOutput,
@@ -22,6 +28,7 @@ import {
 } from './email.contract'
 import * as abandonedCartService from './abandoned-settings'
 import { sendForApp } from './app-email'
+import * as customTemplateService from './custom-templates'
 import * as emailService from './email'
 import * as notificationService from './notifications'
 
@@ -122,4 +129,52 @@ export const notifications = {
     .handler(({ input: { notification, ...source }, context }) =>
       notificationService.sendTest(context.shop.id, notification, source, context.user.email, db),
     ),
+}
+
+const found = <T>(row: T | null) => {
+  if (!row) throw new ORPCError('NOT_FOUND')
+  return row
+}
+
+// Settings → Notifications → Your own emails: custom emails for automations, edited like the built-in ones (preview, test send).
+// Owners and admins only.
+export const emailTemplates = {
+  list: shopManager
+    .route({ method: 'GET', path: '/admin/email-templates' })
+    .output(z.array(customTemplateListItemOutput))
+    .handler(({ context }) => customTemplateService.list(context.shop.id, db)),
+  // Declared before {id} so the path isn't read as an id
+  preview: shopManager
+    .route({ method: 'POST', path: '/admin/email-templates/preview' })
+    .output(notificationPreviewOutput)
+    .input(templateInput)
+    .handler(({ input, context }) => customTemplateService.preview(context.shop.id, input, db)),
+  test: shopManager
+    .route({ method: 'POST', path: '/admin/email-templates/test' })
+    .output(notificationTestOutput)
+    .input(templateInput)
+    .handler(({ input, context }) => customTemplateService.sendTest(context.shop.id, input, context.user.email, db)),
+  get: shopManager
+    .route({ method: 'GET', path: '/admin/email-templates/{id}' })
+    .output(customTemplateOutput)
+    .input(customTemplateParam)
+    .handler(async ({ input, context }) => found(await customTemplateService.get(context.shop.id, input.id, db))),
+  // Liquid with a syntax error is refused (the message names the line)
+  create: shopManager
+    .route({ method: 'POST', path: '/admin/email-templates' })
+    .output(customTemplateOutput)
+    .input(customTemplateCreateInput)
+    .handler(({ input, context }) => customTemplateService.create(context.shop.id, input, db)),
+  update: shopManager
+    .route({ method: 'PATCH', path: '/admin/email-templates/{id}' })
+    .output(customTemplateOutput)
+    .input(customTemplateParam.extend(customTemplateInput.partial().shape))
+    .handler(async ({ input: { id, ...patch }, context }) =>
+      found(await customTemplateService.update(context.shop.id, id, patch, db)),
+    ),
+  delete: shopManager
+    .route({ method: 'DELETE', path: '/admin/email-templates/{id}' })
+    .output(customTemplateOutput)
+    .input(customTemplateParam)
+    .handler(async ({ input, context }) => found(await customTemplateService.remove(context.shop.id, input.id, db))),
 }

@@ -8,6 +8,14 @@ type PluralCategory = (typeof PLURAL_CATEGORIES)[number]
 export type Message = string | Partial<Record<PluralCategory, string>>
 export type Messages = Record<string, Message>
 
+/**
+ * The dotted keys of a locale file's shape: `MessageKeys<typeof en>` for `{ cart: { empty: '…' } }` is `'cart.empty'`. A text
+ * module types its keys with the file it ships in English, so a key that doesn't exist fails the typecheck.
+ */
+export type MessageKeys<T> = {
+  [K in keyof T & string]: T[K] extends string ? K : `${K}.${MessageKeys<T[K]>}`
+}[keyof T & string]
+
 const isPlural = (value: object) => {
   const keys = Object.keys(value)
   return keys.length > 0 && 'other' in value && keys.every((k) => (PLURAL_CATEGORIES as readonly string[]).includes(k))

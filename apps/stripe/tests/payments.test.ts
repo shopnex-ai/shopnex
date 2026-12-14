@@ -299,8 +299,27 @@ describe('refund', () => {
 
   test('tells ShopNex which session and order the refund is for', async () => {
     await refund(deps, shop, refundRequest())
-    assert.deepEqual(refundCalls[0]!.params.metadata, { shopnex_session_id: 'rf_1', shopnex_order_id: 'order_1' })
+    assert.deepEqual(refundCalls[0]!.params.metadata, {
+      shopnex_session_id: 'rf_1',
+      shopnex_order_id: 'order_1',
+      shopnex_instance: INSTANCE,
+      shopnex_shop_id: SHOP_ID,
+    })
   })
+
+  test('resolves the refund only when Stripe says it succeeded', async () => {
+    refundResult = { id: 're_1', status: 'succeeded' }
+    await refund(deps, shop, refundRequest())
+    assert.deepEqual(outcomes, ['resolve:rf_1:re_1'])
+  })
+
+  for (const status of ['pending', 'requires_action']) {
+    test(`leaves the refund open when Stripe reports it ${status}: the webhook settles it`, async () => {
+      refundResult = { id: 're_1', status }
+      await refund(deps, shop, refundRequest())
+      assert.deepEqual(outcomes, [])
+    })
+  }
 
   for (const status of ['failed', 'canceled']) {
     test(`rejects the refund when Stripe reports it ${status}`, async () => {

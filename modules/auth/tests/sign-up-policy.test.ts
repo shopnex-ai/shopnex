@@ -13,7 +13,8 @@ delete process.env.OPEN_SIGNUP
 const { db, prepareDatabase, requireEmbeddedDatabase } = await import('@shopnex/db')
 const { shopInvitations } = await import('@shopnex/tenancy/schema')
 requireEmbeddedDatabase()
-const { assertSignUpAllowed, createShopForNewAccount, withSignUpAllowed } = await import('../src/sign-up-policy')
+const signUpPolicy = await import('../src/sign-up-policy')
+const { assertSignUpAllowed, createShopForNewAccount, withSignUpAllowed } = signUpPolicy
 const { eq } = await import('drizzle-orm')
 const { APIError } = await import('better-auth/api')
 
@@ -87,5 +88,41 @@ describe('createShopForNewAccount, by invitation', () => {
     const before = await db.select().from(shops)
     await createShopForNewAccount({ id: INVITER, email: 'invited@example.com' })
     assert.equal((await db.select().from(shops)).length, before.length)
+  })
+})
+
+describe('assertSignUpMatchesIntent, what the page was doing', () => {
+  const { assertSignUpMatchesIntent, NO_ACCOUNT_MESSAGE, INVITATION_OTHER_ADDRESS_MESSAGE } = signUpPolicy
+  const refused = (message: string) => (e: unknown) =>
+    e instanceof APIError && e.status === 'FORBIDDEN' && e.message === message
+
+  test('login never creates an account', async () => {
+    await assert.rejects(
+      assertSignUpMatchesIntent('invited@example.com', { kind: 'login' }),
+      refused(NO_ACCOUNT_MESSAGE),
+    )
+  })
+
+  test('sign-up and no intent at all leave the decision to the sign-up policy', async () => {
+    await assertSignUpMatchesIntent('anyone@example.com', { kind: 'signup' })
+    await assertSignUpMatchesIntent('anyone@example.com', {})
+  })
+
+  test('an invitation page only creates the account the invitation was sent to, whatever the case', async () => {
+    await invite({ id: 'inv-for-match', email: 'Invited@Example.com' })
+    await assertSignUpMatchesIntent('invited@example.com', { kind: 'invite', invitationId: 'inv-for-match' })
+    await assert.rejects(
+      assertSignUpMatchesIntent('other@example.com', { kind: 'invite', invitationId: 'inv-for-match' }),
+      refused(INVITATION_OTHER_ADDRESS_MESSAGE),
+    )
+  })
+
+  test('an invitation that is gone is left to the sign-up policy, which refuses a stranger', async () => {
+    await assertSignUpMatchesIntent('other@example.com', { kind: 'invite', invitationId: 'no-such-invitation' })
+    await assert.rejects(assertSignUpAllowed('other@example.com'), forbidden)
+  })
+
+  test('server code that opts in (setup, scripts) is never held to a page intent', async () => {
+    await withSignUpAllowed(() => assertSignUpMatchesIntent('anyone@example.com', { kind: 'login' }))
   })
 })

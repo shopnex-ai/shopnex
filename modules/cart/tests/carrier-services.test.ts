@@ -86,7 +86,9 @@ const input = (patch: Partial<Parameters<typeof carrierService.quote>[1]> = {}) 
   items: [{ sku: 'TEE-1', fulfilledBy: null, title: 'Tee', quantity: 2, priceCents: 2000 }],
   ...patch,
 })
-const configured = async (opts: { name?: string; ready?: boolean; shopId?: string; path?: string } = {}) => {
+const configured = async (
+  opts: { name?: string; ready?: boolean; shopId?: string; path?: string; pickupPath?: string } = {},
+) => {
   const app = await carrierApp()
   const service = await carrierService.configure(
     opts.shopId ?? SHOP,
@@ -94,6 +96,7 @@ const configured = async (opts: { name?: string; ready?: boolean; shopId?: strin
     {
       name: opts.name ?? 'Carrier',
       ratesUrl: `${origin}${opts.path ?? '/rates'}`,
+      ...(opts.pickupPath ? { pickupPointsUrl: `${origin}${opts.pickupPath}` } : {}),
       ready: opts.ready ?? true,
     },
     db,
@@ -426,5 +429,188 @@ describe('asking for rates', () => {
       db,
     )
     assert.deepEqual(await carrierService.quote(SHOP, input(), db), [])
+  })
+})
+
+describe('pickup points', () => {
+  const point = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: `Relay ${id}`,
+    address1: '1 quai du Port',
+    zip: '13002',
+    city: 'Marseille',
+    countryCode: 'FR',
+    ...extra,
+  })
+  const near = { countryCode: 'FR', zip: '13002', city: null, address1: null }
+
+  test('the pickup points URL is registered with the service, on the app’s origin only; omitted keeps it, null removes it', async () => {
+    const app = await carrierApp()
+    const base = { name: 'Relay', ratesUrl: `${origin}/rates`, ready: true }
+    const s = await carrierService.configure(SHOP, app.id, { ...base, pickupPointsUrl: `${origin}/points` }, db)
+    assert.equal(s.pickupPointsUrl, `${origin}/points`)
+    assert.equal((await carrierService.configure(SHOP, app.id, base, db)).pickupPointsUrl, `${origin}/points`)
+    await assert.rejects(
+      carrierService.configure(SHOP, app.id, { ...base, pickupPointsUrl: 'https://evil.example.com/points' }, db),
+      refused('INVALID_RATES_URL'),
+    )
+    assert.equal(
+      (await carrierService.configure(SHOP, app.id, { ...base, pickupPointsUrl: null }, db)).pickupPointsUrl,
+      null,
+    )
+  })
+
+  test('a rate asks for a pickup point only when its service can list points', async () => {
+    const answerWith = {
+      status: 200,
+      body: { rates: [{ code: 'relay', name: 'Relay', priceCents: 490, pickupPoint: { required: true } }] },
+    }
+    answer = () => answerWith
+    await configured({ name: 'Without points' })
+    assert.deepEqual(
+      (await carrierService.quote(SHOP, input(), db)).map((r) => r.pickupPoint),
+      [false],
+    )
+    await fx.cleanup()
+    await configured({ name: 'With points', pickupPath: '/points' })
+    const [r] = await carrierService.quote(SHOP, input(), db)
+    assert.equal(r?.pickupPoint, true)
+  })
+
+  test('the app behind the rate is asked with a signed request; what it answers is checked, deduplicated and capped', async () => {
+    const { service } = await configured({ pickupPath: '/points' })
+    answer = (url) =>
+      url === '/points'
+        ? {
+            status: 200,
+            body: {
+              points: [
+                point('A', {
+                  name: '  Tabac du Port  ',
+                  distanceMeters: 349.6,
+                  openingHours: 'Lun 8-19',
+                  extra: 'dropped',
+                }),
+                point('A'),
+                point('B', { latitude: 43.29, longitude: 5.37 }),
+                { id: 'no-street', name: 'X', city: 'Y', countryCode: 'FR' },
+                point('C', { countryCode: 'France' }),
+                point('D', { latitude: 200 }),
+                ...Array.from({ length: 60 }, (_, i) => point(`n${i}`)),
+              ],
+            },
+          }
+        : { status: 200, body: { rates: [] } }
+    const points = await carrierService.pickupPoints(SHOP, `carrier:${service.id}:relay:fr`, near, db)
+    assert.equal(points.length, 50)
+    assert.ok(points.every((p) => typeof p.signature === 'string' && p.signature.length > 20))
+    const { signature: _signature, ...first } = points[0]!
+    assert.deepEqual(first, {
+      id: 'A',
+      name: 'Tabac du Port',
+      address1: '1 quai du Port',
+      address2: null,
+      zip: '13002',
+      city: 'Marseille',
+      countryCode: 'FR',
+      latitude: null,
+      longitude: null,
+      distanceMeters: 350,
+      openingHours: 'Lun 8-19',
+    })
+    assert.deepEqual([points[1]?.id, points[1]?.latitude, points[1]?.longitude], ['B', 43.29, 5.37])
+    assert.deepEqual(
+      [points[2]?.id, points[2]?.latitude],
+      ['D', null],
+      'a coordinate out of range is dropped, not the point',
+    )
+    assert.equal(requests.length, 1)
+    const sent = requests[0]!
+    assert.equal(sent.url, '/points')
+    assert.ok(
+      Object.keys(sent.headers).some((h) => /signature/i.test(h)),
+      'signed',
+    )
+    assert.deepEqual(
+      { ...sent.body, id: typeof sent.body.id, instance: typeof sent.body.instance },
+      { kind: 'pickup-points', id: 'string', instance: 'string', shopId: SHOP, rateCode: 'relay:fr', near },
+    )
+  })
+
+  test('no points, and no request, for a rate that is not a usable service’s with a points URL', async () => {
+    answer = () => ({ status: 200, body: { points: [point('A')] } })
+    const { service: none } = await configured({ name: 'No points URL' })
+    const { service: off } = await configured({ name: 'Off', pickupPath: '/points' })
+    await carrierService.update(SHOP, off.id, { active: false }, db)
+    const { service: theirs } = await configured({ name: 'Theirs', shopId: OTHER_SHOP, pickupPath: '/points' })
+    for (const id of [
+      `carrier:${none.id}:relay`,
+      `carrier:${off.id}:relay`,
+      `carrier:${theirs.id}:relay`,
+      'carrier:not-a-uuid:relay',
+      'a-flat-rate-id',
+      `carrier:${MISSING}:relay`,
+    ])
+      assert.deepEqual(await carrierService.pickupPoints(SHOP, id, near, db), [], id)
+    assert.equal(requests.length, 0)
+  })
+
+  test('an app that fails or answers nonsense gives no points', async () => {
+    const { service } = await configured({ pickupPath: '/points' })
+    for (const a of [
+      { status: 500, body: 'boom' },
+      { status: 200, body: { nope: true } },
+      { status: 200, body: 'not json' },
+    ]) {
+      answer = () => a
+      assert.deepEqual(await carrierService.pickupPoints(SHOP, `carrier:${service.id}:relay`, near, db), [])
+    }
+  })
+
+  test('verifyPickupPoint accepts a listed point, unchanged, for its shop and rate only', async () => {
+    const { service } = await configured({ pickupPath: '/points' })
+    answer = () => ({ status: 200, body: { points: [point('A')] } })
+    const rate = `carrier:${service.id}:relay`
+    const [listed] = await carrierService.pickupPoints(SHOP, rate, near, db)
+    const { signature: _s, ...stored } = listed!
+    assert.deepEqual(carrierService.verifyPickupPoint(SHOP, rate, listed), stored)
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, stored), null, 'unsigned')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, { ...listed, city: 'Aix' }), null, 'changed')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, `carrier:${service.id}:home`, listed), null, 'other rate')
+    assert.equal(carrierService.verifyPickupPoint(OTHER_SHOP, rate, listed), null, 'other shop')
+    assert.equal(carrierService.verifyPickupPoint(SHOP, rate, { ...listed, signature: 'short' }), null, 'bad signature')
+  })
+
+  test('a listed point stops being accepted after two hours, and its expiry cannot be moved', async () => {
+    const { service } = await configured({ pickupPath: '/points' })
+    answer = () => ({ status: 200, body: { points: [point('A')] } })
+    const rate = `carrier:${service.id}:relay`
+    const [listed] = await carrierService.pickupPoints(SHOP, rate, near, db)
+    const [expiry, mac] = listed!.signature.split('.')
+    const now = Date.now()
+    const verify = (minutes: number, value: unknown = listed) =>
+      carrierService.verifyPickupPoint(SHOP, rate, value, now + minutes * 60 * 1000)
+    assert.ok(verify(119), 'still valid under two hours')
+    assert.equal(verify(121), null, 'expired')
+    const later = `${Number(expiry) + 86400}.${mac}`
+    assert.equal(verify(0, { ...listed, signature: later }), null, 'moved expiry')
+  })
+
+  test('cleanPickupPoint keeps a point a buyer can find, in the stored shape, and refuses the rest', () => {
+    assert.deepEqual(carrierService.cleanPickupPoint(point('A', { countryCode: 'fr', address2: ' ' })), {
+      id: 'A',
+      name: 'Relay A',
+      address1: '1 quai du Port',
+      address2: null,
+      zip: '13002',
+      city: 'Marseille',
+      countryCode: 'FR',
+      latitude: null,
+      longitude: null,
+      distanceMeters: null,
+      openingHours: null,
+    })
+    for (const bad of [null, 'A', {}, point('', {}), point('A', { city: '' }), point('A', { countryCode: 'FRA' })])
+      assert.equal(carrierService.cleanPickupPoint(bad), null, JSON.stringify(bad))
   })
 })

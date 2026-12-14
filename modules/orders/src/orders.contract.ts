@@ -22,9 +22,27 @@ export const orderOutput = createSelectSchema(orders, {
   customFields: customFieldValues,
 })
 
+/** Where the buyer collects the parcel, for a carrier rate that needs a pickup point */
+export const pickupPointOutput = z.object({
+  /** The carrier's id for the point */
+  id: z.string(),
+  name: z.string(),
+  address1: z.string(),
+  address2: z.string().nullable().optional(),
+  zip: z.string().nullable(),
+  city: z.string(),
+  countryCode: z.string(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  distanceMeters: z.number().nullable().optional(),
+  openingHours: z.string().nullable().optional(),
+})
+
+const shippingLineOutput = createSelectSchema(orderShippingLines, { pickupPoint: pickupPointOutput.nullable() })
+
 export const orderDetailOutput = orderOutput.extend({
   items: z.array(createSelectSchema(orderItems)),
-  shippingLines: z.array(createSelectSchema(orderShippingLines)),
+  shippingLines: z.array(shippingLineOutput),
   transactions: z.array(createSelectSchema(orderTransactions)),
   fulfillments: z.array(createSelectSchema(fulfillments)),
   customer: customerOutput.nullable(),
@@ -34,7 +52,7 @@ export const orderDetailOutput = orderOutput.extend({
 export const orderListItemOutput = orderOutput.extend({ customerName: z.string().nullable() })
 export const orderCreatedOutput = orderOutput.extend({
   items: z.array(createSelectSchema(orderItems)),
-  shippingLines: z.array(createSelectSchema(orderShippingLines)),
+  shippingLines: z.array(shippingLineOutput),
 })
 
 // Analytics

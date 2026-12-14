@@ -65,6 +65,8 @@ const mailerFor = async (key: { instance: string; shopId: string }) => {
   )
   return { mailer, shopName }
 }
-setInterval(() => void sendDue(store, { appUrl: APP_URL, mailerFor }), 60_000).unref()
+// A shop with email off is left alone for a while, so the pass does not ask it every minute
+const holdUntil = new Map<string, number>()
+setInterval(() => void sendDue(store, { appUrl: APP_URL, mailerFor, holdUntil }), 60_000).unref()
 
 serve({ fetch: app.fetch, port: PORT }, () => log.info('Reviews app on %s (port %d)', APP_URL, PORT))

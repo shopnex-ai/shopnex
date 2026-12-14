@@ -6,6 +6,8 @@ import { ChevronLeftIcon } from 'lucide-react'
 /** The ids of the two places in the admin's top bar that a page's title and actions are shown in */
 export const TITLE_SLOT = 'page-title'
 export const ACTIONS_SLOT = 'page-actions'
+/** Covers the top bar while a page has changes to save (see UnsavedBar) */
+export const SAVE_BAR_SLOT = 'save-bar'
 
 /** Provided by the admin layout, which has the top bar: a header there waits for the bar instead of drawing itself */
 export const TopBarContext = createContext(false)
@@ -14,7 +16,7 @@ const noSubscription = () => () => {}
 
 // The bar is part of the layout, so after the first load it is already in the page when a header mounts and the header
 // goes straight into it. While the page is rendered on the server (and hydrated) there is no bar to find yet.
-const useSlot = (id: string) =>
+export const useSlot = (id: string) =>
   useSyncExternalStore(
     noSubscription,
     () => document.getElementById(id),

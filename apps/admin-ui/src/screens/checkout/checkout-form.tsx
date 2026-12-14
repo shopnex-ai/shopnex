@@ -1,5 +1,5 @@
 import { PlusIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { useController, useWatch } from 'react-hook-form'
 import { FormError, REQUIRED_MARK, TextareaField, TextField, useZodForm } from '@/components/admin/form'
 import { Button } from '@/components/ui/button'
@@ -13,8 +13,10 @@ import {
   FieldSet,
 } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
-import { buyer, postalCodeRequired, regionRequired } from './buyer-schema'
-import { placeOrder, quoteRates, saveReminderContact, type CheckoutFields } from './functions'
+import { buyerIn, postalCodeRequired, regionRequired, type FieldRules } from './buyer-schema'
+import { findPickupPoints, placeOrder, quoteRates, saveReminderContact, type CheckoutFields } from './functions'
+import type { PickupPoint } from '@shopnex/marketplace-sdk/shipping'
+import { useSay } from './say-context'
 import { useCheckoutTotals } from './totals'
 
 export type ShippingRateView = {
@@ -24,6 +26,8 @@ export type ShippingRateView = {
   freeAboveCents: number | null
   /** A carrier service's note, e.g. "2-5 days" */
   description?: string | null
+  /** The buyer must choose a pickup point for this rate */
+  pickupPoint?: boolean
 }
 
 export type CheckoutOptionsView = {
@@ -31,6 +35,8 @@ export type CheckoutOptionsView = {
   liveRates: boolean
   shippingRates: ShippingRateView[]
   paymentMethods: { id: string; name: string; additionalDetails: string | null; offsite: boolean }[]
+  /** The shop's rules for the buyer's phone, company and second address line */
+  fields: FieldRules
 }
 
 export function CheckoutForm({
@@ -49,7 +55,9 @@ export function CheckoutForm({
   defaultCountry: string
   countries: { value: string; label: string }[]
 }) {
+  const { language, say } = useSay()
   // The server's schema, so the browser rejects exactly what `placeOrder` would. Values stay the raw strings typed
+  const buyer = useMemo(() => buyerIn(say, options.fields), [say, options.fields])
   const form = useZodForm(buyer, {
     mode: 'onTouched',
     defaultValues: {
@@ -65,6 +73,7 @@ export function CheckoutForm({
       zip: '',
       phone: '',
       shippingRateId: options.shippingRates[0]?.id ?? '',
+      pickupPoint: '',
       paymentMethodId: options.paymentMethods[0]?.id ?? '',
       note: '',
     },
@@ -77,20 +86,25 @@ export function CheckoutForm({
   const latestQuote = useRef(0)
   // Optional fields stay behind a link until the buyer wants them, and appear in the order they are opened
   const [opened, setOpened] = useState<string[]>([])
-  const [rateId = '', methodId = '', country = defaultCountry, province = ''] = useWatch({
+  const [rateId = '', methodId = '', country = defaultCountry, province = '', pickupPoint = ''] = useWatch({
     control,
-    name: ['shippingRateId', 'paymentMethodId', 'countryCode', 'province'],
+    name: ['shippingRateId', 'paymentMethodId', 'countryCode', 'province', 'pickupPoint'],
   })
   // Tax follows the address as it's typed, and the order summary beside the form follows the totals
   const { setCountry, setProvince, setShippingCents, giftCard } = useCheckoutTotals()
   useEffect(() => setCountry(country), [country, setCountry])
   useEffect(() => setProvince(province), [province, setProvince])
-  const money = (cents: number) => formatMoney(cents, currency)
+  const money = (cents: number) => formatMoney(cents, currency, language)
   const method = options.paymentMethods.find((m) => m.id === methodId)
   const shippingCents = rates.find((r) => r.id === rateId)?.priceCents ?? (options.liveRates ? null : 0)
   useEffect(() => setShippingCents(shippingCents), [shippingCents, setShippingCents])
   const countryField = useController({ control, name: 'countryCode' })
-  const setRateId = (id: string) => form.setValue('shippingRateId', id)
+  const rate = rates.find((r) => r.id === rateId)
+  // A point belongs to one carrier's rate: choosing another rate forgets it
+  const setRateId = (id: string) => {
+    if (id !== form.getValues('shippingRateId')) form.setValue('pickupPoint', '')
+    form.setValue('shippingRateId', id)
+  }
   const setMethodId = (id: string) => form.setValue('paymentMethodId', id)
 
   // Carrier services quote for the address, so ask again when it changes (flat rates come back unchanged).
@@ -121,6 +135,8 @@ export function CheckoutForm({
       setQuoted(true)
       // Keep the buyer's choice while it is still offered
       if (!next.some((r) => r.id === form.getValues('shippingRateId'))) setRateId(next[0]?.id ?? '')
+      else if (!next.find((r) => r.id === form.getValues('shippingRateId'))?.pickupPoint)
+        form.setValue('pickupPoint', '')
     } catch {
       // The shipping methods already shown stay: the order is checked again when it is placed
     } finally {
@@ -144,17 +160,21 @@ export function CheckoutForm({
     if (needsRate && !form.getValues('shippingRateId')) {
       form.setError('root', {
         message: ratesPending
-          ? 'Still getting shipping rates, try again in a moment.'
+          ? say('form.stillGetting')
           : rates.length === 0 && quoted
-            ? "We can't ship to this address. Check it, or try another one."
-            : 'Enter your address to choose a shipping method.',
+            ? say('form.cantShip')
+            : say('form.chooseMethod'),
       })
+      return
+    }
+    if (rate?.pickupPoint && !form.getValues('pickupPoint')) {
+      form.setError('root', { message: say('pickup.choose') })
       return
     }
     try {
       // The raw strings: the server parses them with the same schema
       const result = await placeOrder({
-        data: { token, values: form.getValues() as CheckoutFields, giftCardCode: giftCard?.code },
+        data: { token, values: form.getValues() as CheckoutFields, giftCardCode: giftCard?.code, language },
       })
       if (result.redirectTo) {
         window.location.assign(result.redirectTo)
@@ -163,9 +183,9 @@ export function CheckoutForm({
       // Refused by the server: its messages go on the fields they belong to
       for (const [name, message] of Object.entries(result.fieldErrors ?? {}))
         form.setError(name as keyof typeof buyer.shape, { message })
-      form.setError('root', { message: result.error ?? 'Could not place the order.' })
+      form.setError('root', { message: result.error ?? say('form.couldNotPlace') })
     } catch (error) {
-      form.setError('root', { message: error instanceof Error ? error.message : 'Could not place the order.' })
+      form.setError('root', { message: error instanceof Error ? error.message : say('form.couldNotPlace') })
     }
   })
 
@@ -189,13 +209,20 @@ export function CheckoutForm({
     )
   }
 
-  const label = formState.isSubmitting ? 'Placing order…' : method?.offsite ? 'Continue to payment' : 'Place order'
+  const label = formState.isSubmitting
+    ? say('form.placing')
+    : method?.offsite
+      ? say('form.continueToPayment')
+      : say('form.placeOrder')
 
-  const optionalAddressFields: OptionalField[] = [
-    { name: 'address2', label: 'Apartment, suite, etc.', props: { autoComplete: 'address-line2' } },
-    { name: 'company', label: 'Company', props: { autoComplete: 'organization' } },
-    { name: 'phone', label: 'Phone', props: { type: 'tel', autoComplete: 'tel' } },
+  // The shop decides for each one: hidden (not asked), optional (behind "+ Add") or required (always shown)
+  const extraAddressFields: OptionalField[] = [
+    { name: 'address2', label: say('form.address2'), props: { autoComplete: 'address-line2' } },
+    { name: 'company', label: say('form.company'), props: { autoComplete: 'organization' } },
+    { name: 'phone', label: say('form.phone'), props: { type: 'tel', autoComplete: 'tel' } },
   ]
+  const optionalAddressFields = extraAddressFields.filter((f) => options.fields[f.name] === 'optional')
+  const requiredAddressFields = extraAddressFields.filter((f) => options.fields[f.name] === 'required')
 
   return (
     <form
@@ -209,26 +236,26 @@ export function CheckoutForm({
       className="space-y-8"
     >
       <FieldSet>
-        <FieldLegend>Contact</FieldLegend>
+        <FieldLegend>{say('form.contact')}</FieldLegend>
         <FieldGroup>
           <TextField
             control={control}
             name="email"
-            label="Email"
+            label={say('form.email')}
             type="email"
             autoComplete="email"
             required
-            hint={offerReminder ? 'Used for your order confirmation and cart reminders' : undefined}
+            hint={offerReminder ? say('form.emailHint') : undefined}
           />
         </FieldGroup>
       </FieldSet>
 
       <FieldSet>
-        <FieldLegend>Shipping address</FieldLegend>
+        <FieldLegend>{say('form.shippingAddress')}</FieldLegend>
         <FieldGroup>
           <Field data-invalid={countryField.fieldState.error ? true : undefined}>
             <FieldLabel htmlFor="countryCode" className={REQUIRED_MARK}>
-              Country / region
+              {say('form.country')}
             </FieldLabel>
             <select
               id="countryCode"
@@ -254,27 +281,42 @@ export function CheckoutForm({
             <FieldError errors={[countryField.fieldState.error]} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField control={control} name="firstName" label="First name" autoComplete="given-name" />
-            <TextField control={control} name="lastName" label="Last name" autoComplete="family-name" required />
+            <TextField control={control} name="firstName" label={say('form.firstName')} autoComplete="given-name" />
+            <TextField
+              control={control}
+              name="lastName"
+              label={say('form.lastName')}
+              autoComplete="family-name"
+              required
+            />
           </div>
-          <TextField control={control} name="address1" label="Address" autoComplete="address-line1" required />
+          <TextField
+            control={control}
+            name="address1"
+            label={say('form.address')}
+            autoComplete="address-line1"
+            required
+          />
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
               control={control}
               name="zip"
-              label="Postal code"
+              label={say('form.postalCode')}
               required={postalCodeRequired(country)}
               autoComplete="postal-code"
             />
-            <TextField control={control} name="city" label="City" autoComplete="address-level2" required />
+            <TextField control={control} name="city" label={say('form.city')} autoComplete="address-level2" required />
             <TextField
               control={control}
               name="province"
-              label="State / region"
+              label={say('form.state')}
               required={regionRequired(country)}
               autoComplete="address-level1"
             />
           </div>
+          {requiredAddressFields.map((item) => (
+            <TextField key={item.name} control={control} name={item.name} label={item.label} required {...item.props} />
+          ))}
           {optionalFields(optionalAddressFields)}
           {addLinks(optionalAddressFields)}
         </FieldGroup>
@@ -282,14 +324,10 @@ export function CheckoutForm({
 
       {(rates.length > 0 || options.liveRates) && (
         <FieldSet>
-          <FieldLegend>Shipping method</FieldLegend>
+          <FieldLegend>{say('form.shippingMethod')}</FieldLegend>
           {rates.length === 0 && (
             <FieldDescription>
-              {ratesPending
-                ? 'Getting shipping rates…'
-                : quoted
-                  ? "We can't ship to this address. Check it, or try another one."
-                  : 'Enter your address to see shipping methods.'}
+              {ratesPending ? say('form.gettingRates') : quoted ? say('form.cantShip') : say('form.seeMethods')}
             </FieldDescription>
           )}
           <Choices
@@ -299,23 +337,35 @@ export function CheckoutForm({
             choices={rates.map((r) => ({
               id: r.id,
               label: r.title,
-              aside: r.priceCents === 0 ? 'Free' : money(r.priceCents),
+              aside: r.priceCents === 0 ? say('free') : money(r.priceCents),
               hint:
                 r.freeAboveCents != null && r.priceCents > 0
-                  ? `Free on orders from ${money(r.freeAboveCents)}`
+                  ? say('form.freeFrom', { amount: money(r.freeAboveCents) })
                   : (r.description ?? undefined),
             }))}
           />
+          {rate?.pickupPoint && (
+            <PickupPointPicker
+              key={rate.id}
+              token={token}
+              rateId={rate.id}
+              near={() => {
+                const v = form.getValues()
+                return { countryCode: v.countryCode, zip: v.zip, city: v.city, address1: v.address1 }
+              }}
+              value={pickupPoint}
+              onChange={(json) => {
+                form.setValue('pickupPoint', json)
+                form.clearErrors('root')
+              }}
+            />
+          )}
         </FieldSet>
       )}
 
       <FieldSet>
-        <FieldLegend>Payment</FieldLegend>
-        <FieldDescription>
-          {method?.offsite
-            ? "You'll pay securely on the next page."
-            : "You'll get payment instructions after placing the order."}
-        </FieldDescription>
+        <FieldLegend>{say('form.payment')}</FieldLegend>
+        <FieldDescription>{method?.offsite ? say('form.payOnNextPage') : say('form.payInstructions')}</FieldDescription>
         <Choices
           name="paymentMethodId"
           value={methodId}
@@ -331,9 +381,9 @@ export function CheckoutForm({
       </FieldSet>
 
       {isOpen('note') ? (
-        <TextareaField control={control} name="note" label="Order note" rows={2} autoFocus />
+        <TextareaField control={control} name="note" label={say('form.note')} rows={2} autoFocus />
       ) : (
-        addLinks([{ name: 'note', label: 'Order note' }])
+        addLinks([{ name: 'note', label: say('form.note') }])
       )}
 
       <div className="space-y-3">
@@ -349,6 +399,140 @@ export function CheckoutForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+// Where the parcel can be collected, for a carrier rate that needs a pickup point. Searches near the address typed
+// above as soon as it shows, then near the postal code or city the buyer asks for. The choice is kept as the point's
+// JSON in the form; the server checks it again.
+function PickupPointPicker({
+  token,
+  rateId,
+  near,
+  value,
+  onChange,
+}: {
+  token: string
+  rateId: string
+  near: () => { countryCode: string; zip?: string; city?: string; address1?: string }
+  value: string
+  onChange: (json: string) => void
+}) {
+  const { language, say } = useSay()
+  const [query, setQuery] = useState(() => near().zip || near().city || '')
+  const [points, setPoints] = useState<PickupPoint[]>([])
+  const [state, setState] = useState<'idle' | 'searching' | 'done'>('idle')
+  const latest = useRef(0)
+  const chosen = useMemo(() => {
+    try {
+      return value ? (JSON.parse(value) as PickupPoint) : null
+    } catch {
+      return null
+    }
+  }, [value])
+
+  async function search(text: string) {
+    const place = near()
+    if (!place.countryCode) return
+    const term = text.trim()
+    // Digits (and the letters some countries use) look like a postal code; anything else is a city
+    const isZip = /\d/.test(term)
+    const ask = ++latest.current
+    setState('searching')
+    try {
+      const found = await findPickupPoints({
+        data: {
+          token,
+          rateId,
+          near: term
+            ? { countryCode: place.countryCode, ...(isZip ? { zip: term } : { city: term }) }
+            : { countryCode: place.countryCode, zip: place.zip, city: place.city, address1: place.address1 },
+        },
+      })
+      if (ask !== latest.current) return
+      setPoints(found ?? [])
+    } catch {
+      if (ask === latest.current) setPoints([])
+    } finally {
+      if (ask === latest.current) setState('done')
+    }
+  }
+
+  // First search: near the address already typed
+  useEffect(() => {
+    void search(query)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rateId])
+
+  const distance = (m: number) =>
+    m >= 1000
+      ? `${new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(m / 1000)} km`
+      : `${Math.round(m)} m`
+
+  return (
+    <div className="space-y-3 rounded-lg border p-3">
+      <div>
+        <p className="text-sm font-medium">{say('pickup.title')}</p>
+        <p className="text-xs text-muted-foreground">{say('pickup.hint')}</p>
+      </div>
+      <div className="flex gap-2">
+        <input
+          aria-label={say('pickup.near')}
+          placeholder={say('pickup.near')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              void search(query)
+            }
+          }}
+          className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2.5 text-sm"
+        />
+        <Button type="button" variant="outline" onClick={() => void search(query)} disabled={state === 'searching'}>
+          {say('pickup.search')}
+        </Button>
+      </div>
+      {state === 'searching' && <p className="text-sm text-muted-foreground">{say('pickup.searching')}</p>}
+      {state === 'done' && points.length === 0 && <p className="text-sm text-muted-foreground">{say('pickup.none')}</p>}
+      {points.length > 0 && (
+        <div
+          className="max-h-80 divide-y overflow-y-auto rounded-md border"
+          role="radiogroup"
+          aria-label={say('pickup.title')}
+        >
+          {points.map((p) => (
+            <label key={p.id} className="flex cursor-pointer gap-3 p-3 text-sm has-checked:bg-muted/60">
+              <input
+                type="radio"
+                name="pickupPointChoice"
+                checked={chosen?.id === p.id}
+                onChange={() => onChange(JSON.stringify(p))}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <span className="flex-1">
+                <span className="font-medium">{p.name}</span>
+                <span className="block text-muted-foreground">
+                  {[p.address1, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
+                </span>
+                {p.openingHours && <span className="block text-xs text-muted-foreground">{p.openingHours}</span>}
+              </span>
+              {p.distanceMeters != null && (
+                <span className="whitespace-nowrap text-xs text-muted-foreground">
+                  {say('pickup.away', { distance: distance(p.distanceMeters) })}
+                </span>
+              )}
+            </label>
+          ))}
+        </div>
+      )}
+      {chosen && !points.some((p) => p.id === chosen.id) && (
+        <p className="text-sm">
+          <span className="font-medium">{chosen.name}</span>, {chosen.address1},{' '}
+          {[chosen.zip, chosen.city].filter(Boolean).join(' ')}
+        </p>
+      )}
+    </div>
   )
 }
 

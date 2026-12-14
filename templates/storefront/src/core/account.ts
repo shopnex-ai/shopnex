@@ -2,6 +2,7 @@
 // cookie; pages send it back with every Storefront API call made for the customer (shopnexFor).
 import type { AstroCookies } from 'astro'
 import { ORPCError, isDefinedError, safe, type Customer } from '@shopnex/storefront-sdk'
+import type { AccountErrorKey } from './account-text'
 import { shopnex, shopnexFor } from './shopnex'
 
 const COOKIE = 'shopnex_customer'
@@ -48,15 +49,14 @@ export async function session(cookies: AstroCookies) {
 export const safeNext = (value: string | null | undefined) =>
   value && /^\/account(\/[\w\-./]*)?$/.test(value) ? value : '/account'
 
-/** What a failed customer call tells the shopper */
-export function messageFor(error: unknown) {
+/** What a failed customer call tells the shopper: the key of its text (customer.errors.*, see account-text) */
+export function messageFor(error: unknown): AccountErrorKey {
   if (error instanceof ORPCError) {
-    if (error.code === 'INVALID_CODE') return 'That code is wrong or has expired. Check it or ask for a new one.'
+    if (error.code === 'INVALID_CODE') return 'customer.errors.invalidCode'
     // Asking for codes and trying them are limited separately; either way the shopper just waits
-    if (error.code === 'TOO_MANY_REQUESTS') return 'Too many attempts. Wait a few minutes and try again.'
-    if (error.code === 'CUSTOMER_LOGIN_UNAVAILABLE')
-      return 'Signing in is not available right now. Please try again later.'
-    if (error.status === 400) return 'Enter a valid email address.'
+    if (error.code === 'TOO_MANY_REQUESTS') return 'customer.errors.tooMany'
+    if (error.code === 'CUSTOMER_LOGIN_UNAVAILABLE') return 'customer.errors.unavailable'
+    if (error.status === 400) return 'customer.errors.invalidEmail'
   }
-  return 'Something went wrong. Please try again.'
+  return 'customer.errors.generic'
 }

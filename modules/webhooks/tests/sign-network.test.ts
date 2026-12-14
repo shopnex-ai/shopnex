@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { describe, test } from 'node:test'
-import { assertPublicHost } from '../src/network'
+import { assertPublicHost, publicFetch } from '../src/network'
 import { generateSecret, sign, signedHeaders } from '../src/sign'
 
 describe('signing', () => {
@@ -73,5 +73,18 @@ describe('assertPublicHost', () => {
     await refused('8.8.8.8')
     await refused('[2606:4700:4700::1111]')
     await refused('172.32.0.1')
+  })
+})
+
+describe('publicFetch', () => {
+  test('refuses a private address, whether typed as an address or a name that resolves to one', async () => {
+    await assert.rejects(publicFetch('http://127.0.0.1:9/'), /private network/)
+    await assert.rejects(publicFetch('http://[::1]:9/'), /private network/)
+    await assert.rejects(publicFetch('http://169.254.169.254/latest/meta-data'), /private network/)
+    await assert.rejects(publicFetch('http://localhost:9/'), /private network/)
+  })
+
+  test('only http and https', async () => {
+    await assert.rejects(publicFetch('file:///etc/passwd'), /not supported/)
   })
 })

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./providers": "./src/providers.ts",
+    "./intent": "./src/intent.ts",
     "./roles": "./src/roles.ts",
     "./setup": "./src/setup.ts",
     "./signup-limit": "./src/signup-limit.ts",

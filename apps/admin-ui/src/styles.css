@@ -4,6 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Google One Tap's iframe follows the OS theme; if the page declares a different color-scheme the browser paints an
+   opaque white box behind it */
+#credential_picker_container iframe {
+  color-scheme: light dark;
+}
+
 @font-face {
   font-family: Geist;
   font-style: normal;

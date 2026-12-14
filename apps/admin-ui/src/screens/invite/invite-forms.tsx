@@ -106,7 +106,12 @@ export function InviteSignUpForm({
           </Button>
         </Field>
         {/* OAuth comes back to the invite page, which then shows "Accept" (the provider email must match) */}
-        <SocialButtons providers={providers} mode="sign-up" callbackURL={callbackURL} />
+        <SocialButtons
+          providers={providers}
+          intent="invite"
+          callbackURL={callbackURL}
+          invitation={{ id: invitationId, email }}
+        />
       </FieldGroup>
     </form>
   )

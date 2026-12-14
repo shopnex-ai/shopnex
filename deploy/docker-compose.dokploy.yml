@@ -1,14 +1,14 @@
 # Same stack as docker-compose.yml, without host `ports:`, for Dokploy, Coolify and other platforms whose proxy
 # routes domains to containers over the Docker network. Published host ports (3000, 4600, 4700, 4900) collide with the
 # proxy or with other apps on the server and fail the first deploy. Add domains in the platform instead:
-# shopnex -> 3000, stripe -> 4600, cj-dropshipping -> 4700, shippo -> 4900, reviews -> 5100. Keep the rest in sync with docker-compose.yml.
+# shopnex -> 3000, stripe -> 4600, cj-dropshipping -> 4700, shippo -> 4900, reviews -> 5100, paypal -> 5300. Keep the rest in sync with docker-compose.yml.
 # Set APP_URL and STRIPE_APP_URL, and pin SHOPNEX_VERSION to a release tag (for example v1.2.3).
 # Optional apps are off by default. CJ Dropshipping: COMPOSE_PROFILES=cj, plus CJ_DROPSHIPPING_APP_URL for its domain.
-# Shippo: COMPOSE_PROFILES=shippo (comma-separate to enable both), plus SHIPPO_APP_URL.
+# Shippo: COMPOSE_PROFILES=shippo (comma-separate to enable both), plus SHIPPO_APP_URL. PayPal: COMPOSE_PROFILES=paypal, plus PAYPAL_APP_URL.
 # The services that get a domain are also on `dokploy-network`, which is how the proxy (Traefik) reaches them; without
 # it the domain answers 502 or 404. `default` stays in each list: it is how they reach `db` and each other.
 # Each app has its own private key: set STRIPE_APP_KEY=snxk_… in .env (CJ_DROPSHIPPING_APP_KEY and
-# SHIPPO_APP_KEY for those profiles). Make one with:
+# SHIPPO_APP_KEY, PAYPAL_APP_KEY for those profiles). Make one with:
 #   node -e "crypto.subtle.generateKey('Ed25519',true,['sign']).then(async k=>console.log('snxk_'+Buffer.from(await crypto.subtle.exportKey('pkcs8',k.privateKey)).toString('base64url')))"
 # Keep it with your other secrets: it seals the keys merchants save in the app (ShopNex stores them sealed, so a copy of
 # its database alone cannot unseal them), and a new key makes it a new app, so merchants reconnect. Only CJ
@@ -58,7 +58,7 @@ services:
       SIGNUP_RATE_GLOBAL: ${SIGNUP_RATE_GLOBAL:-}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       DEFAULT_SHOP_NAME: ${DEFAULT_SHOP_NAME:-My Shop}
-      # Look for the bundled apps (stripe, cj-dropshipping, shippo) at their service names on this network
+      # Look for the bundled apps (stripe, cj-dropshipping, shippo, paypal) at their service names on this network
       SHOPNEX_BUNDLED_APPS: docker
     # Multi-shop only (TENANCY_MODE=multi): routes every <slug>.ROOT_DOMAIN to this service, next to the domain added
     # in Dokploy (the admin). ROOT_DOMAIN is the bare domain, e.g. shopnex.app, with a wildcard DNS record (*) pointing
@@ -129,6 +129,18 @@ services:
       # Dokploy's Traefik sets x-forwarded-for: the rate limits tell visitors apart by it
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-forwarded-for}
       REVIEWS_APP_KEY: ${REVIEWS_APP_KEY:-}
+
+  paypal:
+    profiles: [paypal]
+    image: ghcr.io/shopnex-ai/shopnex-paypal:${SHOPNEX_VERSION:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    networks: [default, dokploy-network]
+    environment:
+      PAYPAL_APP_URL: ${PAYPAL_APP_URL:-http://localhost:5300}
+      SHOPNEX_INTERNAL_URL: http://shopnex:3000
+      PORT: 5300
+      PAYPAL_APP_KEY: ${PAYPAL_APP_KEY:-}
 
 networks:
   dokploy-network:

@@ -130,6 +130,21 @@ export const orderItems = pgTable(
   (t) => [index('order_items_order_idx').on(t.orderId)],
 )
 
+/** A pickup point chosen at checkout, as the carrier app described it (see @shopnex/marketplace-sdk/shipping) */
+export type PickupPoint = {
+  id: string
+  name: string
+  address1: string
+  address2?: string | null
+  zip: string | null
+  city: string
+  countryCode: string
+  latitude?: number | null
+  longitude?: number | null
+  distanceMeters?: number | null
+  openingHours?: string | null
+}
+
 // Shopify ShippingLine: the delivery method chosen at checkout, snapshotted
 export const orderShippingLines = pgTable(
   'order_shipping_lines',
@@ -144,6 +159,8 @@ export const orderShippingLines = pgTable(
     priceCents: integer('price_cents').notNull(),
     // Free-shipping discount taken off this line
     discountCents: integer('discount_cents').notNull().default(0),
+    // Where the buyer collects the parcel, for a carrier rate that needs a pickup point (null: delivered to the address)
+    pickupPoint: jsonb('pickup_point').$type<PickupPoint>(),
   },
   (t) => [index('order_shipping_lines_order_idx').on(t.orderId)],
 )

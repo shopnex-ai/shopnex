@@ -495,6 +495,17 @@ describe('shop B’s storefront cannot reach shop A by id or handle', () => {
     )
     assertRefused(
       await attack(
+        '/storefront/carts/{cartId}/pickup-points',
+        {
+          method: 'GET',
+          path: `${base}/pickup-points?shippingRateId=${encodeURIComponent('carrier:none:none')}&countryCode=FR`,
+        },
+        keyB,
+      ),
+      'GET pickup-points',
+    )
+    assertRefused(
+      await attack(
         '/storefront/carts/{cartId}/lines',
         { method: 'POST', path: `${base}/lines`, body: { lines: [{ merchandiseId: variant.id, quantity: 1 }] } },
         keyB,
@@ -524,6 +535,14 @@ describe('shop B’s storefront cannot reach shop A by id or handle', () => {
         keyB,
       ),
       'PUT discount-codes',
+    )
+    assertRefused(
+      await attack(
+        '/storefront/carts/{cartId}/custom-fields',
+        { method: 'PUT', path: `${base}/custom-fields`, body: { customFields: { note: 'x' } } },
+        keyB,
+      ),
+      'PUT custom-fields',
     )
     assertRefused(
       await attack(
@@ -777,6 +796,16 @@ const PENDING: Record<string, string[]> = {
     'PATCH /admin/custom-fields/{id}',
     'PATCH /admin/orders/{id}',
   ],
+  'admin, staff session: automations and custom emails (owner or admin only, so no token can attack them; another shop’s id is pinned in modules/automations/tests/service.test.ts and modules/email/tests/custom-templates.test.ts)':
+    [
+      'DELETE /admin/automations/{id}',
+      'DELETE /admin/email-templates/{id}',
+      'GET /admin/automations/{automationId}/runs',
+      'GET /admin/automations/{id}',
+      'GET /admin/email-templates/{id}',
+      'PATCH /admin/automations/{id}',
+      'PATCH /admin/email-templates/{id}',
+    ],
   'admin, API token or staff session: webhooks': [
     'DELETE /admin/webhooks/{id}',
     'GET /admin/webhooks/{endpointId}/deliveries',

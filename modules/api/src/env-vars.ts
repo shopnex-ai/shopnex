@@ -129,12 +129,13 @@ export const ENV_VARS: EnvVar[] = [
     name: 'FILES_DIR',
     required: false,
     default: '.data/files',
-    description: 'Where uploaded files are stored when the shop has no S3 storage configured.',
+    description:
+      'Where uploaded files are stored when the shop has no S3 storage configured. The Docker image defaults it to `/data/files` (the volume); keep it on a volume or use S3, or uploads are lost when the container is recreated.',
   },
   {
     name: 'MARKETPLACE_URL',
     required: false,
-    default: 'https://apps.shopnex.com',
+    default: 'https://apps.shopnex.ai',
     description: 'App Marketplace instances connect to.',
   },
   {
@@ -148,6 +149,12 @@ export const ENV_VARS: EnvVar[] = [
     required: false,
     description:
       "Public URL of the optional CJ Dropshipping app. Under Docker set it on the app's own service (custom domain); ShopNex finds the app itself; defaults to `https://cj.<DOMAIN>` when `DOMAIN` is set in the deploy compose file. Without Docker, set it on ShopNex too.",
+  },
+  {
+    name: 'PAYPAL_APP_URL',
+    required: false,
+    description:
+      'Public URL of the optional PayPal app (`apps/paypal`, port 5300). Set it on ShopNex to make the app installable; under Docker set it on the `paypal` service (defaults to `https://paypal.<DOMAIN>` when `DOMAIN` is set in the deploy compose file). PayPal calls this app for every payment and refund event, so it must be reachable from the internet over https. The app also reads `PAYPAL_APP_KEY`; the PayPal keys themselves are entered in the admin, not here.',
   },
   {
     name: 'SHIPPO_APP_URL',

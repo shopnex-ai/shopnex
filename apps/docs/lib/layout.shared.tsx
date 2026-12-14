@@ -21,7 +21,7 @@ export function baseOptions(): BaseLayoutProps {
         </>
       ),
     },
-    links: [{ text: 'API reference', url: '/reference', external: true }],
+    links: [{ text: 'API reference', url: '/reference/', external: true }],
     githubUrl: 'https://github.com/shopnex-ai/shopnex',
     slots: { themeSwitch: VersionThemeSwitch },
   }

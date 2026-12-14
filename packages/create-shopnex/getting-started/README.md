@@ -37,7 +37,7 @@ cd my-shop
 npm start
 ```
 
-`npm run dev` does the same. Nothing to install first: the script runs `npx --yes create-shopnex@<version> .` with the
+`npm run dev` does the same. Nothing to install first: the script runs `npx --yes --loglevel=error create-shopnex@<version> .` with the
 version that made the folder. The shop's data stays in the folder, so the same folder is the same shop.
 
 ## 4. Add your first product

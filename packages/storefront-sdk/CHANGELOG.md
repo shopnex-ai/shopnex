@@ -2,6 +2,10 @@
 
 ## Unreleased (additive)
 
+- Product search (`query` of `products.list` and `products.facets`) matches each word of the query, in any order, instead of the whole text as one
+  substring, and lists the best matches first when no sort is given. When the shop's database has the `pg_trgm` extension (the migration installs
+  it where the database allows), a misspelled word of four letters or more still matches ("sneekers" finds "Sneakers"). The `product.deleted` webhook
+  topic names a deleted product (`id`, `slug`, `title`).
 - The theme definition has `removed` (paths of settings, sections and blocks dropped on purpose), and `themeStructure(definition)` and
   `unaccountedRemovals(previous, definition)` list what a theme declares and what it lost without saying why. The pull request check
   (`theme-compat`) uses them: a removal needs the `breaking-theme-change` label and a SQL migration for what merchants saved.
