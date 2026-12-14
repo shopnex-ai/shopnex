@@ -17,3 +17,7 @@ export function storedImageUrl(url: string, origin: string): string {
 
 /** Whether the editor can show the value as a picture: an absolute URL, or a path on this host */
 export const isShowableImage = (value: string) => /^https?:\/\//.test(value) || /^\/(?!\/)/.test(value)
+
+/** A small copy for the library grid: files on this server are resized (`?width=`), a bucket's files load as they are */
+export const thumbnailUrl = (file: { url: string; storage: string }) =>
+  file.storage === 'local' ? `${file.url}?width=400` : file.url

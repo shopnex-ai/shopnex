@@ -9,6 +9,7 @@ import {
   Heading2Icon,
   Heading3Icon,
   ImageIcon,
+  ImagesIcon,
   ItalicIcon,
   LinkIcon,
   ListIcon,
@@ -17,11 +18,15 @@ import {
   Redo2Icon,
   UnderlineIcon,
   Undo2Icon,
+  UploadIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { FilePickerDialog } from '@/components/admin/file-picker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { client } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
 
 // Content styles (no typography plugin in the admin)
@@ -79,6 +84,9 @@ export function RichTextEditor({
   const [source, setSource] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [promptValue, setPromptValue] = useState('')
+  const [library, setLibrary] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const editor = useEditor({
     extensions,
@@ -118,6 +126,28 @@ export function RichTextEditor({
       editor.chain().focus().setImage({ src: url }).run()
     }
     setPrompt(null)
+  }
+
+  function insertImage(src: string, alt?: string | null) {
+    editor
+      ?.chain()
+      .focus()
+      .setImage({ src, alt: alt ?? undefined })
+      .run()
+    setPrompt(null)
+  }
+
+  async function uploadImage(file: File | undefined) {
+    if (!file) return
+    setUploading(true)
+    try {
+      const saved = await client.admin.files.upload({ file })
+      insertImage(saved.url, saved.alt)
+    } catch (error) {
+      toast.error(`${file.name}: ${error instanceof Error ? error.message : 'Upload failed'}`)
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -165,11 +195,40 @@ export function RichTextEditor({
           <Button type="button" size="sm" onClick={applyPrompt}>
             {prompt === 'link' ? 'Apply' : 'Insert'}
           </Button>
+          {prompt === 'image' && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={uploading}
+                onClick={() => fileInput.current?.click()}
+              >
+                <UploadIcon />
+                {uploading ? 'Uploading…' : 'Upload'}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setLibrary(true)}>
+                <ImagesIcon />
+                Library
+              </Button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
+                hidden
+                onChange={(e) => {
+                  void uploadImage(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </>
+          )}
           <Button type="button" size="sm" variant="ghost" onClick={() => setPrompt(null)}>
             Cancel
           </Button>
         </div>
       )}
+      <FilePickerDialog open={library} onOpenChange={setLibrary} onPick={(file) => insertImage(file.url, file.alt)} />
       {source ? (
         <Textarea
           id={id}

@@ -1,7 +1,7 @@
 // What the theme editor saves for an uploaded image (src/lib/image-url.ts)
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { isShowableImage, storedImageUrl } from '../src/lib/image-url'
+import { isShowableImage, storedImageUrl, thumbnailUrl } from '../src/lib/image-url'
 
 const origin = 'https://admin.example.test'
 
@@ -32,5 +32,18 @@ describe('isShowableImage', () => {
     assert.ok(isShowableImage('/shopnex/assets/ks-bootshop/hero-1.jpg'))
     for (const value of ['', 'photo.png', '//evil.test/a.png', 'javascript:alert(1)', 'data:image/png;base64,AA'])
       assert.ok(!isShowableImage(value), value)
+  })
+})
+
+describe('thumbnailUrl', () => {
+  test('a file on this server is asked for at a small width; a bucket file is left as it is', () => {
+    assert.equal(
+      thumbnailUrl({ url: `${origin}/api/files/a/b.png`, storage: 'local' }),
+      `${origin}/api/files/a/b.png?width=400`,
+    )
+    assert.equal(
+      thumbnailUrl({ url: 'https://bucket.test/a/b.png', storage: 'abc-123' }),
+      'https://bucket.test/a/b.png',
+    )
   })
 })

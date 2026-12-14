@@ -1,7 +1,8 @@
 // The theme editor's input for an `image` setting: upload a file, or paste an image URL. The stored value is the URL either way.
-import { ImageIcon, Upload, X } from 'lucide-react'
+import { ImageIcon, Images, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { FilePickerDialog } from '@/components/admin/file-picker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isShowableImage, storedImageUrl } from '@/lib/image-url'
@@ -21,6 +22,7 @@ export function ImageSetting({
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [library, setLibrary] = useState(false)
 
   const upload = async (file: File | undefined) => {
     if (!file) return
@@ -62,6 +64,10 @@ export function ImageSetting({
           {value ? <ImageIcon /> : <Upload />}
           {uploading ? 'Uploading…' : value ? 'Replace' : 'Upload'}
         </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => setLibrary(true)}>
+          <Images />
+          Library
+        </Button>
         {value && (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')}>
             <X />
@@ -79,6 +85,11 @@ export function ImageSetting({
           }}
         />
       </div>
+      <FilePickerDialog
+        open={library}
+        onOpenChange={setLibrary}
+        onPick={(file) => onChange(storedImageUrl(file.url, window.location.origin))}
+      />
       <Input
         id={id}
         value={value}
