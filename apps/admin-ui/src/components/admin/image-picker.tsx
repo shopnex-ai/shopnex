@@ -103,7 +103,7 @@ export function ImagePickerDialog({
             if (usable) choose({ url: typed, alt: null })
           }}
         >
-          {usable && (
+          {/^https?:\/\//i.test(typed) && (
             <img
               src={typed}
               alt=""
