@@ -1,11 +1,19 @@
 // How a review request reaches the buyer: through the shop's own email settings (Settings → Email), with one call
 // to the Admin API. The merchant sets up sending once for the whole shop; this app keeps no email server of its own.
 import type { ShopContext } from '@shopnex/app'
+import { fill, type Language, textsFor } from './i18n'
 
 /** The shop's own wording (Reviews → Settings); empty means the standard text. `{product}` and `{shop}` are filled in. */
 export type EmailTexts = { subject?: string | null; message?: string | null }
 
-export type ReviewEmail = { to: string; productTitle: string; shopName: string | null; link: string } & EmailTexts
+export type ReviewEmail = {
+  to: string
+  productTitle: string
+  shopName: string | null
+  link: string
+  /** The shop's language, for the standard text and the link; English when missing */
+  language?: Language
+} & EmailTexts
 export type Mailer = (email: ReviewEmail) => Promise<void> | void
 
 /** The shop has email off (Settings → Email): nothing was sent, and it will work once the merchant turns it on */
@@ -26,27 +34,31 @@ export function renderEmail({
   productTitle,
   shopName,
   link,
+  language,
   subject: ownSubject,
   message: ownMessage,
 }: Omit<ReviewEmail, 'to'>) {
-  const fill = (text: string) => text.replaceAll('{product}', productTitle).replaceAll('{shop}', shopName ?? 'our shop')
-  const subject = ownSubject?.trim() ? fill(ownSubject.trim()) : `How was your ${productTitle}?`
-  const own = ownMessage?.trim() ? fill(ownMessage.trim()).split(/\n\s*\n/) : null
-  if (own) {
+  const t = textsFor(language)
+  const own = (text: string) => fill(text, { product: productTitle, shop: shopName ?? t.ourShop })
+  const subject = ownSubject?.trim() ? own(ownSubject.trim()) : fill(t.emailSubject, { product: productTitle })
+  const ownParagraphs = ownMessage?.trim() ? own(ownMessage.trim()).split(/\n\s*\n/) : null
+  if (ownParagraphs) {
     return {
       subject,
-      text: `${own.join('\n\n')}\n\n${link}\n`,
+      text: `${ownParagraphs.join('\n\n')}\n\n${link}\n`,
       html:
-        own.map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('') +
-        `<p><a href="${escapeHtml(link)}">Write a review</a></p>`,
+        ownParagraphs.map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('') +
+        `<p><a href="${escapeHtml(link)}">${escapeHtml(t.emailLink)}</a></p>`,
     }
   }
-  const from = shopName ? ` from ${shopName}` : ''
-  const text = `Thanks for your order${from}.\n\nWould you leave a quick review of ${productTitle}? It helps other shoppers.\n\n${link}\n`
+  const from = shopName ? fill(t.emailFrom, { shop: shopName }) : ''
+  const thanks = fill(t.emailThanks, { from })
+  const [askBefore = '', askAfter = ''] = t.emailAsk.split('{product}')
+  const text = `${thanks}\n\n${askBefore}${productTitle}${askAfter}\n\n${link}\n`
   const html =
-    `<p>Thanks for your order${escapeHtml(from)}.</p>` +
-    `<p>Would you leave a quick review of <strong>${escapeHtml(productTitle)}</strong>? It helps other shoppers.</p>` +
-    `<p><a href="${escapeHtml(link)}">Write a review</a></p>`
+    `<p>${escapeHtml(thanks)}</p>` +
+    `<p>${escapeHtml(askBefore)}<strong>${escapeHtml(productTitle)}</strong>${escapeHtml(askAfter)}</p>` +
+    `<p><a href="${escapeHtml(link)}">${escapeHtml(t.emailLink)}</a></p>`
   return { subject, text, html }
 }
 

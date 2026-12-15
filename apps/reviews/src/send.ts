@@ -1,14 +1,17 @@
 // Sends the review requests that are due, each through its own shop's mailer. A request that can't go out (the shop
 // has email off, its server is down, the app was uninstalled) stays due, so a later pass tries again.
 import { log } from './log'
+import type { Language } from './i18n'
 import { EmailOffError, type Mailer } from './mailer'
 import type { Store } from './store'
 
 export const reviewLink = (appUrl: string, token: string) => `${appUrl}/r/${token}`
 
 type ShopRef = { instance: string; shopId: string }
-/** The mailer for a shop, with the shop's name for the email; null when the shop can't be reached */
-export type MailerFor = (shop: ShopRef) => Promise<{ mailer: Mailer; shopName: string | null } | null>
+/** The mailer for a shop, with the shop's name and language for the email; null when the shop can't be reached */
+export type MailerFor = (
+  shop: ShopRef,
+) => Promise<{ mailer: Mailer; shopName: string | null; language?: Language } | null>
 
 /** How long a shop with email off is left alone before the next try */
 export const EMAIL_OFF_HOLD_MS = 15 * 60_000
@@ -42,6 +45,7 @@ export async function sendDue(
         to: request.email,
         productTitle: request.productTitle,
         shopName: target.shopName,
+        language: target.language,
         link: reviewLink(options.appUrl, request.token),
       })
       await store.markSent(request.token, now)

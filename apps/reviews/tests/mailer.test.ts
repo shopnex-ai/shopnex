@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { ShopContext } from '@shopnex/app'
+import { pickLanguage } from '../src/i18n'
 import { emailMailer, EmailOffError, readEmailOff, readEmailTexts, renderEmail, saveEmailTexts } from '../src/mailer'
 
 describe('the request email', () => {
@@ -122,5 +123,31 @@ describe('sending through the shop’s email settings', () => {
     const { shop } = fakeShop(() => new Error('server down'))
     await assert.rejects(async () => emailMailer(shop)(request), /server down/)
     assert.equal(await readEmailOff(shop), false)
+  })
+})
+
+describe('the shop language', () => {
+  const base = { productTitle: 'Mug', shopName: 'Mugs & Co', link: 'https://r.example.com/r/t' }
+
+  test('the standard email and the link follow it', () => {
+    const fr = renderEmail({ ...base, language: 'fr' })
+    assert.equal(fr.subject, 'Que pensez-vous de votre Mug ?')
+    assert.match(fr.text, /Merci pour votre commande chez Mugs & Co\./)
+    assert.match(fr.html, />Donner mon avis<\/a>/)
+    assert.match(renderEmail({ ...base, language: 'de' }).html, />Bewertung schreiben<\/a>/)
+    assert.match(renderEmail({ ...base, language: 'es' }).html, />Escribir una reseña<\/a>/)
+  })
+
+  test("the shop's own wording stays, with the link in its language", () => {
+    const { subject, html } = renderEmail({ ...base, language: 'fr', subject: 'Bonjour {shop}', message: 'Merci' })
+    assert.equal(subject, 'Bonjour Mugs & Co')
+    assert.match(html, /<p>Merci<\/p>.*>Donner mon avis<\/a>/)
+  })
+
+  test('no language, or one the app lacks, is English', () => {
+    assert.deepEqual(renderEmail({ ...base, language: pickLanguage('ja') }), renderEmail(base))
+    assert.equal(pickLanguage('fr-CA'), 'fr')
+    assert.equal(pickLanguage('DE'), 'de')
+    assert.equal(pickLanguage(null), 'en')
   })
 })

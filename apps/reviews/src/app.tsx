@@ -21,6 +21,7 @@ import { MAX_MESSAGE, MAX_SUBJECT, readEmailOff, readEmailTexts, saveEmailTexts 
 import { AdminPage, MessagePage, ReviewFormPage } from './pages'
 import { rateLimit, type RateLimitOptions } from './ratelimit'
 import { ensureWebhook } from './webhook'
+import { type Language, pickLanguage, textsFor } from './i18n'
 import { ReviewError, type AutoPublish, type ReviewStatus, type ShopKey, type Store } from './store'
 
 export const DEFAULT_DELAY_DAYS = 7
@@ -49,6 +50,7 @@ export function buildApp(deps: {
   widget: string
   /** Overrides, for tests */
   publishModeFor?: (shop: ShopKey) => Promise<AutoPublish>
+  languageFor?: (shop: ShopKey) => Promise<Language>
   limits?: Partial<typeof LIMITS>
   rateLimit?: Pick<RateLimitOptions, 'now' | 'clientOf'>
 }) {
@@ -66,6 +68,16 @@ export function buildApp(deps: {
       const mode = await shop.data.get<AutoPublish>('publish_mode')
       return mode && PUBLISH_MODES.includes(mode) ? mode : 'off'
     })
+
+  // The buyer sees the page in the shop's language; a shop that can't be reached, or one in a language the app
+  // doesn't have, gets English
+  const languageFor =
+    deps.languageFor ??
+    (async (key: ShopKey): Promise<Language> => {
+      const shop = await shopnex.forShop(key.instance, key.shopId)
+      return pickLanguage((await shop.admin.api.get('/shop')).language)
+    })
+  const shopLanguage = (key: ShopKey) => languageFor(key).catch(() => 'en' as const)
 
   app.get('/icon.svg', (c) =>
     c.body(deps.icon, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=86400' }),
@@ -231,8 +243,10 @@ export function buildApp(deps: {
 
   // --- public: the review link from the email ---
 
-  const noLink = (c: Context) =>
-    c.html(<MessagePage title="Link not valid" message="This review link is not valid, or you already used it." />, 404)
+  const noLink = (c: Context, language?: Language) => {
+    const t = textsFor(language)
+    return c.html(<MessagePage title={t.invalidTitle} message={t.invalidMessage} language={language} />, 404)
+  }
 
   // Guessing links is hopeless (192-bit tokens), but a form that anyone can post to still gets a ceiling
   app.use(
@@ -252,7 +266,8 @@ export function buildApp(deps: {
 
   app.get('/r/:token', async (c) => {
     const request = await store.openRequest(c.req.param('token'))
-    return request ? c.html(<ReviewFormPage productTitle={request.productTitle} />) : noLink(c)
+    if (!request) return noLink(c)
+    return c.html(<ReviewFormPage productTitle={request.productTitle} language={await shopLanguage(request)} />)
   })
 
   app.post('/r/:token', async (c) => {
@@ -264,14 +279,18 @@ export function buildApp(deps: {
       await store.submit(token, await c.req.parseBody(), mode)
     } catch (error) {
       if (!(error instanceof ReviewError)) throw error
+      const language = await shopLanguage(request)
+      const t = textsFor(language)
       if (error.code === 'INVALID_REVIEW') {
-        return c.html(<ReviewFormPage productTitle={request.productTitle} error={error.message} />, 400)
+        const message =
+          error.field === 'rating' ? t.chooseRating : error.field === 'body' ? t.writeSomething : error.message
+        return c.html(<ReviewFormPage productTitle={request.productTitle} error={message} language={language} />, 400)
       }
-      return noLink(c)
+      return noLink(c, language)
     }
-    return c.html(
-      <MessagePage title="Thank you" message="Your review was sent. The shop will publish it after a quick look." />,
-    )
+    const language = await shopLanguage(request)
+    const t = textsFor(language)
+    return c.html(<MessagePage title={t.thanksTitle} message={t.thanksMessage} language={language} />)
   })
 
   return app
