@@ -19,6 +19,7 @@ import {
   Undo2Icon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { ImagePickerDialog } from '@/components/admin/image-picker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -46,7 +47,7 @@ export function plainTextToHtml(text: string | null) {
     .join('')
 }
 
-type Prompt = 'link' | 'image' | null
+type Prompt = 'link' | null
 
 const extensions = [
   StarterKit.configure({
@@ -79,6 +80,7 @@ export function RichTextEditor({
   const [source, setSource] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [promptValue, setPromptValue] = useState('')
+  const [picking, setPicking] = useState(false)
 
   const editor = useEditor({
     extensions,
@@ -103,20 +105,16 @@ export function RichTextEditor({
     if (value !== current) editor.commands.setContent(value, { emitUpdate: false })
   }, [editor, value, source])
 
-  function openPrompt(kind: Exclude<Prompt, null>) {
-    setPromptValue(kind === 'link' ? (editor?.getAttributes('link').href ?? '') : '')
-    setPrompt(kind)
+  function openLinkPrompt() {
+    setPromptValue(editor?.getAttributes('link').href ?? '')
+    setPrompt('link')
   }
 
   function applyPrompt() {
     if (!editor) return
     const url = promptValue.trim()
-    if (prompt === 'link') {
-      if (url) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
-      else editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    } else if (prompt === 'image' && url) {
-      editor.chain().focus().setImage({ src: url }).run()
-    }
+    if (url) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    else editor.chain().focus().extendMarkRange('link').unsetLink().run()
     setPrompt(null)
   }
 
@@ -128,7 +126,7 @@ export function RichTextEditor({
         inert={readOnly}
       >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
-          {editor && !source && <Formatting editor={editor} onPrompt={openPrompt} />}
+          {editor && !source && <Formatting editor={editor} onLink={openLinkPrompt} onImage={() => setPicking(true)} />}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {actions}
@@ -150,9 +148,7 @@ export function RichTextEditor({
           <Input
             autoFocus
             value={promptValue}
-            placeholder={
-              prompt === 'link' ? 'https://… or /pages/about (empty removes the link)' : 'Image URL (https://…)'
-            }
+            placeholder="https://… or /pages/about (empty removes the link)"
             onChange={(e) => setPromptValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -163,13 +159,24 @@ export function RichTextEditor({
             }}
           />
           <Button type="button" size="sm" onClick={applyPrompt}>
-            {prompt === 'link' ? 'Apply' : 'Insert'}
+            Apply
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setPrompt(null)}>
             Cancel
           </Button>
         </div>
       )}
+      <ImagePickerDialog
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={(image) =>
+          editor
+            ?.chain()
+            .focus()
+            .setImage({ src: image.url, alt: image.alt ?? undefined })
+            .run()
+        }
+      />
       {source ? (
         <Textarea
           id={id}
@@ -185,7 +192,7 @@ export function RichTextEditor({
   )
 }
 
-function Formatting({ editor, onPrompt }: { editor: Editor; onPrompt: (kind: 'link' | 'image') => void }) {
+function Formatting({ editor, onLink, onImage }: { editor: Editor; onLink: () => void; onImage: () => void }) {
   // Re-renders the toolbar when the selection's formatting changes
   const state = useEditorState({
     editor,
@@ -230,8 +237,8 @@ function Formatting({ editor, onPrompt }: { editor: Editor; onPrompt: (kind: 'li
       {tool('Bulleted list', <ListIcon />, state.bulletList, () => chain().toggleBulletList().run())}
       {tool('Numbered list', <ListOrderedIcon />, state.orderedList, () => chain().toggleOrderedList().run())}
       {tool('Quote', <QuoteIcon />, state.blockquote, () => chain().toggleBlockquote().run())}
-      {tool('Link', <LinkIcon />, state.link, () => onPrompt('link'))}
-      {tool('Image', <ImageIcon />, false, () => onPrompt('image'))}
+      {tool('Link', <LinkIcon />, state.link, onLink)}
+      {tool('Image', <ImageIcon />, false, onImage)}
       {tool('Undo', <Undo2Icon />, false, () => chain().undo().run(), !state.canUndo)}
       {tool('Redo', <Redo2Icon />, false, () => chain().redo().run(), !state.canRedo)}
     </>
