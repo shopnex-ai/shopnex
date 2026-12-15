@@ -56,6 +56,8 @@ export class ReviewError extends Error {
   constructor(
     readonly code: 'INVALID_LINK' | 'ALREADY_REVIEWED' | 'INVALID_REVIEW',
     message: string,
+    /** For INVALID_REVIEW: what is missing, so the page can say it in the shop's language */
+    readonly field?: 'rating' | 'body',
   ) {
     super(message)
   }
@@ -158,9 +160,9 @@ export function openStore(db: NodePgDatabase) {
       const rating = Number(input.rating)
       const body = clean(input.body, 5000)
       if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-        throw new ReviewError('INVALID_REVIEW', 'Choose a rating from 1 to 5')
+        throw new ReviewError('INVALID_REVIEW', 'Choose a rating from 1 to 5', 'rating')
       }
-      if (!body) throw new ReviewError('INVALID_REVIEW', 'Write a few words about the product')
+      if (!body) throw new ReviewError('INVALID_REVIEW', 'Write a few words about the product', 'body')
       // The link row is locked while the review is made, so two submissions of one link can't both go through
       return db.transaction(async (tx) => {
         const [request] = await tx.select().from(reviewRequests).where(eq(reviewRequests.token, token)).for('update')

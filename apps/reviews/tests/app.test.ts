@@ -26,6 +26,7 @@ before(async () => {
     appUrl: APP_URL,
     icon: '<svg xmlns="http://www.w3.org/2000/svg"/>',
     widget: '/* widget */',
+    languageFor: async (key) => (key.shopId === 'fr' ? 'fr' : 'en'),
   })
 })
 
@@ -36,6 +37,21 @@ const form = (fields: Record<string, string>) => ({
 })
 
 describe('public routes', () => {
+  test('the review link follows the shop language', async () => {
+    const [request] = await store.addRequests(
+      { ...shop, shopId: 'fr' },
+      { id: 'o2', email: 'b@example.com', items: [{ productId: PRODUCT, title: 'Mug' }] },
+      0,
+    )
+    const html = await (await app.request(`/r/${request!.token}`)).text()
+    assert.match(html, /<html lang="fr">/)
+    assert.match(html, /Envoyer l&#39;avis|Envoyer l'avis/)
+    const bad = await app.request(`/r/${request!.token}`, form({ rating: '9', body: 'x' }))
+    assert.match(await bad.text(), /Choisissez une note/)
+    const done = await app.request(`/r/${request!.token}`, form({ rating: '5', body: 'Super' }))
+    assert.match(await done.text(), /Merci/)
+  })
+
   test('serve the icon and the widget', async () => {
     assert.equal((await app.request('/icon.svg')).headers.get('content-type'), 'image/svg+xml')
     const widget = await app.request('/widget.js')

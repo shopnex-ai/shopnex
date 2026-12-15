@@ -20,6 +20,7 @@ import { createShopnexApp } from '@shopnex/app'
 import { openAppDatabase } from '@shopnex/app/store'
 import { buildApp } from './app'
 import { log } from './log'
+import { pickLanguage } from './i18n'
 import { emailMailer } from './mailer'
 import { migrationsFolder } from './migrations'
 import { SCHEMA } from './schema'
@@ -59,11 +60,8 @@ const app = buildApp({
 const mailerFor = async (key: { instance: string; shopId: string }) => {
   const shop = await shopnex.forShop(key.instance, key.shopId)
   const mailer = emailMailer(shop)
-  const shopName = await shop.admin.api.get('/shop').then(
-    (s) => s.name,
-    () => null,
-  )
-  return { mailer, shopName }
+  const info = await shop.admin.api.get('/shop').catch(() => null)
+  return { mailer, shopName: info?.name ?? null, language: pickLanguage(info?.language) }
 }
 // A shop with email off is left alone for a while, so the pass does not ask it every minute
 const holdUntil = new Map<string, number>()

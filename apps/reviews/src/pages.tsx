@@ -19,6 +19,7 @@ import {
   Text,
   TextField,
 } from '@shopnex/app/ui'
+import { type Language, fill, textsFor } from './i18n'
 import { renderEmail } from './mailer'
 import type { RequestRow, Review } from './store'
 
@@ -494,9 +495,9 @@ export function AdminPage(props: AdminPageProps) {
 // The pages buyers see from their email link: one centred card, no admin
 const buyerCss = readFileSync(new URL('./buyer.css', import.meta.url), 'utf8')
 
-function Shell({ title, children }: PropsWithChildren<{ title: string }>) {
+function Shell({ title, language, children }: PropsWithChildren<{ title: string; language?: Language }>) {
   return (
-    <html lang="en">
+    <html lang={language ?? 'en'}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -511,19 +512,20 @@ function Shell({ title, children }: PropsWithChildren<{ title: string }>) {
   )
 }
 
-const RATING_LABELS: [number, string][] = [
-  [5, 'Great'],
-  [4, 'Good'],
-  [3, 'Okay'],
-  [2, 'Poor'],
-  [1, 'Bad'],
-]
-
-export function ReviewFormPage({ productTitle, error }: { productTitle: string; error?: string }) {
+export function ReviewFormPage({
+  productTitle,
+  error,
+  language,
+}: {
+  productTitle: string
+  error?: string
+  language?: Language
+}) {
+  const t = textsFor(language)
   return (
-    <Shell title={`Review ${productTitle}`}>
-      <h1>How was {productTitle}?</h1>
-      <p class="sub">Your review helps other shoppers decide.</p>
+    <Shell title={fill(t.pageTitle, { product: productTitle })} language={language}>
+      <h1>{fill(t.heading, { product: productTitle })}</h1>
+      <p class="sub">{t.sub}</p>
       {error && (
         <p class="error" role="alert">
           {error}
@@ -531,50 +533,42 @@ export function ReviewFormPage({ productTitle, error }: { productTitle: string; 
       )}
       <form method="post">
         <span class="l" style="margin-top:0;display:block;font-weight:600;font-size:.95rem">
-          Your rating
+          {t.yourRating}
         </span>
         <div class="rating">
-          {RATING_LABELS.map(([value, label]) => (
-            <>
-              <input type="radio" id={`r${value}`} name="rating" value={String(value)} required />
-              <label
-                for={`r${value}`}
-                title={label}
-                aria-label={`${value} ${value === 1 ? 'star' : 'stars'}: ${label}`}
-              >
-                ★
-              </label>
-            </>
-          ))}
+          {t.ratings.map((label, i) => {
+            const value = 5 - i
+            return (
+              <>
+                <input type="radio" id={`r${value}`} name="rating" value={String(value)} required />
+                <label for={`r${value}`} title={label} aria-label={t.stars(value, label)}>
+                  ★
+                </label>
+              </>
+            )
+          })}
         </div>
         <label class="l" for="title">
-          Headline (optional)
+          {t.headline}
         </label>
-        <input type="text" id="title" name="title" maxlength={120} placeholder="Sum it up in a few words" />
+        <input type="text" id="title" name="title" maxlength={120} placeholder={t.headlinePlaceholder} />
         <label class="l" for="body">
-          Your review
+          {t.yourReview}
         </label>
-        <textarea
-          id="body"
-          name="body"
-          rows={5}
-          maxlength={5000}
-          required
-          placeholder="What did you like or dislike?"
-        ></textarea>
+        <textarea id="body" name="body" rows={5} maxlength={5000} required placeholder={t.reviewPlaceholder}></textarea>
         <label class="l" for="author">
-          Your name (optional)
+          {t.yourName}
         </label>
         <input type="text" id="author" name="author" maxlength={80} autocomplete="name" />
-        <button type="submit">Send review</button>
+        <button type="submit">{t.send}</button>
       </form>
     </Shell>
   )
 }
 
-export function MessagePage({ title, message }: { title: string; message: string }) {
+export function MessagePage({ title, message, language }: { title: string; message: string; language?: Language }) {
   return (
-    <Shell title={title}>
+    <Shell title={title} language={language}>
       <h1>{title}</h1>
       <p class="sub" style="margin:.5rem 0 0">
         {message}
