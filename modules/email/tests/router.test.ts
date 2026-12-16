@@ -132,7 +132,7 @@ describe('Settings → Email', () => {
 
 describe('Settings → Notifications', () => {
   test('the list, one notification, an edit that keeps its switch, and a revert', async () => {
-    assert.equal((await run<unknown[]>(notifications.list)).length, 7)
+    assert.equal((await run<unknown[]>(notifications.list)).length, 8)
     const edited = await run<{ subject: string; customized: boolean; enabled: boolean }>(notifications.update, {
       notification: 'order_cancelled',
       subject: 'Cancelled {{ order.name }}',

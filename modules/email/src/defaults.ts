@@ -119,6 +119,17 @@ ${ITEMS}
 ${TOTALS}
 `
 
+const REFUND_CONFIRMATION = `<h1 style="font-size:22px;margin:0 0 8px;">Your refund is on its way</h1>
+<p style="margin:0 0 24px;">
+  Hi {{ order.customer.first_name | default: 'there' }}, we refunded {{ refund.amount | money }} for order {{ order.name }}{% if order.payment_method %} to the way you paid ({{ order.payment_method }}){% endif %}.
+  {% if refund.fully_refunded %}That is everything you paid for this order.{% endif %}
+  It can take a few days to show on your statement.
+</p>
+
+${ITEMS}
+${TOTALS}
+`
+
 const STAFF_ORDER = `<h1 style="font-size:22px;margin:0 0 8px;">New order {{ order.name }}</h1>
 <p style="margin:0 0 24px;">
   {{ order.customer.name | default: order.email }} placed an order for {{ order.total_price | money }}{% if order.financial_status == 'pending' %}, awaiting payment{% if order.payment_method %} by {{ order.payment_method }}{% endif %}{% endif %}.
@@ -167,6 +178,7 @@ export const DEFAULTS: Record<Notification, { subject: string; body: string }> =
   order_confirmation: { subject: 'Order {{ order.name }} confirmed', body: ORDER_CONFIRMATION },
   shipping_confirmation: { subject: 'Order {{ order.name }} is on its way', body: SHIPPING_CONFIRMATION },
   order_cancelled: { subject: 'Order {{ order.name }} has been cancelled', body: ORDER_CANCELLED },
+  refund_confirmation: { subject: 'Your refund for order {{ order.name }}', body: REFUND_CONFIRMATION },
   staff_order: {
     subject: '[{{ shop.name }}] New order {{ order.name }} ({{ order.total_price | money }})',
     body: STAFF_ORDER,

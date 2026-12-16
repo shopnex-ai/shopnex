@@ -76,4 +76,6 @@ export const cancelOrderInput = z.object({
 export const refundOrderInput = z.object({
   // In the smallest unit of the order's currency (cents), above zero and at most what is left to refund
   amountCents: z.number().int().positive(),
+  // Email the buyer that the refund is on its way (the default)
+  notify: z.boolean().optional(),
 })

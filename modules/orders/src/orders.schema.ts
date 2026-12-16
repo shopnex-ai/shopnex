@@ -191,6 +191,8 @@ export const orderTransactions = pgTable(
     // Provider's reference (payment intent, charge id…)
     externalId: text('external_id'),
     errorMessage: text('error_message'),
+    // Refunds: whether the buyer is emailed when it goes through (the refund dialog's "Notify the customer")
+    notifyCustomer: boolean('notify_customer').notNull().default(true),
     processedAt: timestamp('processed_at').notNull().defaultNow(),
   },
   (t) => [index('order_transactions_order_idx').on(t.orderId)],

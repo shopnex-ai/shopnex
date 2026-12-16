@@ -13,7 +13,7 @@ import { checkDiscount, redeemDiscount } from './discount-redemptions'
 import { formatMoney } from '@shopnex/storefront-sdk/money'
 import { emit } from '@shopnex/webhooks'
 import { OrderError } from './orders.errors'
-import { orderCreditRefunded, orderEvent, orderFullyRefunded } from './orders.hooks'
+import { orderCreditRefunded, orderEvent, orderFullyRefunded, type RefundInfo } from './orders.hooks'
 import { shops } from '@shopnex/core/schema'
 import {
   type CancelReason,
@@ -595,7 +595,7 @@ export async function cancel(shopId: string, id: string, input: CancelInput, con
       const money = await moneyOf(tx, id)
       const settled =
         money.left > 0
-          ? await recordRefund(tx, shopId, order, money.left)
+          ? (await recordRefund(tx, shopId, order, money.left)).settled
           : (order.paymentGateway ?? 'manual') === 'manual'
       if (settled) financialStatus = 'refunded'
     } else if (order.financialStatus === 'pending' || order.financialStatus === 'authorized') {
@@ -675,30 +675,42 @@ async function recordRefund(
   shopId: string,
   order: typeof orders.$inferSelect,
   amountCents: number,
-): Promise<boolean> {
+  notify = true,
+): Promise<{ settled: boolean; transactionId: string }> {
   const { toCard, toGateway } = await splitRefund(tx, order.id, amountCents)
+  let transactionId = ''
   if (toCard > 0) {
-    await tx.insert(orderTransactions).values({
-      orderId: order.id,
-      kind: 'refund',
-      status: 'success',
-      gateway: GIFT_CARD_GATEWAY,
-      amountCents: toCard,
-      currency: order.currency,
-    })
+    const [row] = await tx
+      .insert(orderTransactions)
+      .values({
+        orderId: order.id,
+        kind: 'refund',
+        status: 'success',
+        gateway: GIFT_CARD_GATEWAY,
+        amountCents: toCard,
+        currency: order.currency,
+        notifyCustomer: notify,
+      })
+      .returning({ id: orderTransactions.id })
+    transactionId = row!.id
     await orderCreditRefunded.run(tx, { shopId, orderId: order.id, amountCents: toCard })
   }
   let settled = true
   if (toGateway > 0) {
     const manual = (order.paymentGateway ?? 'manual') === 'manual'
-    await tx.insert(orderTransactions).values({
-      orderId: order.id,
-      kind: 'refund',
-      status: manual ? 'success' : 'pending',
-      gateway: order.paymentGateway ?? 'manual',
-      amountCents: toGateway,
-      currency: order.currency,
-    })
+    const [row] = await tx
+      .insert(orderTransactions)
+      .values({
+        orderId: order.id,
+        kind: 'refund',
+        status: manual ? 'success' : 'pending',
+        gateway: order.paymentGateway ?? 'manual',
+        amountCents: toGateway,
+        currency: order.currency,
+        notifyCustomer: notify,
+      })
+      .returning({ id: orderTransactions.id })
+    transactionId = row!.id
     settled = manual
   }
   // A refund on its way counts: it is already spoken for
@@ -706,7 +718,30 @@ async function recordRefund(
   if (money.taken > 0 && money.refunded + money.refunding >= money.taken) {
     await orderFullyRefunded.run(tx, { shopId, orderId: order.id })
   }
-  return settled
+  return { settled, transactionId }
+}
+
+/**
+ * A refund went through (at once for a manual payment method, when the payments app confirms otherwise): the
+ * `order.refunded` webhook and the refund email. A refund made by cancelling the order is told by the cancellation instead.
+ */
+export async function announceRefund(tx: Conn, shopId: string, orderId: string, refund: RefundInfo) {
+  const load = () => getById(shopId, orderId, tx)
+  await emit(tx, shopId, 'order.refunded', async () => {
+    const order = await load()
+    return (
+      order && {
+        ...order,
+        refund: {
+          id: refund.id,
+          amountCents: refund.amountCents,
+          fullyRefunded: refund.fullyRefunded,
+          createdAt: refund.createdAt,
+        },
+      }
+    )
+  })
+  await orderEvent.run(tx, { shopId, event: 'order.refunded', refund, load })
 }
 
 /**
@@ -736,7 +771,7 @@ export async function moneyOf(tx: Conn, orderId: string) {
  * Manual payment methods: recorded as refunded at once, staff send the money back themselves. Paid through a payments
  * app: a pending refund is booked and the order changes only when the app confirms (@shopnex/payments sends it).
  */
-export async function refund(shopId: string, id: string, input: { amountCents: number }, conn: Conn) {
+export async function refund(shopId: string, id: string, input: { amountCents: number; notify?: boolean }, conn: Conn) {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw new OrderError('INVALID_REFUND', 'Refund an amount above zero, in whole cents')
   }
@@ -750,9 +785,19 @@ export async function refund(shopId: string, id: string, input: { amountCents: n
         `At most ${formatMoney({ amountMinor: money.left, currencyCode: order.currency })} can be refunded`,
       )
     }
-    if (!(await recordRefund(tx, shopId, order, input.amountCents))) return order
-    return touch(tx, id, {
-      financialStatus: money.refunded + input.amountCents >= money.taken ? 'refunded' : 'partially_refunded',
+    const notify = input.notify ?? true
+    const { settled, transactionId } = await recordRefund(tx, shopId, order, input.amountCents, notify)
+    // Paid through a payments app: it is announced when the app confirms
+    if (!settled) return order
+    const fullyRefunded = money.refunded + input.amountCents >= money.taken
+    const updated = await touch(tx, id, { financialStatus: fullyRefunded ? 'refunded' : 'partially_refunded' })
+    await announceRefund(tx, shopId, id, {
+      id: transactionId,
+      amountCents: input.amountCents,
+      notify,
+      fullyRefunded,
+      createdAt: new Date(),
     })
+    return updated
   })
 }

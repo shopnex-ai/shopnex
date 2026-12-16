@@ -11,6 +11,7 @@ export const WEBHOOK_TOPICS = [
   'order.paid',
   'order.fulfilled',
   'order.cancelled',
+  'order.refunded',
   'order.updated',
   'product.created',
   'product.updated',
@@ -30,6 +31,8 @@ export const WEBHOOK_TOPIC_DESCRIPTIONS: Record<WebhookTopic, string> = {
   'order.paid': 'An order was paid in full',
   'order.fulfilled': 'An order was fulfilled',
   'order.cancelled': 'An order was cancelled',
+  'order.refunded':
+    'A refund went through, in full or in part (after the payments app confirmed it, when the order was paid through one). Cancelling an order sends order.cancelled instead. `refund` says how much',
   'order.updated': "An order's custom fields changed",
   'product.created': 'A product was created',
   'product.updated': 'A product changed (stock changes from checkout do not count, see inventory.updated)',

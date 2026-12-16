@@ -324,7 +324,12 @@ export async function cancelOrder(shopId: string, orderId: string, input: Cancel
 }
 
 /** orderService.refund (part of what the order took), then sends it to the payments app when paid through one */
-export async function refundOrder(shopId: string, orderId: string, input: { amountCents: number }, conn: Conn) {
+export async function refundOrder(
+  shopId: string,
+  orderId: string,
+  input: { amountCents: number; notify?: boolean },
+  conn: Conn,
+) {
   const order = await orderService.refund(shopId, orderId, input, conn)
   await startRefunds(shopId, orderId, conn).catch((error: unknown) => {
     log.error({ err: error, orderId }, 'refunds failed')
@@ -398,6 +403,22 @@ export async function resolve(shopId: string, appId: string, id: string, input: 
         .update(orders)
         .set({ financialStatus: money.refunded >= money.taken ? 'refunded' : 'partially_refunded', updatedAt: now })
         .where(eq(orders.id, session.orderId))
+      // A refund from cancelling the order is told by the cancellation
+      if (session.transactionId && !order.cancelledAt) {
+        const [refund] = await tx
+          .select()
+          .from(orderTransactions)
+          .where(eq(orderTransactions.id, session.transactionId))
+        if (refund) {
+          await orderService.announceRefund(tx, shopId, session.orderId, {
+            id: refund.id,
+            amountCents: refund.amountCents,
+            notify: refund.notifyCustomer,
+            fullyRefunded: money.refunded >= money.taken,
+            createdAt: now,
+          })
+        }
+      }
     }
     const updated = only(
       await tx

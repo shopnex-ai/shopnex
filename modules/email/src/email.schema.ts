@@ -52,6 +52,7 @@ export const NOTIFICATIONS = [
   'order_confirmation',
   'shipping_confirmation',
   'order_cancelled',
+  'refund_confirmation',
   'staff_order',
   'login_code',
   'abandoned_cart',
@@ -116,6 +117,8 @@ export const emailDeliveries = pgTable(
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
     // Abandoned cart reminders belong to a checkout, not an order
     cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'cascade' }),
+    // Tells apart two emails of one kind for one order (each refund has its own); null for the ones sent once
+    ref: text('ref'),
     to: text('to').notNull(),
     subject: text('subject').notNull(),
     html: text('html').notNull(),
@@ -131,7 +134,7 @@ export const emailDeliveries = pgTable(
     index('email_deliveries_shop_created_idx').on(t.shopId, t.createdAt),
     // Each order gets a notification once per recipient, however often its event fires
     uniqueIndex('email_deliveries_order_once_idx')
-      .on(t.orderId, t.notification, t.to)
+      .on(t.orderId, t.notification, t.to, sql`coalesce(${t.ref}, '')`)
       .where(sql`${t.orderId} is not null`),
     // A checkout is reminded once, however often the detector runs
     uniqueIndex('email_deliveries_cart_once_idx')

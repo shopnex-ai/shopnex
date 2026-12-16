@@ -148,7 +148,7 @@ export const orders = {
     .input(id.extend(refundOrderInput.shape))
     // Part of what the order took goes back and the order stays open. Paid through a payments app: the refund is sent
     // to it and the order shows partially refunded (or refunded) once it confirms
-    .handler(({ input: { id, amountCents }, context }) =>
-      paymentService.refundOrder(context.shop.id, id, { amountCents }, db),
+    .handler(({ input: { id, amountCents, notify }, context }) =>
+      paymentService.refundOrder(context.shop.id, id, { amountCents, notify }, db),
     ),
 }

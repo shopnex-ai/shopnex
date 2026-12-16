@@ -19,12 +19,24 @@ const inventoryEventOutput = z.object({
   updatedAt: z.date(),
 })
 
+// `order.refunded`: the order, and the refund that went through
+const orderRefundedOutput = orderDetailOutput.extend({
+  refund: z.object({
+    id: z.string(),
+    amountCents: z.number().int(),
+    // Everything the order took is back
+    fullyRefunded: z.boolean(),
+    createdAt: z.date(),
+  }),
+})
+
 // The `data` of each webhook topic: the resource as the admin API returns it. The docs list its fields.
 export const webhookPayloads: Record<WebhookTopic, z.ZodType> = {
   'order.created': orderDetailOutput,
   'order.paid': orderDetailOutput,
   'order.fulfilled': orderDetailOutput,
   'order.cancelled': orderDetailOutput,
+  'order.refunded': orderRefundedOutput,
   'order.updated': orderDetailOutput,
   'product.created': productOutput,
   'product.updated': productOutput,

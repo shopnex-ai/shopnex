@@ -144,6 +144,32 @@ describe('which emails an event queues', () => {
     assert.ok((await sent()).some(([n, to]) => n === 'order_cancelled' && to === 'buyer@example.test'))
   })
 
+  test('a refund tells the buyer, once per refund, and only when asked to', async () => {
+    await turnOn()
+    const o = await order()
+    const refund = (id: string, notify = true) => ({
+      id,
+      amountCents: 1000,
+      notify,
+      fullyRefunded: false,
+      createdAt: new Date(),
+    })
+    await notify(db, SHOP, 'order.refunded', () => Promise.resolve(view(o)), refund('t1', false))
+    assert.deepEqual(await sent(), [])
+    await notify(db, SHOP, 'order.refunded', () => Promise.resolve(view(o)), refund('t2'))
+    await notify(db, SHOP, 'order.refunded', () => Promise.resolve(view(o)), refund('t2'))
+    await notify(db, SHOP, 'order.refunded', () => Promise.resolve(view(o)), refund('t3'))
+    assert.deepEqual(await sent(), [
+      ['refund_confirmation', 'buyer@example.test'],
+      ['refund_confirmation', 'buyer@example.test'],
+    ])
+    const [mail] = await db
+      .select()
+      .from(emailDeliveries)
+      .where(eq(emailDeliveries.notification, 'refund_confirmation'))
+    assert.match(mail!.html, /refunded \$10\.00|\$10\.00/)
+  })
+
   test('a notification the shop turned off is not queued', async () => {
     await turnOn()
     const o = await order()
