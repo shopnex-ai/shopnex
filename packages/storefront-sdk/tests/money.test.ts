@@ -4,6 +4,15 @@ import assert from 'node:assert/strict'
 import { currencyDigits, formatMoney, moneyAmount, parseMoney } from '../src/money'
 
 describe('Storefront SDK Money Helpers', () => {
+  test('decimals come from a fixed table, not the runtime (RSD is 0, as on the server)', () => {
+    assert.equal(currencyDigits('RSD'), 0)
+    assert.equal(currencyDigits('rsd'), 0)
+    assert.equal(currencyDigits('KWD'), 3)
+    assert.equal(currencyDigits('USD'), 2)
+    assert.equal(moneyAmount({ amountMinor: 69990, currencyCode: 'RSD' }), '69990')
+    assert.match(formatMoney({ amountMinor: 69990, currencyCode: 'RSD' }, 'en'), /69,990/)
+  })
+
   describe('formatMoney', () => {
     test('formats standard 2-decimal currencies (USD, EUR, GBP)', () => {
       assert.equal(formatMoney({ amountMinor: 1999, currencyCode: 'USD' }), '$19.99')
