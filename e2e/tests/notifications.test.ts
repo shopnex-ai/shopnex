@@ -271,6 +271,7 @@ describe('order notifications', () => {
           'login_code',
           'order_cancelled',
           'order_confirmation',
+          'refund_confirmation',
           'shipping_confirmation',
           'staff_order',
         ] satisfies Notification[]

@@ -4,4 +4,6 @@ import { orderEvent } from '@shopnex/orders'
 import { notify } from './notifications'
 
 // Queues the emails an order event sends, inside the transaction that changed the order
-orderEvent.on('email.notifications', (conn, { shopId, event, load }) => notify(conn, shopId, event, load))
+orderEvent.on('email.notifications', (conn, { shopId, event, load, refund }) =>
+  notify(conn, shopId, event, load, refund),
+)

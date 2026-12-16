@@ -383,6 +383,38 @@ describe('refunds', () => {
     assert.equal((await orderRow(o.id)).financialStatus, 'refunded')
   })
 
+  test('the refund is announced when the app confirms it, once, and not for the refund of a cancelled order', async () => {
+    const { orderEvent } = await import('@shopnex/orders')
+    const seen: { event: string; amount?: number; notify?: boolean; fully?: boolean }[] = []
+    orderEvent.on('test.records', (_conn, { event, refund }) => {
+      if (event === 'order.refunded') {
+        seen.push({ event, amount: refund?.amountCents, notify: refund?.notify, fully: refund?.fullyRefunded })
+      }
+    })
+    try {
+      const { app, o, refund } = await paidOrder()
+      await sessions.startRefunds(SHOP, o.id)
+      assert.deepEqual(seen, [])
+      const [session] = await db.select().from(paymentSessions).where(eq(paymentSessions.transactionId, refund.id))
+      await sessions.resolve(SHOP, app.id, session!.id, { externalId: 're_1' })
+      await sessions.resolve(SHOP, app.id, session!.id, { externalId: 're_1' })
+      assert.deepEqual(seen, [{ event: 'order.refunded', amount: 1000, notify: true, fully: false }])
+
+      seen.length = 0
+      const cancelled = await paidOrder()
+      await db.update(orders).set({ cancelledAt: new Date() }).where(eq(orders.id, cancelled.o.id))
+      await sessions.startRefunds(SHOP, cancelled.o.id)
+      const [again] = await db
+        .select()
+        .from(paymentSessions)
+        .where(eq(paymentSessions.transactionId, cancelled.refund.id))
+      await sessions.resolve(SHOP, cancelled.app.id, again!.id, {})
+      assert.deepEqual(seen, [])
+    } finally {
+      orderEvent.on('test.records', () => undefined)
+    }
+  })
+
   test('an app that is down fails the refund for staff to do by hand; so does an app that is no longer installed', async () => {
     const down = await paidOrder()
     behavior.refund = 'fail'

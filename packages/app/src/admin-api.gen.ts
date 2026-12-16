@@ -4691,6 +4691,7 @@ export interface operations {
                             currency: string;
                             externalId: string | null;
                             errorMessage: string | null;
+                            notifyCustomer: boolean;
                             /** Format: date-time */
                             processedAt: string;
                         }[];
@@ -4849,6 +4850,7 @@ export interface operations {
                             currency: string;
                             externalId: string | null;
                             errorMessage: string | null;
+                            notifyCustomer: boolean;
                             /** Format: date-time */
                             processedAt: string;
                         }[];
@@ -5115,6 +5117,7 @@ export interface operations {
             content: {
                 "application/json": {
                     amountCents: number;
+                    notify?: boolean;
                 };
             };
         };
@@ -8150,7 +8153,7 @@ export interface operations {
                         enabled: boolean;
                         customized: boolean;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
                         title: string;
                         description: string;
                         /** @enum {string} */
@@ -8179,7 +8182,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout" | "custom";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout" | "custom";
                         orderId: string | null;
                         to: string;
                         subject: string;
@@ -8254,7 +8257,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
             };
             cookie?: never;
         };
@@ -8270,7 +8273,7 @@ export interface operations {
                         enabled: boolean;
                         customized: boolean;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
                         title: string;
                         description: string;
                         /** @enum {string} */
@@ -8291,7 +8294,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
             };
             cookie?: never;
         };
@@ -8315,7 +8318,7 @@ export interface operations {
                         enabled: boolean;
                         customized: boolean;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
                         title: string;
                         description: string;
                         /** @enum {string} */
@@ -8336,7 +8339,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
             };
             cookie?: never;
         };
@@ -8352,7 +8355,7 @@ export interface operations {
                         enabled: boolean;
                         customized: boolean;
                         /** @enum {string} */
-                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                        notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
                         title: string;
                         description: string;
                         /** @enum {string} */
@@ -8373,7 +8376,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
             };
             cookie?: never;
         };
@@ -8410,7 +8413,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
+                notification: "order_confirmation" | "shipping_confirmation" | "order_cancelled" | "refund_confirmation" | "staff_order" | "login_code" | "abandoned_cart" | "layout";
             };
             cookie?: never;
         };
@@ -9911,7 +9914,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -9939,7 +9942,7 @@ export interface operations {
                     /** Format: uri */
                     url: string;
                     description?: string | null;
-                    topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                    topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                     active?: boolean;
                 };
             };
@@ -9957,7 +9960,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -9993,7 +9996,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -10021,7 +10024,7 @@ export interface operations {
                     /** Format: uri */
                     url?: string;
                     description?: string | null;
-                    topics?: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                    topics?: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                     active?: boolean;
                 };
             };
@@ -10039,7 +10042,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -10075,7 +10078,7 @@ export interface operations {
                         shopId: string;
                         url: string;
                         description: string | null;
-                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
+                        topics: ("order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated" | "customer.erased")[];
                         secret: string;
                         active: boolean;
                         apiTokenId: string | null;
@@ -10233,7 +10236,7 @@ export interface operations {
                         name: string;
                         active: boolean;
                         /** @enum {string} */
-                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                         conditions: {
                             path: string;
                             /** @enum {string} */
@@ -10352,7 +10355,7 @@ export interface operations {
                 "application/json": {
                     name: string;
                     /** @enum {string} */
-                    trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                    trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                     conditions: {
                         path: string;
                         /** @enum {string} */
@@ -10468,7 +10471,7 @@ export interface operations {
                         name: string;
                         active: boolean;
                         /** @enum {string} */
-                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                         conditions: {
                             path: string;
                             /** @enum {string} */
@@ -10599,7 +10602,7 @@ export interface operations {
                         name: string;
                         active: boolean;
                         /** @enum {string} */
-                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                         conditions: {
                             path: string;
                             /** @enum {string} */
@@ -10730,7 +10733,7 @@ export interface operations {
                         name: string;
                         active: boolean;
                         /** @enum {string} */
-                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                         conditions: {
                             path: string;
                             /** @enum {string} */
@@ -10851,7 +10854,7 @@ export interface operations {
                 "application/json": {
                     name?: string;
                     /** @enum {string} */
-                    trigger?: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                    trigger?: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                     conditions?: {
                         path: string;
                         /** @enum {string} */
@@ -10967,7 +10970,7 @@ export interface operations {
                         name: string;
                         active: boolean;
                         /** @enum {string} */
-                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                        trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
                         conditions: {
                             path: string;
                             /** @enum {string} */
@@ -11124,7 +11127,7 @@ export interface operations {
     "admin.automations.fields": {
         parameters: {
             query: {
-                trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
+                trigger: "order.created" | "order.paid" | "order.fulfilled" | "order.cancelled" | "order.refunded" | "order.updated" | "product.created" | "product.updated" | "product.deleted" | "inventory.updated" | "customer.created" | "customer.updated";
             };
             header?: never;
             path?: never;

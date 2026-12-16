@@ -189,7 +189,7 @@ before(async () => {
     const erased = ok(await call('POST', '/admin/customers', { email: fx.shopper('contract-erased') }, token))
     await privacyService.erase(SHOP, erased.id, db)
 
-    // order.created, order.updated, order.paid, order.fulfilled; and order.cancelled on a second order placed at
+    // order.created, order.updated, order.paid, order.fulfilled, order.refunded; and order.cancelled on a second order placed at
     // checkout, so one order also carries a shipping line
     const created = ok(
       await call('POST', '/admin/orders', { customerId: customer.id, items: [{ variantId, quantity: 1 }] }, token),
@@ -199,6 +199,8 @@ before(async () => {
     ok(await call('PATCH', `/admin/orders/${orderId}`, { customFields: { [field.key]: 'kept' } }, token))
     ok(await call('POST', `/admin/orders/${orderId}/mark-as-paid`, {}, token))
     ok(await call('POST', `/admin/orders/${orderId}/fulfill`, {}, token))
+    // order.refunded: part of what the paid order took goes back
+    ok(await call('POST', `/admin/orders/${orderId}/refund`, { amountCents: 1 }, token))
     const cart = await fx.cart([{ merchandiseId: variantId, quantity: 1 }])
     const placed = await fx.complete(cart.id, { countryCode: 'US' }, (await fx.shippingRate(500)).id)
     const cancelled = ok(placed).orderId as string

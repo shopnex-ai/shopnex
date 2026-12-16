@@ -36,6 +36,7 @@ describe('the list', () => {
         'order_confirmation',
         'shipping_confirmation',
         'order_cancelled',
+        'refund_confirmation',
         'staff_order',
         'login_code',
         'abandoned_cart',
