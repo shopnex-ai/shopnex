@@ -12,7 +12,7 @@ const bundle = buildSync({
   format: 'iife',
   globalName: 'Money',
   write: false,
-}).outputFiles[0].text
+}).outputFiles[0]!.text
 
 for (const engine of [chromium, webkit]) {
   test(`money helpers use the same decimals in ${engine.name()}`, async () => {
