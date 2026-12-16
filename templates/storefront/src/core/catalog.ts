@@ -2,7 +2,7 @@
 // (?q=shoes&vendor=Acme&tag=sale&price_min=10&available=1&sort=price-asc) and cursor pagination (&after=cursor),
 // shared by every theme.
 import type { ProductSortKey, StorefrontClient } from '@shopnex/storefront-sdk'
-import { moneyAmount } from '@shopnex/storefront-sdk/money'
+import { currencyDigits, moneyAmount } from '@shopnex/storefront-sdk/money'
 import type { ThemePage } from './theme'
 import { orNull, shopnex } from './shopnex'
 
@@ -141,8 +141,7 @@ export type CatalogFilters = {
   clearUrl: string | null
 }
 
-const digitsOf = (currency: string) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+const digitsOf = currencyDigits
 
 /** "12.50" → 1250 (minor units); undefined for anything that isn't a price */
 function toMinor(value: string | null, digits: number) {
