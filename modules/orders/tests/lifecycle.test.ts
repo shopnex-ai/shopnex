@@ -269,7 +269,10 @@ describe('refunding part of an order', () => {
     await orderService.refund(SHOP, o.id, { amountCents: 1000 }, db)
     await orderService.refund(SHOP, o.id, { amountCents: 1500 }, db)
     assert.deepEqual(
-      (await sent()).map((d) => [d.topic, d.data.id, d.data.refund.amountCents, d.data.refund.fullyRefunded]),
+      (await sent()).map((d) => {
+        const refund = d.data.refund as { amountCents: number; fullyRefunded: boolean }
+        return [d.topic, d.data.id, refund.amountCents, refund.fullyRefunded]
+      }),
       [
         ['order.refunded', o.id, 1000, false],
         ['order.refunded', o.id, 1500, true],
@@ -284,7 +287,7 @@ describe('refunding part of an order', () => {
     await orderService.refund(SHOP, o.id, { amountCents: 500, notify: false }, db)
     const refunds = (await transactions(o.id)).filter((t) => t.kind === 'refund')
     assert.deepEqual(
-      refunds.map((t) => [t.amountCents, t.notifyCustomer]).sort((a, b) => a[0]! - b[0]!),
+      refunds.sort((a, b) => a.amountCents - b.amountCents).map((t) => [t.amountCents, t.notifyCustomer]),
       [
         [500, false],
         [1000, true],
