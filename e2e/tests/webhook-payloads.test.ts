@@ -199,6 +199,8 @@ before(async () => {
     ok(await call('PATCH', `/admin/orders/${orderId}`, { customFields: { [field.key]: 'kept' } }, token))
     ok(await call('POST', `/admin/orders/${orderId}/mark-as-paid`, {}, token))
     ok(await call('POST', `/admin/orders/${orderId}/fulfill`, {}, token))
+    // order.refunded on this order (fulfilled) and on the checkout one below (with a shipping line): together they fill every array
+    ok(await call('POST', `/admin/orders/${orderId}/refund`, { amountCents: 1 }, token))
     const cart = await fx.cart([{ merchandiseId: variantId, quantity: 1 }])
     const placed = await fx.complete(cart.id, { countryCode: 'US' }, (await fx.shippingRate(500)).id)
     const cancelled = ok(placed).orderId as string
