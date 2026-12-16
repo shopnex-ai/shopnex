@@ -252,8 +252,8 @@ jobs:
       # browser tests fail with that error instead.
       - name: Install the browser
         run: |
-          pnpm --dir e2e exec playwright install chromium
-          timeout -k 10 180 pnpm --dir e2e exec playwright install-deps chromium \
+          pnpm --dir e2e exec playwright install chromium webkit
+          timeout -k 10 180 pnpm --dir e2e exec playwright install-deps chromium webkit \
             || echo "::warning::Could not install the system packages (apt unreachable?); using what the runner has"
 
       - name: Browser tests
