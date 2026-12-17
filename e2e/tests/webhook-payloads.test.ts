@@ -217,7 +217,7 @@ before(async () => {
     await db
       .update(carts)
       .set({ email: fx.shopper('abandoned'), updatedAt: new Date(Date.now() - 2 * 3600_000) })
-      .where(eq(carts.id, left.id))
+      .where(eq(carts.token, left.id))
     await announceAbandonedCheckouts(db)
 
     const rows = await db
