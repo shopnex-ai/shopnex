@@ -1,7 +1,8 @@
 // Abandoned checkouts as data: the `checkout.abandoned` webhook and the admin API list. A checkout is a cart whose buyer left an
 // email. Once it has been idle for the shop's abandoned cart delay (the one of the reminder emails, an hour unless changed) with
 // something in it, it is announced once: `carts.abandoned_at` is set in the same transaction as the webhook, so a second pass,
-// a second app instance or a retry can't announce it twice. It is announced whether or not the reminder emails are on.
+// a second app instance or a retry can't announce it twice. The email is on the cart only when the checkout kept it (shops with
+// abandoned cart emails on), so those are the checkouts announced.
 // A checkout that became an order meanwhile is no longer `active` and is never picked; one that is completed after being announced
 // is `recovered`.
 import { and, desc, eq, gt, gte, isNotNull, lte, sql } from 'drizzle-orm'

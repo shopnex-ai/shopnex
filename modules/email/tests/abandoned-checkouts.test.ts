@@ -1,5 +1,4 @@
-// Abandoned checkouts as data: the `checkout.abandoned` webhook (once per checkout, after the shop's delay, whether or not the reminder
-// emails are on) and the admin list.
+// Abandoned checkouts as data: the `checkout.abandoned` webhook (once per checkout, after the shop's delay) and the admin list.
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import * as fx from './fixtures'
@@ -51,7 +50,7 @@ describe('checkout.abandoned', () => {
     assert.equal((await sent()).length, 1)
   })
 
-  test('the reminder emails need not be on; the delay is the one of the emails when the shop set it', async () => {
+  test('the delay is the one of the reminder emails when the shop set it', async () => {
     const sent = await hook()
     await abandonedCartService.updateSettings(SHOP, { enabled: false, delayMinutes: 180 }, db)
     await fx.cart({ idleMinutes: 90 })
