@@ -19,6 +19,7 @@ import { db } from '@shopnex/db'
 import { API, Fixtures, SHOP, call, closeDb, ok, requireApp, sellableVariants } from '../lib'
 import { API_SCOPES } from '@shopnex/core/schema'
 import { accountService } from '@shopnex/customers'
+import { carts } from '@shopnex/cart/schema'
 import { customers } from '@shopnex/customers/schema'
 import { orderService } from '@shopnex/orders'
 import { orders } from '@shopnex/orders/schema'
@@ -269,6 +270,23 @@ describe('shop B cannot reach shop A by id', () => {
     )
 
     assert.equal(ok(await call('GET', `/admin/discounts/${d.id}`, undefined, a)).value, 10)
+  })
+
+  isolated('abandoned checkouts', async () => {
+    const [variant] = await sellableVariants(1)
+    assert.ok(variant, 'the demo catalog has a sellable variant')
+    const cart = await fx.cart([{ merchandiseId: variant.id, quantity: 1 }])
+    const [row] = await db
+      .update(carts)
+      .set({ email: `e2e-iso-abandoned-${run}@example.com`, abandonedAt: new Date() })
+      .where(eq(carts.token, cart.id))
+      .returning({ id: carts.id })
+
+    assertRefused(
+      await attack('/admin/abandoned-checkouts/{id}', { method: 'GET', path: `/admin/abandoned-checkouts/${row!.id}` }),
+      'GET',
+    )
+    assert.equal(ok(await call('GET', `/admin/abandoned-checkouts/${row!.id}`, undefined, a)).id, row!.id)
   })
 
   isolated('gift cards', async () => {

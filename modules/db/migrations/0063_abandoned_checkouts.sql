@@ -1,0 +1,1 @@
+ALTER TABLE "carts" ADD COLUMN "abandoned_at" timestamp;

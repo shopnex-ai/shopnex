@@ -54,6 +54,32 @@ export const appEmailInput = z
   })
   .refine((m) => m.text || m.html, { message: 'Send text, html or both' })
 /** `sent` is false when the shop has no email set up (Settings → Email): nothing went out, try again later */
+// A checkout that went quiet with an email on it: the `data` of `checkout.abandoned` and what the admin API lists
+export const abandonedCheckoutOutput = z.object({
+  id: z.uuid(),
+  email: z.string().nullable(),
+  customerId: z.uuid().nullable(),
+  currency: z.string(),
+  items: z.array(
+    z.object({
+      title: z.string(),
+      variantTitle: z.string().nullable(),
+      quantity: z.number().int(),
+      unitPriceCents: z.number().int(),
+      imageUrl: z.string().nullable(),
+    }),
+  ),
+  subtotalCents: z.number().int(),
+  // Brings the buyer back to the checkout with the cart as it was
+  recoveryUrl: z.string(),
+  // The buyer ordered after all
+  recovered: z.boolean(),
+  orderId: z.uuid().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+  abandonedAt: z.date().nullable(),
+})
+
 export const appEmailOutput = z.object({ sent: z.boolean() })
 
 export const testResultOutput = z.object({ ok: z.boolean(), steps: testSteps })

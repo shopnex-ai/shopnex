@@ -38,6 +38,8 @@ export const carts = pgTable(
     // Values for the shop's order custom fields, set by the theme (a pickup point, a gift message); copied to the order at checkout
     customFields: jsonb('custom_fields').$type<CustomFieldValues>().notNull().default({}),
     expiresAt: timestamp('expires_at').notNull(),
+    // When the checkout was announced as abandoned (checkout.abandoned): once per cart, never cleared
+    abandonedAt: timestamp('abandoned_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

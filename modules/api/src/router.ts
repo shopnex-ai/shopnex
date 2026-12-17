@@ -62,6 +62,7 @@ export const router = {
     platform: tagged('Admin · Platform').router(tenancyModule.router.platform),
     storage: tagged('Admin · Storage').router(filesModule.router.storage),
     email: tagged('Admin · Email').router(emailModule.router.email),
+    abandonedCheckouts: tagged('Admin · Orders').router(emailModule.router.abandonedCheckouts),
     notifications: tagged('Admin · Email').router(emailModule.router.notifications),
     shippingRates: tagged('Admin · Shipping').router(cartModule.router.shippingRates),
     carrierServices: tagged('Admin · Shipping').router(cartModule.router.carrierServices),

@@ -27,7 +27,12 @@ describe('email manifest', () => {
 
   test('the name is the folder, and the route groups are the ones it was mounted with', () => {
     assert.equal(emailModule.name, 'email')
-    assert.deepEqual(Object.keys(emailModule.router).sort(), ['email', 'notifications', 'templates'])
+    assert.deepEqual(Object.keys(emailModule.router).sort(), [
+      'abandonedCheckouts',
+      'email',
+      'notifications',
+      'templates',
+    ])
   })
 
   test('loading the module makes it listen to orderEvent', () => {
