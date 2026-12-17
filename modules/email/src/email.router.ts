@@ -1,9 +1,10 @@
 import { db } from '@shopnex/db'
 import type { Conn } from '@shopnex/db'
 import { z } from 'zod'
-import { createProcedures } from '@shopnex/rpc'
+import { createProcedures, pagination } from '@shopnex/rpc'
 import { ORPCError } from '@orpc/server'
 import {
+  abandonedCheckoutOutput,
   abandonedCartSettingsInput,
   abandonedCartSettingsOutput,
   appEmailInput,
@@ -27,12 +28,14 @@ import {
   testResultOutput,
 } from './email.contract'
 import * as abandonedCartService from './abandoned-settings'
+import * as abandonedCheckoutService from './abandoned-checkouts'
 import { sendForApp } from './app-email'
 import * as customTemplateService from './custom-templates'
 import * as emailService from './email'
 import * as notificationService from './notifications'
 
-const { shopManager, emailApp } = createProcedures()
+const { shopManager, emailApp, scoped } = createProcedures()
+const readOrders = scoped('read_orders')
 
 // Settings → Email: how the shop sends email (off, or an SMTP server). Owners and admins only; the password
 // is write-only.
@@ -177,4 +180,18 @@ export const emailTemplates = {
     .output(customTemplateOutput)
     .input(customTemplateParam)
     .handler(async ({ input, context }) => found(await customTemplateService.remove(context.shop.id, input.id, db))),
+}
+
+// Checkouts the buyer left with an email on them (apps: read_orders). The same data as the `checkout.abandoned` webhook
+export const abandonedCheckouts = {
+  list: readOrders
+    .route({ method: 'GET', path: '/admin/abandoned-checkouts' })
+    .output(z.object({ items: z.array(abandonedCheckoutOutput), total: z.number().int() }))
+    .input(pagination.extend({ recovered: z.stringbool().or(z.boolean()).optional() }))
+    .handler(({ input, context }) => abandonedCheckoutService.list(context.shop.id, input, db)),
+  get: readOrders
+    .route({ method: 'GET', path: '/admin/abandoned-checkouts/{id}' })
+    .output(abandonedCheckoutOutput)
+    .input(z.object({ id: z.uuid() }))
+    .handler(async ({ input, context }) => found(await abandonedCheckoutService.get(context.shop.id, input.id, db))),
 }

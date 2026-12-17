@@ -35,7 +35,7 @@ const GRACE_MS = 24 * 3600_000
 
 // On the connection it is called with: inside queueOne's transaction that is `tx`, and a query on `db` there would
 // wait for the transaction for ever on the embedded database (one connection)
-async function linesOf(conn: Conn, cartId: string): Promise<CheckoutLine[]> {
+export async function linesOf(conn: Conn, cartId: string): Promise<CheckoutLine[]> {
   const rows = await conn
     .select({ line: cartLinesTable, variant: productVariants, product: products })
     .from(cartLinesTable)

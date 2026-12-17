@@ -4,6 +4,7 @@
 import { and, eq, inArray, lt, lte, ne, sql } from 'drizzle-orm'
 import { type Conn } from '@shopnex/db'
 import { queueDue, reasonToSkip } from './abandoned-carts'
+import { announceDue } from './abandoned-checkouts'
 import { send } from './email'
 import { log } from './log'
 import { emailDeliveries, type EmailDelivery } from './email.schema'
@@ -112,6 +113,8 @@ export function startEmailWorker(conn: Conn) {
     try {
       // Reminders for abandoned checkouts are queued here, then sent by the same pass
       await queueDue(conn)
+      // And the webhook of the same checkouts, for shops that want the data and not the email
+      await announceDue(conn)
       handled = await processDue(conn)
       if (Date.now() - lastPrune > 3600_000) {
         lastPrune = Date.now()

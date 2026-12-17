@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { customerOutput } from '@shopnex/customers/contract'
 import { productDeletedOutput, productOutput } from '@shopnex/catalog/contract'
+import { abandonedCheckoutOutput } from '@shopnex/email/contract'
 import { orderDetailOutput } from '@shopnex/orders/contract'
 import { customerErasedOutput } from '@shopnex/privacy/contract'
 import type { WebhookTopic } from '@shopnex/webhooks/schema'
@@ -38,6 +39,7 @@ export const webhookPayloads: Record<WebhookTopic, z.ZodType> = {
   'order.cancelled': orderDetailOutput,
   'order.refunded': orderRefundedOutput,
   'order.updated': orderDetailOutput,
+  'checkout.abandoned': abandonedCheckoutOutput,
   'product.created': productOutput,
   'product.updated': productOutput,
   'product.deleted': productDeletedOutput,

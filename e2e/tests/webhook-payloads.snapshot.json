@@ -568,6 +568,25 @@
     "customer.createdAt": "string (ISO date)",
     "customer.updatedAt": "string (ISO date)"
   },
+  "checkout.abandoned": {
+    "id": "string",
+    "email": "string | null",
+    "customerId": "string | null",
+    "currency": "string",
+    "items": "object[]",
+    "items[].title": "string",
+    "items[].variantTitle": "string | null",
+    "items[].quantity": "integer",
+    "items[].unitPriceCents": "integer",
+    "items[].imageUrl": "string | null",
+    "subtotalCents": "integer",
+    "recoveryUrl": "string",
+    "recovered": "boolean",
+    "orderId": "string | null",
+    "createdAt": "string (ISO date)",
+    "updatedAt": "string (ISO date)",
+    "abandonedAt": "string (ISO date) | null"
+  },
   "product.created": {
     "id": "string",
     "shopId": "string",

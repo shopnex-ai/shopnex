@@ -9,6 +9,8 @@ import { asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { webhookPayloads } from '@shopnex/api/reference'
 import { productService } from '@shopnex/catalog'
+import { carts } from '@shopnex/cart/schema'
+import { announceAbandonedCheckouts } from '@shopnex/email'
 import { privacyService } from '@shopnex/privacy'
 import { db, type Conn } from '@shopnex/db'
 import { WEBHOOK_TOPICS, webhookDeliveries, type WebhookTopic } from '@shopnex/webhooks/schema'
@@ -209,6 +211,14 @@ before(async () => {
     ok(await call('POST', `/admin/orders/${cancelled}/mark-as-paid`, {}, token))
     ok(await call('POST', `/admin/orders/${cancelled}/refund`, { amountCents: 1 }, token))
     ok(await call('POST', `/admin/orders/${cancelled}/cancel`, { reason: 'customer', restock: true }, token))
+
+    // checkout.abandoned: a checkout with an email that went quiet two hours ago, announced by the same pass the worker runs
+    const left = await fx.cart([{ merchandiseId: variantId, quantity: 2 }])
+    await db
+      .update(carts)
+      .set({ email: fx.shopper('abandoned'), updatedAt: new Date(Date.now() - 2 * 3600_000) })
+      .where(eq(carts.id, left.id))
+    await announceAbandonedCheckouts(db)
 
     const rows = await db
       .select({ topic: webhookDeliveries.topic, body: webhookDeliveries.body })
