@@ -96,6 +96,9 @@ export function OrderList() {
         title="Orders"
         actions={
           <div className="flex items-center gap-2">
+            <Button variant="outline" render={<Link to="/admin/orders/abandoned" />}>
+              Abandoned checkouts
+            </Button>
             <ImportOrdersDialog />
             <ExportOrdersDialog />
             <Button render={<Link to="/admin/orders/new" />}>
