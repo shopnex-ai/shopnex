@@ -60,7 +60,10 @@
     "searching": "Recherche des points relais…",
     "none": "Aucun point relais trouvé ici. Essayez un autre code postal ou une autre ville.",
     "choose": "Choisissez un point relais",
-    "away": "à {{ distance }}"
+    "away": "à {{ distance }}",
+    "details": "Détails",
+    "hideDetails": "Masquer les détails",
+    "viewMap": "Voir sur la carte"
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide",

@@ -60,7 +60,10 @@
     "searching": "Buscando puntos de recogida…",
     "none": "No hay puntos de recogida aquí. Prueba con otro código postal o ciudad.",
     "choose": "Elige un punto de recogida",
-    "away": "a {{ distance }}"
+    "away": "a {{ distance }}",
+    "details": "Detalles",
+    "hideDetails": "Ocultar detalles",
+    "viewMap": "Ver en el mapa"
   },
   "validation": {
     "email": "Introduce un correo electrónico válido",
