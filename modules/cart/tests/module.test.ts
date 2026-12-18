@@ -27,7 +27,12 @@ describe('cart manifest', () => {
 
   test('the name is the folder, and the route groups are the ones it was mounted with', () => {
     assert.equal(cartModule.name, 'cart')
-    assert.deepEqual(Object.keys(cartModule.router).sort(), ['addressSuggestions', 'carrierServices', 'carrierServicesApp', 'shippingRates'])
+    assert.deepEqual(Object.keys(cartModule.router).sort(), [
+      'addressSuggestions',
+      'carrierServices',
+      'carrierServicesApp',
+      'shippingRates',
+    ])
   })
 
   test('loading the module makes it listen to appUninstalled', () => {
