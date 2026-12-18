@@ -14,7 +14,15 @@ import {
 } from '@/components/ui/field'
 import { formatMoney } from '@/lib/money'
 import { buyerIn, postalCodeRequired, regionRequired, type FieldRules } from './buyer-schema'
-import { findPickupPoints, placeOrder, quoteRates, saveReminderContact, type CheckoutFields } from './functions'
+import {
+  findPickupPoints,
+  placeOrder,
+  quoteRates,
+  resolveAddress,
+  saveReminderContact,
+  suggestAddresses,
+  type CheckoutFields,
+} from './functions'
 import type { PickupPoint } from '@shopnex/marketplace-sdk/shipping'
 import { useSay } from './say-context'
 import { useCheckoutTotals } from './totals'
@@ -39,6 +47,8 @@ export type CheckoutOptionsView = {
   fields: FieldRules
 }
 
+type Suggestion = Awaited<ReturnType<typeof suggestAddresses>>[number]
+
 export function CheckoutForm({
   token,
   currency,
@@ -46,11 +56,14 @@ export function CheckoutForm({
   defaultCountry,
   countries,
   offerReminder,
+  addressSuggestions,
 }: {
   token: string
   currency: string
   /** The shop sends abandoned cart emails: show the checkbox that asks for one */
   offerReminder: boolean
+  /** The shop has an address suggestion provider switched on */
+  addressSuggestions: boolean
   options: CheckoutOptionsView
   defaultCountry: string
   countries: { value: string; label: string }[]
@@ -106,6 +119,38 @@ export function CheckoutForm({
     form.setValue('shippingRateId', id)
   }
   const setMethodId = (id: string) => form.setValue('paymentMethodId', id)
+
+  // Address suggestions: asked while the buyer types in the address field (not when a pick or an autofill sets it),
+  // only the newest answer counts, and a pick fills street, postal code and city (and country when it is offered)
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const typed = useRef(false)
+  const latestSuggest = useRef(0)
+  const address1 = useWatch({ control, name: 'address1' }) ?? ''
+  useEffect(() => {
+    if (!addressSuggestions || !typed.current) return
+    const ask = ++latestSuggest.current
+    const timer = setTimeout(() => {
+      suggestAddresses({ data: { token, query: address1, countryCode: country } })
+        .then((found) => ask === latestSuggest.current && setSuggestions(found))
+        .catch(() => ask === latestSuggest.current && setSuggestions([]))
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [addressSuggestions, address1, country, token])
+  async function pickSuggestion(pick: Suggestion) {
+    typed.current = false
+    latestSuggest.current++
+    setSuggestions([])
+    const address = pick.address ?? (await resolveAddress({ data: { token, id: pick.id } }))
+    if (!address) return
+    const set = (name: 'address1' | 'zip' | 'city' | 'province', value: string) =>
+      form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
+    if (countries.some((c) => c.value === address.countryCode)) form.setValue('countryCode', address.countryCode)
+    set('address1', address.address1)
+    set('zip', address.zip)
+    set('city', address.city)
+    if (address.province) set('province', address.province)
+    void refreshRates()
+  }
 
   // Carrier services quote for the address, so ask again when it changes (flat rates come back unchanged).
   // Only the newest answer counts: the buyer may keep typing.
@@ -290,13 +335,41 @@ export function CheckoutForm({
               required
             />
           </div>
-          <TextField
-            control={control}
-            name="address1"
-            label={say('form.address')}
-            autoComplete="address-line1"
-            required
-          />
+          <div
+            className="relative"
+            onInput={() => (typed.current = true)}
+            onKeyDown={(e) => e.key === 'Escape' && setSuggestions([])}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSuggestions([])
+            }}
+          >
+            <TextField
+              control={control}
+              name="address1"
+              label={say('form.address')}
+              autoComplete="address-line1"
+              required
+            />
+            {suggestions.length > 0 && (
+              <ul
+                role="listbox"
+                className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
+              >
+                {suggestions.map((item) => (
+                  <li key={item.id} role="option" aria-selected={false}>
+                    <button
+                      type="button"
+                      className="w-full px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => void pickSuggestion(item)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
               control={control}

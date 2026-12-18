@@ -30,6 +30,9 @@ const CartErrorBase = defineError('CartError', {
   // a carrier service: not an installed app, or a rates URL outside the app's origin
   NOT_A_CARRIER_APP: 'FORBIDDEN',
   INVALID_RATES_URL: 'BAD_REQUEST',
+  // address suggestions: the provider needs a key, or refused the test lookup
+  ADDRESS_KEY_REQUIRED: 'BAD_REQUEST',
+  ADDRESS_PROVIDER_FAILED: 'BAD_REQUEST',
 })
 export type CartErrorCode = ErrorCode<typeof CartErrorBase>
 
