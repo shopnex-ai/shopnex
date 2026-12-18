@@ -7,9 +7,12 @@ export type { CheckoutInput } from './checkout'
 export { CartError, type CartErrorCode, type CartErrorData } from './cart.errors'
 export * as checkoutSettings from './checkout-settings'
 export * as carrierService from './carrier-services'
+export * as addressSuggestionService from './address-suggestions'
 export type { ShippingRateInput } from './checkout-settings'
 export {
+  ADDRESS_PROVIDERS,
   CART_STATUSES,
+  type AddressProvider,
   type Cart,
   type CartLine,
   type CartStatus,

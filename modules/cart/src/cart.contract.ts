@@ -2,7 +2,7 @@
 // admin imports the shipping rate input for form validation). The cart and checkout shapes of the storefront are @shopnex/storefront-sdk's.
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod'
 import { z } from 'zod'
-import { carrierServices, shippingRates } from './cart.schema'
+import { ADDRESS_PROVIDERS, carrierServices, shippingRates } from './cart.schema'
 
 const nonNegative = (s: z.ZodNumber) => s.nonnegative()
 
@@ -42,3 +42,17 @@ export const carrierServiceOutput = createSelectSchema(carrierServices).pick({
   /** The app has what it needs to quote rates */
   ready: true,
 })
+
+// Settings → Checkout → Address suggestions. provider null = off; apiKey '' keeps the one saved. The key is never returned.
+export const addressSuggestionInput = z.object({
+  provider: z.enum(ADDRESS_PROVIDERS).nullable(),
+  apiKey: z.string().trim().max(500).optional(),
+})
+export const addressSuggestionSettingsOutput = z.object({
+  provider: z.enum(ADDRESS_PROVIDERS).nullable(),
+  hasKey: z.boolean(),
+})
+export const addressSuggestionTestOutput = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), count: z.number().int() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+])

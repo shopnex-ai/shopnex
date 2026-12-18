@@ -1,7 +1,14 @@
 import { publicFn } from '@/lib/server-fn'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
-import { CartError, carrierService, cartService, checkoutService, type CheckoutInput } from '@shopnex/cart'
+import {
+  addressSuggestionService,
+  CartError,
+  carrierService,
+  cartService,
+  checkoutService,
+  type CheckoutInput,
+} from '@shopnex/cart'
 import { clientIp } from '@shopnex/auth'
 import { abandonedCartService } from '@shopnex/email'
 import { OrderError, orderService } from '@shopnex/orders'
@@ -67,10 +74,11 @@ export const getCheckout = publicFn({ method: 'GET' })
         : null
     }
     const cart = await cartService.view(found, db)
-    const [options, tax, offerReminder] = await Promise.all([
+    const [options, tax, offerReminder, addressSuggestions] = await Promise.all([
       checkoutService.options(found.shopId, cart.subtotalCents, db),
       checkoutService.taxContext(found.shopId, db),
       abandonedCartService.offered(found.shopId, db),
+      addressSuggestionService.enabled(found.shopId, db),
     ])
     const countryOptions = countryOptionsIn(language)
     // A shop that lists the countries it sells to offers only those (an empty list = every country)
@@ -90,6 +98,7 @@ export const getCheckout = publicFn({ method: 'GET' })
       tax,
       defaultCountry,
       offerReminder,
+      addressSuggestions,
       // Built here, once: Intl names and their order differ between this server and the browser, and a
       // list the browser computes itself fails hydration, which throws away what the buyer already typed
       countries,
@@ -138,6 +147,32 @@ export const findPickupPoints = publicFn({ method: 'POST' })
       },
       db,
     )
+  })
+
+/** Full addresses the shop's provider suggests for what the buyer has typed ([] when the shop has none switched on) */
+export const suggestAddresses = publicFn({ method: 'POST' })
+  .validator((input: { token: string; query: string; countryCode: string }) => input)
+  .handler(async ({ data }) => {
+    const found = await cartService.findByToken(null, data.token, db)
+    if (!found || found.status === 'completed') return []
+    return addressSuggestionService.suggest(
+      found.shopId,
+      {
+        query: String(data.query),
+        countryCode: String(data.countryCode),
+        buyer: `${found.token}:${clientIp(getRequest().headers)}`,
+      },
+      db,
+    )
+  })
+
+/** The address parts of a suggestion that came without them (Google) */
+export const resolveAddress = publicFn({ method: 'POST' })
+  .validator((input: { token: string; id: string }) => input)
+  .handler(async ({ data }) => {
+    const found = await cartService.findByToken(null, data.token, db)
+    if (!found || found.status === 'completed') return null
+    return addressSuggestionService.resolve(found.shopId, { id: String(data.id).slice(0, 300) }, db)
   })
 
 /**

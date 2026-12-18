@@ -69,6 +69,7 @@ function Page({ data }: { data: CheckoutView }) {
                 token={cart.token}
                 currency={cart.currency}
                 offerReminder={data.offerReminder}
+                addressSuggestions={data.addressSuggestions}
                 options={options}
                 defaultCountry={data.defaultCountry}
                 countries={data.countries}

@@ -6,11 +6,15 @@ import { marketplaceService } from '@shopnex/apps'
 import { availableAppsOutput } from '@shopnex/payments/contract'
 import { createProcedures } from '@shopnex/rpc'
 import {
+  addressSuggestionInput,
+  addressSuggestionSettingsOutput,
+  addressSuggestionTestOutput,
   carrierServiceConfigureInput,
   carrierServiceOutput,
   shippingRateInput,
   shippingRateOutput,
 } from './cart.contract'
+import * as addressSuggestions from './address-suggestions'
 import * as carrierService from './carrier-services'
 import * as checkoutSettings from './checkout-settings'
 
@@ -96,4 +100,27 @@ export const carrierServices = {
       if (!service) throw new ORPCError('NOT_FOUND')
       return view(service)
     }),
+}
+
+// Settings → Checkout: who completes the address the buyer types. Saving runs a real lookup first; a blank key keeps the saved one.
+const keepSaved = (key: string | undefined) => (key === '' ? undefined : key)
+export const addressSuggestionSettings = {
+  get: shopManager
+    .route({ method: 'GET', path: '/admin/address-suggestions' })
+    .output(addressSuggestionSettingsOutput)
+    .handler(({ context }) => addressSuggestions.getSettings(context.shop.id, db)),
+  update: shopManager
+    .route({ method: 'PUT', path: '/admin/address-suggestions' })
+    .output(addressSuggestionSettingsOutput)
+    .input(addressSuggestionInput)
+    .handler(({ input, context }) =>
+      addressSuggestions.saveSettings(context.shop.id, { ...input, apiKey: keepSaved(input.apiKey) }, db),
+    ),
+  test: shopManager
+    .route({ method: 'POST', path: '/admin/address-suggestions/test' })
+    .output(addressSuggestionTestOutput)
+    .input(addressSuggestionInput)
+    .handler(({ input, context }) =>
+      addressSuggestions.test(context.shop.id, { ...input, apiKey: keepSaved(input.apiKey) }, db),
+    ),
 }
