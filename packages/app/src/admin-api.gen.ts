@@ -1505,6 +1505,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/address-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.addressSuggestions.get"];
+        put: operations["admin.addressSuggestions.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/address-suggestions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.addressSuggestions.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shipping-rates": {
         parameters: {
             query?: never;
@@ -8559,6 +8591,94 @@ export interface operations {
                 content: {
                     "application/json": {
                         to: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.addressSuggestions.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider: ("france" | "geoapify" | "mapbox" | "google") | null;
+                        hasKey: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "admin.addressSuggestions.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: ("france" | "geoapify" | "mapbox" | "google") | null;
+                    apiKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider: ("france" | "geoapify" | "mapbox" | "google") | null;
+                        hasKey: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "admin.addressSuggestions.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: ("france" | "geoapify" | "mapbox" | "google") | null;
+                    apiKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                        count: number;
+                    } | {
+                        /** @constant */
+                        ok: false;
+                        error: string;
                     };
                 };
             };
