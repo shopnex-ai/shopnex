@@ -22,18 +22,12 @@ const providers: Record<
   { label: string; icon: ProviderIcon; needsKey: boolean; help: string; keyLabel?: string }
 > = {
   off: { label: 'Off', icon: BanIcon, needsKey: false, help: 'Buyers type the whole address themselves.' },
-  france: {
-    label: 'France (Base Adresse)',
-    icon: MapPinIcon,
-    needsKey: false,
-    help: 'The French state’s address base. Free, no key, France only. The typed address is sent to api-adresse.data.gouv.fr.',
-  },
-  geoapify: {
-    label: 'Geoapify',
-    icon: NavigationIcon,
+  google: {
+    label: 'Google Places',
+    icon: siGoogle,
     needsKey: true,
-    keyLabel: 'Geoapify API key',
-    help: 'Worldwide, EU-based, with a free tier. Create a key at myprojects.geoapify.com.',
+    keyLabel: 'Google Maps Platform API key',
+    help: 'Worldwide, best coverage. Enable “Places API (New)” on the key. Google bills each request to your account, and its terms may require showing its attribution.',
   },
   mapbox: {
     label: 'Mapbox',
@@ -42,12 +36,18 @@ const providers: Record<
     keyLabel: 'Mapbox access token',
     help: 'Worldwide. Use a public token (pk.) restricted to your checkout URL. Results are used to fill the form, not to build a map database.',
   },
-  google: {
-    label: 'Google Places',
-    icon: siGoogle,
+  geoapify: {
+    label: 'Geoapify',
+    icon: NavigationIcon,
     needsKey: true,
-    keyLabel: 'Google Maps Platform API key',
-    help: 'Worldwide, best coverage. Enable “Places API (New)” on the key. Google bills each request to your account, and its terms may require showing its attribution.',
+    keyLabel: 'Geoapify API key',
+    help: 'Worldwide, EU-based, with a free tier. Create a key at myprojects.geoapify.com.',
+  },
+  france: {
+    label: 'France (Base Adresse)',
+    icon: MapPinIcon,
+    needsKey: false,
+    help: 'The French state’s address base. Free, no key, France only. The typed address is sent to api-adresse.data.gouv.fr.',
   },
 }
 const options = (Object.keys(providers) as Choice[]).map((value) => ({
