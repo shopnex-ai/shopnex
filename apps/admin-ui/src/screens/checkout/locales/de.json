@@ -60,7 +60,10 @@
     "searching": "Abholstellen werden gesucht…",
     "none": "Hier wurden keine Abholstellen gefunden. Versuchen Sie eine andere Postleitzahl oder einen anderen Ort.",
     "choose": "Wählen Sie eine Abholstelle",
-    "away": "{{ distance }} entfernt"
+    "away": "{{ distance }} entfernt",
+    "details": "Details",
+    "hideDetails": "Details ausblenden",
+    "viewMap": "Auf der Karte ansehen"
   },
   "validation": {
     "email": "Geben Sie eine gültige E-Mail-Adresse ein",

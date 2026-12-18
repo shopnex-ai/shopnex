@@ -60,7 +60,10 @@
     "searching": "Looking for pickup points…",
     "none": "No pickup points found here. Try another postal code or city.",
     "choose": "Choose a pickup point",
-    "away": "{{ distance }} away"
+    "away": "{{ distance }} away",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "viewMap": "View on map"
   },
   "validation": {
     "email": "Enter a valid email",

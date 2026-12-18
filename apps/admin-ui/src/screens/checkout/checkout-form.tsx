@@ -575,27 +575,13 @@ function PickupPointPicker({
           aria-label={say('pickup.title')}
         >
           {points.map((p) => (
-            <label key={p.id} className="flex cursor-pointer gap-3 p-3 text-sm has-checked:bg-muted/60">
-              <input
-                type="radio"
-                name="pickupPointChoice"
-                checked={chosen?.id === p.id}
-                onChange={() => onChange(JSON.stringify(p))}
-                className="mt-0.5 size-4 accent-primary"
-              />
-              <span className="flex-1">
-                <span className="font-medium">{p.name}</span>
-                <span className="block text-muted-foreground">
-                  {[p.address1, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
-                </span>
-                {p.openingHours && <span className="block text-xs text-muted-foreground">{p.openingHours}</span>}
-              </span>
-              {p.distanceMeters != null && (
-                <span className="whitespace-nowrap text-xs text-muted-foreground">
-                  {say('pickup.away', { distance: distance(p.distanceMeters) })}
-                </span>
-              )}
-            </label>
+            <PickupPointRow
+              key={p.id}
+              point={p}
+              checked={chosen?.id === p.id}
+              distance={p.distanceMeters != null ? say('pickup.away', { distance: distance(p.distanceMeters) }) : null}
+              onChoose={() => onChange(JSON.stringify(p))}
+            />
           ))}
         </div>
       )}
@@ -604,6 +590,76 @@ function PickupPointPicker({
           <span className="font-medium">{chosen.name}</span>, {chosen.address1},{' '}
           {[chosen.zip, chosen.city].filter(Boolean).join(' ')}
         </p>
+      )}
+    </div>
+  )
+}
+
+// One pickup point in the list: name, address and distance, with the opening hours and a map link behind "Details"
+// (a list of ten points is long on a phone). The details button sits outside the label so opening it doesn't choose the point.
+function PickupPointRow({
+  point: p,
+  checked,
+  distance,
+  onChoose,
+}: {
+  point: PickupPoint
+  checked: boolean
+  distance: string | null
+  onChoose: () => void
+}) {
+  const { say } = useSay()
+  const [open, setOpen] = useState(false)
+  const hasMap = typeof p.latitude === 'number' && typeof p.longitude === 'number'
+  const hasDetails = Boolean(p.openingHours) || hasMap
+  const detailsId = `pickup-details-${p.id}`
+  return (
+    <div className="p-3 text-sm has-checked:bg-muted/60">
+      <div className="flex gap-3">
+        <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+          <input
+            type="radio"
+            name="pickupPointChoice"
+            checked={checked}
+            onChange={onChoose}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{p.name}</span>
+            <span className="block text-muted-foreground">
+              {[p.address1, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
+            </span>
+          </span>
+        </label>
+        {distance && <span className="whitespace-nowrap text-xs text-muted-foreground">{distance}</span>}
+      </div>
+      {hasDetails && (
+        <div className="pl-7">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((o) => !o)}
+            className="mt-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
+          >
+            {open ? say('pickup.hideDetails') : say('pickup.details')}
+          </button>
+          {open && (
+            <div id={detailsId} className="mt-1 space-y-1 text-xs text-muted-foreground">
+              {p.openingHours && <p>{p.openingHours}</p>}
+              {hasMap && (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${String(p.latitude)}&mlon=${String(p.longitude)}#map=17/${String(p.latitude)}/${String(p.longitude)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block font-medium text-foreground underline underline-offset-2"
+                >
+                  {say('pickup.viewMap')}
+                </a>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
