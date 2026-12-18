@@ -21,13 +21,18 @@ describe('cart manifest', () => {
       const schema = (await import(`${srcDir}${file}`)) as Record<string, unknown>
       for (const value of Object.values(schema)) if (is(value, PgTable)) exported.add(value)
     }
-    assert.equal(exported.size, 4)
+    assert.equal(exported.size, 5)
     assert.deepEqual(new Set(Object.values(cartModule.tables)), exported)
   })
 
   test('the name is the folder, and the route groups are the ones it was mounted with', () => {
     assert.equal(cartModule.name, 'cart')
-    assert.deepEqual(Object.keys(cartModule.router).sort(), ['carrierServices', 'carrierServicesApp', 'shippingRates'])
+    assert.deepEqual(Object.keys(cartModule.router).sort(), [
+      'addressSuggestions',
+      'carrierServices',
+      'carrierServicesApp',
+      'shippingRates',
+    ])
   })
 
   test('loading the module makes it listen to appUninstalled', () => {

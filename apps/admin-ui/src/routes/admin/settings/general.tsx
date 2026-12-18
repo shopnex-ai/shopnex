@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { PageHeader } from '@/components/admin/page-header'
 import { BusinessDetailsCard } from '@/screens/settings/business-details-card'
+import { AddressSuggestionsCard } from '@/screens/settings/address-suggestions-card'
 import { CheckoutFieldsCard } from '@/screens/settings/checkout-fields-card'
 import { CustomerAccountsCard } from '@/screens/settings/customer-accounts-card'
 import { CookieBannerCard } from '@/screens/settings/cookie-banner-card'
@@ -16,6 +17,7 @@ function GeneralSettingsPage() {
       <ShipToCountriesCard />
       <BusinessDetailsCard />
       <CheckoutFieldsCard />
+      <AddressSuggestionsCard />
       <CustomerAccountsCard />
       <CookieBannerCard />
     </>

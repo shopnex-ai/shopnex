@@ -113,3 +113,17 @@ export const carrierServices = pgTable(
 
 export type ShippingRate = typeof shippingRates.$inferSelect
 export type CarrierService = typeof carrierServices.$inferSelect
+
+// Settings → Checkout → Address suggestions: who completes the address the buyer types. No row = off.
+// `apiKey` is encrypted; France's public API needs none.
+export const ADDRESS_PROVIDERS = ['france', 'geoapify', 'mapbox', 'google'] as const
+export type AddressProvider = (typeof ADDRESS_PROVIDERS)[number]
+
+export const addressSuggestionSettings = pgTable('address_suggestion_settings', {
+  shopId: text('shop_id')
+    .primaryKey()
+    .references(() => shops.id, { onDelete: 'cascade' }),
+  provider: text('provider').$type<AddressProvider>().notNull(),
+  apiKey: text('api_key'),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
