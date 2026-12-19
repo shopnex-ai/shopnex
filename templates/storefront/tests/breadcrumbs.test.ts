@@ -62,4 +62,10 @@ describe('BreadcrumbList', () => {
     assert.equal(trail(seoTags(page(null, null), at, null, false, null)), undefined)
     assert.equal(trail(seoTags(page(resins, 'glue'), at, null, false, resins)), undefined)
   })
+
+  test('the first item is the theme’s word for home in the visitor’s language, "Home" where the theme has none', () => {
+    const page = { template: 'product', product } as never
+    assert.deepEqual(trail(seoTags(page, url, null, false, resins, 'Accueil')), ['Accueil', 'Resins', 'Clear resin'])
+    assert.deepEqual(trail(seoTags(page, url, null, false, resins, undefined)), ['Home', 'Resins', 'Clear resin'])
+  })
 })
