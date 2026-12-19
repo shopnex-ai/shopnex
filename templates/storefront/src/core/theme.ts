@@ -476,7 +476,7 @@ async function renderPage(loaded: LoadedTheme, url: URL, page: ThemePage): Promi
     content_for_header: new SafeHtml(
       contentForHeader(
         loaded.preview,
-        seoTags(page, url, shop, loaded.preview, crumbCollection),
+        seoTags(page, url, shop, loaded.preview, crumbCollection, say('general.home')),
         Boolean(shop?.cookieBanner),
         appHeaderTags(page, shop?.scripts ?? [], loaded.preview),
         scriptMessages(theme.dir, localization.language.iso_code),

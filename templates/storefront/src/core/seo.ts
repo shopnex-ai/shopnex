@@ -75,7 +75,8 @@ function breadcrumbData(trail: { name: string; url: string }[]) {
 
 /**
  * The tags for one page; `preview` (the theme editor) keeps search engines out. `collection`: the one the breadcrumb
- * goes through (a collection page's own, a product's first)
+ * goes through (a collection page's own, a product's first). `homeName`: the word for the breadcrumb's first item, in the
+ * visitor's language (the theme's `general.home`)
  */
 export function seoTags(
   page: ThemePage,
@@ -83,6 +84,7 @@ export function seoTags(
   shop: Shop | null,
   preview: boolean,
   collection: Collection | null = null,
+  homeName = 'Home',
 ): string[] {
   const canonical = canonicalUrl(page, url)
   const tags: (string | false | null)[] = [
@@ -105,7 +107,7 @@ export function seoTags(
     )
   }
   const origin = publicOrigin(url)
-  const home = { name: 'Home', url: `${origin}/` }
+  const home = { name: homeName, url: `${origin}/` }
   const inCollection = collection && {
     name: collection.title,
     url: `${origin}/collections/${encodeURIComponent(collection.handle)}`,
