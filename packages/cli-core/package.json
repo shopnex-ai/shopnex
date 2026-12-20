@@ -15,6 +15,6 @@
     "@clack/prompts": "^0.7.0",
     "@types/node": "catalog:",
     "picocolors": "^1.1.1",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

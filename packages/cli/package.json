@@ -47,6 +47,6 @@
     "@types/node": "catalog:",
     "esbuild": "0.28.2",
     "picocolors": "^1.1.1",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

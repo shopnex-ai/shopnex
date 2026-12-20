@@ -19,7 +19,7 @@
     "@types/node": "catalog:",
     "ajv": "^8.20.0",
     "esbuild": "0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "zod": "catalog:"
   },
   "keywords": [

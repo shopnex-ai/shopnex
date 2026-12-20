@@ -15,7 +15,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite": "^0.6.3",
     "@shopnex/log": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "^8.23.1"
@@ -25,6 +25,6 @@
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
