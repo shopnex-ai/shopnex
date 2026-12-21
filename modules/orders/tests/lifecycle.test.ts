@@ -262,6 +262,36 @@ describe('cancelling an order', () => {
 })
 
 describe('refunding part of an order', () => {
+  test('restock puts the items back when the whole order is refunded in one go, and is refused otherwise', async () => {
+    const p = await fx.product({ variants: [{ priceCents: 100, inventoryQuantity: 10 }] })
+    const make = async () => {
+      const o = await orderService.create(
+        SHOP,
+        { email: 'a@example.test', items: [{ productId: p.id, quantity: 3 }] },
+        db,
+      )
+      await orderService.markAsPaid(SHOP, o.id, db)
+      return o
+    }
+    const a = await make()
+    const total = (await row(a.id)).totalCents
+    assert.equal(await stockOf(p.variants[0]!.id), 7)
+    await orderService.refund(SHOP, a.id, { amountCents: total, restock: true }, db)
+    assert.equal(await stockOf(p.variants[0]!.id), 10)
+    const b = await make()
+    const totalB = (await row(b.id)).totalCents
+    await assert.rejects(
+      orderService.refund(SHOP, b.id, { amountCents: 100, restock: true }, db),
+      refused('INVALID_REFUND'),
+    )
+    await orderService.refund(SHOP, b.id, { amountCents: 100 }, db)
+    await assert.rejects(
+      orderService.refund(SHOP, b.id, { amountCents: totalB - 100, restock: true }, db),
+      refused('INVALID_REFUND'),
+    )
+    assert.equal(await stockOf(p.variants[0]!.id), 7)
+  })
+
   test('tells webhooks order.refunded for each refund, with the amount and whether all is back', async () => {
     const o = await fx.place()
     await orderService.markAsPaid(SHOP, o.id, db)
