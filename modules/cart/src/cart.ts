@@ -173,8 +173,14 @@ export async function view(cart: Cart, conn: Conn): Promise<CartView> {
   }
 }
 
-// Sets quantities (not increments) after verifying variants belong to the shop, are sellable and in stock
-async function setLines(conn: Conn, cart: Cart, lines: LineInput[]) {
+// Sets quantities (not increments) after verifying variants belong to the shop, are sellable and in stock.
+// A quantity of 0 removes the line and is never checked: a product that is no longer sold can still be taken out.
+async function setLines(conn: Conn, cart: Cart, allLines: LineInput[]) {
+  const removed = allLines.filter((l) => l.quantity <= 0).map((l) => l.variantId)
+  if (removed.length) {
+    await conn.delete(cartLines).where(and(eq(cartLines.cartId, cart.id), inArray(cartLines.variantId, removed)))
+  }
+  const lines = allLines.filter((l) => l.quantity > 0)
   const ids = [...new Set(lines.map((l) => l.variantId))]
   const found = new Map(
     // Only what's published on the cart's channel can be bought there
@@ -189,10 +195,6 @@ async function setLines(conn: Conn, cart: Cart, lines: LineInput[]) {
 
   for (const l of lines) {
     const variant = found.get(l.variantId)!
-    if (l.quantity <= 0) {
-      await conn.delete(cartLines).where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, l.variantId)))
-      continue
-    }
     const quantity = Math.min(l.quantity, MAX_LINE_QUANTITY)
     // Friendly early check; the real guarantee is the atomic reservation at checkout
     if (variant.inventoryQuantity != null && variant.inventoryQuantity < quantity) {

@@ -171,6 +171,33 @@ describe('changing lines', () => {
     )
   })
 
+  test('a line whose product is no longer sold can still be set to 0, but not changed to another quantity', async () => {
+    const [gone, kept] = [await fx.product({ title: 'Gone' }), await fx.product({ title: 'Kept' })]
+    const c = await fx.cart([
+      { variantId: variantOf(gone), quantity: 1 },
+      { variantId: variantOf(kept), quantity: 1 },
+    ])
+    await db.update(products).set({ status: 'archived' }).where(eq(products.id, gone.id))
+    const lineOf = (title: string) => c.lines.find((l) => l.title === title)!.lineId
+    await assert.rejects(
+      cartService.updateLines(SHOP, c.token, [{ lineId: lineOf('Gone'), quantity: 2 }], db),
+      refused('VARIANT_NOT_FOUND'),
+    )
+    const after = await cartService.updateLines(
+      SHOP,
+      c.token,
+      [
+        { lineId: lineOf('Gone'), quantity: 0 },
+        { lineId: lineOf('Kept'), quantity: 3 },
+      ],
+      db,
+    )
+    assert.deepEqual(
+      after.lines.map((l) => [l.title, l.quantity]),
+      [['Kept', 3]],
+    )
+  })
+
   test('a line that is not in the cart is LINE_NOT_FOUND, naming it, and nothing changes', async () => {
     const p = await fx.product()
     const c = await fx.cart([{ variantId: variantOf(p), quantity: 1 }])
