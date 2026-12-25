@@ -146,7 +146,7 @@ export function DataTable<TData extends RowData>({
                 {selectable && (
                   <TableHead className="w-10 min-w-10">
                     <div
-                      className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center"
+                      className="-m-2 flex min-h-10 min-w-10 cursor-pointer items-center justify-center ml-0 mt-0 mr-0"
                       onClick={(event) => {
                         event.stopPropagation()
                         if ((event.target as HTMLElement).tagName !== 'INPUT') table.toggleAllPageRowsSelected()

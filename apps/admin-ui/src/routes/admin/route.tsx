@@ -127,7 +127,7 @@ function AdminLayout() {
           user={{ name: session.user.name, email: session.user.email, image: session.user.image }}
         />
         <SidebarInset>
-          <header className="relative flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <header className="relative flex h-12 shrink-0 items-center gap-2 border-b px-4 flex-row">
             <SidebarTrigger className="-ml-1 md:hidden" />
             <div id={TITLE_SLOT} className="flex min-w-0 items-center gap-2" />
             <div id={ACTIONS_SLOT} className="ml-auto flex items-center gap-2" />
@@ -147,7 +147,7 @@ function AdminLayout() {
               </Button>
             )}
           </header>
-          <div className="flex-1 p-4 md:p-6">
+          <div className="flex-1 p-4 md:p-6 border-sidebar-foreground">
             <Outlet />
           </div>
         </SidebarInset>

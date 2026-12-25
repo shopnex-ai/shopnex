@@ -73,7 +73,7 @@ export function HomeDashboard({ currency, shopId }: { currency: string; shopId: 
         <>
           {data && <Attention attention={data.attention} />}
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 text-left bg-sidebar-ring border-chart-4">
             {(['sales', 'orders', 'aov'] as const).map((m) => (
               <StatTile
                 key={m}
@@ -84,11 +84,6 @@ export function HomeDashboard({ currency, shopId }: { currency: string; shopId: 
                 onSelect={() => setMetric(m)}
               />
             ))}
-            <StatTile
-              label="Returning customers"
-              value={data && formatPercent(data.current.returningCustomerRate)}
-              change={data && change(data.current.returningCustomerRate, data.previous.returningCustomerRate)}
-            />
           </div>
 
           <Card>
@@ -106,7 +101,7 @@ export function HomeDashboard({ currency, shopId }: { currency: string; shopId: 
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="pt-5">
               <CardTitle>Top products</CardTitle>
             </CardHeader>
             <CardContent>

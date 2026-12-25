@@ -103,7 +103,7 @@ export function AppSidebar({ shop, user }: { shop: SidebarShop; user: SidebarUse
   const moreBelow = useMoreBelow(content, inSettings)
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="gap-2 pt-0 pr-0 pb-0 pl-0">
         {/* The toggle sits at the end of the header row; in the collapsed rail it goes under the logo */}
         <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none">
