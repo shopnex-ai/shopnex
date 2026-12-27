@@ -19,9 +19,9 @@
     "demo:reset": "tsx scripts/demo-reset.ts"
   },
   "dependencies": {
-    "@orpc/openapi": "^1.16.2",
+    "@orpc/openapi": "^1.17.4",
     "@orpc/server": "catalog:",
-    "@orpc/zod": "^1.16.2",
+    "@orpc/zod": "^1.17.4",
     "@shopnex/ai": "workspace:*",
     "@shopnex/apps": "workspace:*",
     "@shopnex/auth": "workspace:*",
@@ -59,6 +59,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
