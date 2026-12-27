@@ -9,12 +9,12 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
+    "@hono/node-server": "^2.1.13",
     "@shopnex/app": "workspace:*",
     "hono": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
