@@ -122,6 +122,8 @@ jobs:
               arch: arm64,
               runner: ubuntu-24.04-arm,
             }
+          - { image: updater, suffix: -updater, file: deploy/Dockerfile.updater, arch: amd64, runner: ubuntu-latest }
+          - { image: updater, suffix: -updater, file: deploy/Dockerfile.updater, arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v7
 
@@ -145,7 +147,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.file }}
-          build-args: ${{ matrix.image == 'shopnex' && format('APP_VERSION={0}', github.ref_name) || format('APP={0}', matrix.app) }}
+          build-args: ${{ matrix.image == 'shopnex' && format('APP_VERSION={0}', github.ref_name) || matrix.image != 'updater' && format('APP={0}', matrix.app) || '' }}
           platforms: linux/${{ matrix.arch }}
           # Attestations would add extra "unknown" platforms to the merged tag
           provenance: false
@@ -178,6 +180,7 @@ jobs:
           - { image: shippo, suffix: -shippo }
           - { image: reviews, suffix: -reviews }
           - { image: paypal, suffix: -paypal }
+          - { image: updater, suffix: -updater }
     steps:
       - uses: actions/download-artifact@v8
         with:
