@@ -78,4 +78,6 @@ export const refundOrderInput = z.object({
   amountCents: z.number().int().positive(),
   // Email the buyer that the refund is on its way (the default)
   notify: z.boolean().optional(),
+  // Put every item back in stock; only when the whole order is refunded in one go
+  restock: z.boolean().optional(),
 })

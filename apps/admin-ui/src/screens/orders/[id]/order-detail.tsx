@@ -428,11 +428,17 @@ function RefundButton({ order, refundable }: { order: Order; refundable: number 
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState(formatMinorInput(refundable, order.currency))
   const [notify, setNotify] = useState(true)
+  const [restock, setRestock] = useState(false)
   const refund = useMutation(orpc.admin.orders.refund.mutationOptions())
   const money = (cents: number) => formatMoney(cents, order.currency)
   const cents = toMinor(amount, order.currency)
   const invalid = cents === null || Number.isNaN(cents) || cents <= 0 || cents > refundable
   const manual = (order.paymentGateway ?? 'manual') === 'manual'
+  // Stock goes back for the whole order, so only when everything is refunded in one go (nothing refunded before)
+  const refundsAll =
+    !order.cancelledAt &&
+    cents === refundable &&
+    !order.transactions.some((t) => t.kind === 'refund' && (t.status === 'success' || t.status === 'pending'))
 
   return (
     <Dialog
@@ -442,6 +448,7 @@ function RefundButton({ order, refundable }: { order: Order; refundable: number 
         if (next) {
           setAmount(formatMinorInput(refundable, order.currency))
           setNotify(true)
+          setRestock(false)
         }
       }}
     >
@@ -453,7 +460,7 @@ function RefundButton({ order, refundable }: { order: Order; refundable: number 
             {manual
               ? 'The refund is recorded here. Send the money back to the customer the way they paid.'
               : `The refund is sent to ${order.paymentMethodName ?? order.paymentGateway}; the order shows it once it confirms.`}{' '}
-            The order stays open and stock is not changed.
+            The order stays open.
           </DialogDescription>
         </DialogHeader>
         <FieldGroup>
@@ -472,6 +479,12 @@ function RefundButton({ order, refundable }: { order: Order; refundable: number 
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
             Notify the customer
           </label>
+          {refundsAll && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} />
+              Restock items
+            </label>
+          )}
         </FieldGroup>
         <DialogFooter>
           <DialogClose render={<Button variant="ghost" />}>Close</DialogClose>
@@ -480,7 +493,10 @@ function RefundButton({ order, refundable }: { order: Order; refundable: number 
             onClick={async () => {
               if (cents === null || invalid) return
               if (
-                await run(refund.mutateAsync({ id: order.id, amountCents: cents, notify }), `Refunded ${money(cents)}`)
+                await run(
+                  refund.mutateAsync({ id: order.id, amountCents: cents, notify, restock: refundsAll && restock }),
+                  `Refunded ${money(cents)}`,
+                )
               ) {
                 setOpen(false)
               }

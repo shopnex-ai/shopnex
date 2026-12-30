@@ -557,6 +557,14 @@ export async function fulfill(shopId: string, id: string, conn: Conn, tracking: 
   })
 }
 
+// Puts every line of the order back in stock (variants that do not track stock stay as they are)
+async function restockItems(tx: Conn, shopId: string, orderId: string) {
+  const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId))
+  for (const item of items) {
+    if (item.variantId) await variantService.restock(shopId, item.variantId, item.quantity, tx)
+  }
+}
+
 export type CancelInput = {
   reason: CancelReason
   restock: boolean
@@ -579,12 +587,7 @@ export async function cancel(shopId: string, id: string, input: CancelInput, con
     if (input.onlyIfUnpaid && order.financialStatus !== 'pending' && order.financialStatus !== 'partially_paid') {
       throw new OrderError('INVALID_STATUS_TRANSITION', 'The order is no longer unpaid')
     }
-    if (input.restock) {
-      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, id))
-      for (const item of items) {
-        if (item.variantId) await variantService.restock(shopId, item.variantId, item.quantity, tx)
-      }
-    }
+    if (input.restock) await restockItems(tx, shopId, id)
     let financialStatus = order.financialStatus
     if (
       order.financialStatus === 'paid' ||
@@ -767,11 +770,17 @@ export async function moneyOf(tx: Conn, orderId: string) {
 }
 
 /**
- * Gives back part of what an order took, and leaves the order as it is (stock and fulfilment are not touched).
+ * Gives back part of what an order took, and leaves the order as it is (fulfilment is not touched, and neither is stock
+ * unless `restock` is set: that is for refunding the whole order in one go, which puts every line back in stock).
  * Manual payment methods: recorded as refunded at once, staff send the money back themselves. Paid through a payments
  * app: a pending refund is booked and the order changes only when the app confirms (@shopnex/payments sends it).
  */
-export async function refund(shopId: string, id: string, input: { amountCents: number; notify?: boolean }, conn: Conn) {
+export async function refund(
+  shopId: string,
+  id: string,
+  input: { amountCents: number; notify?: boolean; restock?: boolean },
+  conn: Conn,
+) {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw new OrderError('INVALID_REFUND', 'Refund an amount above zero, in whole cents')
   }
@@ -784,6 +793,14 @@ export async function refund(shopId: string, id: string, input: { amountCents: n
         'INVALID_REFUND',
         `At most ${formatMoney({ amountMinor: money.left, currencyCode: order.currency })} can be refunded`,
       )
+    }
+    // Only the refund of everything the order took, and only once: stock is put back for the whole order, so a part
+    // refund (or one after another) would count the same items twice. A cancelled order is restocked by cancelling it.
+    if (input.restock) {
+      if (order.cancelledAt || money.refunded + money.refunding > 0 || input.amountCents !== money.left) {
+        throw new OrderError('INVALID_REFUND', 'Items can be restocked only when the whole order is refunded in one go')
+      }
+      await restockItems(tx, shopId, id)
     }
     const notify = input.notify ?? true
     const { settled, transactionId } = await recordRefund(tx, shopId, order, input.amountCents, notify)

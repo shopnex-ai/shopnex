@@ -327,7 +327,7 @@ export async function cancelOrder(shopId: string, orderId: string, input: Cancel
 export async function refundOrder(
   shopId: string,
   orderId: string,
-  input: { amountCents: number; notify?: boolean },
+  input: { amountCents: number; notify?: boolean; restock?: boolean },
   conn: Conn,
 ) {
   const order = await orderService.refund(shopId, orderId, input, conn)

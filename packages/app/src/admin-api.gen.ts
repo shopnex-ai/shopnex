@@ -5182,6 +5182,7 @@ export interface operations {
                 "application/json": {
                     amountCents: number;
                     notify?: boolean;
+                    restock?: boolean;
                 };
             };
         };
