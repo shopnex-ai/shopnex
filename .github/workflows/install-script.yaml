@@ -50,6 +50,7 @@ jobs:
           ! sudo grep -q '^BETTER_AUTH_SECRET=' /opt/shopnex/.env || { echo "A new install should not set BETTER_AUTH_SECRET" >&2; exit 1; }
           sudo grep -qE '^SHOPNEX_SECRET=.{64}$' /opt/shopnex/.env || { echo "SHOPNEX_SECRET is not 64 characters" >&2; exit 1; }
           sudo grep -qE '^STRIPE_APP_KEY=snxk_[A-Za-z0-9_-]{64}$' /opt/shopnex/.env || { echo "STRIPE_APP_KEY is missing or not a snxk_ key" >&2; exit 1; }
+          sudo grep -qE '^SETUP_TOKEN=[0-9a-f]{24}$' /opt/shopnex/.env || { echo "SETUP_TOKEN is missing or not 24 hex characters" >&2; exit 1; }
           sudo grep -q '^SHOPNEX_VERSION=.' /opt/shopnex/.env || { echo "SHOPNEX_VERSION is missing from .env" >&2; exit 1; }
 
       - name: Storefront, Stripe app and containers are up
@@ -64,10 +65,12 @@ jobs:
         run: |
           secret() { sudo sed -n -e 's/^SHOPNEX_SECRET=//p' /opt/shopnex/.env; }
           appkey() { sudo sed -n -e 's/^STRIPE_APP_KEY=//p' /opt/shopnex/.env; }
-          before=$(secret) key=$(appkey)
+          token() { sudo sed -n -e 's/^SETUP_TOKEN=//p' /opt/shopnex/.env; }
+          before=$(secret) key=$(appkey) setup=$(token)
           cat apps/docs/public/install.sh | sudo --preserve-env=SHOPNEX_VERSION sh
           [ "$before" = "$(secret)" ] || { echo "A secret changed on re-run" >&2; exit 1; }
           [ "$key" = "$(appkey)" ] || { echo "The Stripe app key changed on re-run" >&2; exit 1; }
+          [ "$setup" = "$(token)" ] || { echo "The setup token changed on re-run" >&2; exit 1; }
           for i in $(seq 90); do
             curl -fsS -o /dev/null http://localhost:3000/admin/login && exit 0
             sleep 2
