@@ -24,6 +24,20 @@ describe('editor → storefront', () => {
     assert.equal(isThemeEditorMessage({ source: THEME_EDITOR_SOURCE, type: 'select' }), false)
   })
 
+  test('record carries the analytics key and host, both strings', () => {
+    assert.equal(
+      isThemeEditorMessage({
+        source: THEME_EDITOR_SOURCE,
+        type: 'record',
+        key: 'phc_x',
+        host: 'https://eu.i.posthog.com',
+      }),
+      true,
+    )
+    assert.equal(isThemeEditorMessage({ source: THEME_EDITOR_SOURCE, type: 'record', key: 'phc_x' }), false)
+    assert.equal(isThemeEditorMessage({ source: THEME_EDITOR_SOURCE, type: 'record', key: 1, host: 'h' }), false)
+  })
+
   test('only the editor’s own messages count', () => {
     assert.equal(isThemeEditorMessage({ source: 'someone-else', type: 'reload' }), false)
     assert.equal(isThemeEditorMessage(null), false)
